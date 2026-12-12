@@ -20,6 +20,8 @@ const connection = $('#connection');
 
 let gamePin, playerNick, sessionId;
 let currentQuestion, currentAnswer, startTime;
+// Numbers of the question on screen and of the last result shown; the server numbers questions
+let questionNumber = null, resultNumber = null;
 let acceptingAnswers = false;
 let currentPanel = null;
 let wasDisconnected = false;
@@ -54,8 +56,8 @@ const socket = createSocket(data.wsUrl, {
     },
     handlers: {
         joinAck: handleJoined,
-        questBegin: (msg) => handleQuestionBegin(msg.question),
-        questEnd: (msg) => handleQuestionEnded(msg.correctAnswer),
+        questBegin: handleQuestionBegin,
+        questEnd: handleQuestionEnded,
         quizEnd: (msg) => handleQuizEnd(msg.scores)
     }
 });
@@ -165,7 +167,12 @@ function handleJoined(msg) {
     showPanel($('#readyPanel'));
 }
 
-function handleQuestionBegin(question) {
+/** A new question, or the open one sent again after reconnecting (with the time already gone). */
+function handleQuestionBegin({question, number = null, elapsed = 0}) {
+    if (number !== null && number === questionNumber) {
+        return; // still on screen, maybe already answered
+    }
+    questionNumber = number;
     currentAnswer = null;
     currentQuestion = question;
 
@@ -184,7 +191,7 @@ function handleQuestionBegin(question) {
 
     showPanel($('#questStartPanel'));
     acceptingAnswers = true;
-    startTime = performance.now();
+    startTime = performance.now() - elapsed;
 }
 
 function handlePlayerAnswered(color) {
@@ -232,9 +239,19 @@ function reopenAnswers() {
     answerEls[currentAnswer].focus();
 }
 
-function handleQuestionEnded(correctAnswer) {
+function handleQuestionEnded({correctAnswer, number = null}) {
+    if (number !== null && number === resultNumber) {
+        return; // result already shown
+    }
+    resultNumber = number;
     acceptingAnswers = false;
     changeButton.hidden = true;
+
+    if (number !== null && number !== questionNumber) {
+        // the question went by while the phone was disconnected
+        showPanel($('#missedPanel'));
+        return;
+    }
     const correct = currentAnswer === correctAnswer;
     const panel = correct ? $('#correctAnswerPanel') : $('#wrongAnswerPanel');
 
@@ -277,7 +294,7 @@ function sendJoin(nick, pin, reconnectId) {
 }
 
 function sendPlayerAnswer(answer, timeUsed) {
-    send({action: 'playerAnswer', answer, timeUsed});
+    send({action: 'playerAnswer', answer, timeUsed, number: questionNumber});
 }
 
 // DISPLAY

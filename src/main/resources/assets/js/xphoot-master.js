@@ -31,6 +31,7 @@ let playerScores = {};
 let playerAnswers = {}; // nick -> latest {answer, timeUsed}; players may change their answer
 let playerQuestionScores = {};
 let questionOpen = false;
+let questionNumber; // set by the server
 let questionAudioPlaying = false;
 let gameMusicPlaying = false;
 
@@ -49,7 +50,7 @@ const socket = createSocket(data.wsUrl, {
             }
         },
         playerJoined: (msg) => handlePlayerJoined(msg.nick),
-        questBegin: (msg) => handleShowQuestion(msg.question),
+        questBegin: (msg) => handleShowQuestion(msg.question, msg.number),
         playerAnswer: (msg) => handlePlayerAnswer(msg),
         questEnd: () => handleQuestEnded(),
         showScores: () => handleShowScores(),
@@ -97,7 +98,8 @@ function handleQuizBegin() {
     sendQuestBegin();
 }
 
-function handleShowQuestion(question) {
+function handleShowQuestion(question, number) {
+    questionNumber = number;
     if (question.audio) {
         if (gameMusicPlaying) {
             fadeVolume(gameAudio, 0, 1000);
@@ -121,9 +123,12 @@ function handleShowQuestion(question) {
     });
 }
 
-function handlePlayerAnswer({nick, answer, timeUsed}) {
+function handlePlayerAnswer({nick, answer, timeUsed, number}) {
     if (!questionOpen || !players.includes(nick) || !getQuestion(currentQuestNum)[answer]) {
         return; // late, unknown or bogus answer
+    }
+    if (number != null && questionNumber != null && number !== questionNumber) {
+        return; // meant for another question
     }
     // A changed answer replaces the previous one, and its time counts
     playerAnswers[nick] = {answer, timeUsed: Number(timeUsed) || 0};

@@ -59,11 +59,14 @@ function handleMessage(event) {
     case 'playerAnswer':
         playerAnswer(event, message);
         return;
+    case 'ping':
+        // lets clients find out that a connection silently died, e.g. while a phone slept
+        sendToClient(getId(event), {action: 'pong'});
+        return;
     default:
         if (MASTER_ACTIONS.indexOf(message.action) !== -1) {
             fromMaster(event, message);
         }
-        // anything else, such as KeepAlive, needs no handling
     }
 }
 
@@ -89,8 +92,8 @@ function joinPlayer(event, message) {
     var pin = toKey(message.pin);
     var nick = String(message.nick || '').trim().substring(0, 20);
 
-    if (!pin || !games.exists(pin)) {
-        sendToClient(sessionId, {action: 'joinAck', error: 'Game with pin [' + pin + '] not found', errorType: 'wrongPin'});
+    if (!pin) {
+        sendToClient(sessionId, {action: 'joinAck', error: 'Game pin is required', errorType: 'wrongPin'});
         return;
     }
     if (!nick) {
@@ -116,6 +119,26 @@ function joinPlayer(event, message) {
     if (!player.reconnect) {
         sendToClient(games.getMaster(pin), {action: 'playerJoined', pin: pin, nick: player.nick});
     }
+    catchUp(sessionId, pin, player);
+}
+
+/**
+ * Sends a player what it missed while away (phones drop the connection when the screen locks):
+ * the open question, with the time already gone, or the last result or the final scores.
+ */
+function catchUp(sessionId, pin, player) {
+    var game = player.game;
+    var current = game.current;
+    if (game.ended) {
+        sendToClient(sessionId, {action: 'quizEnd', pin: pin, scores: game.scores});
+    } else if (current && current.correctAnswer === null) {
+        sendToClient(sessionId, {
+            action: 'questBegin', pin: pin, number: current.number, question: current.question,
+            elapsed: Math.max(0, Date.now() - current.startedAt)
+        });
+    } else if (current && player.reconnect) {
+        sendToClient(sessionId, {action: 'questEnd', pin: pin, number: current.number, correctAnswer: current.correctAnswer});
+    }
 }
 
 function playerAnswer(event, message) {
@@ -133,16 +156,25 @@ function fromMaster(event, message) {
         return;
     }
 
+    var current;
+    if (message.action === 'questBegin') {
+        current = games.beginQuestion(pin, message.question);
+        message.number = current && current.number;
+    } else if (message.action === 'questEnd') {
+        current = games.endQuestion(pin, toKey(message.correctAnswer));
+        message.number = current && current.number;
+    }
     if (message.action !== 'quizEnd') {
         webSocketLib.sendToGroup(pin, JSON.stringify(message));
         return;
     }
 
-    // Validate scores while the players are still registered, then end the game and save the results
+    // Validate scores against the joined players, then end the game and save the results
     var players = validScores(pin, message.scores);
-    webSocketLib.sendToGroup(pin, JSON.stringify({action: 'quizEnd', pin: pin, scores: toScoreMap(players)}));
+    var scores = toScoreMap(players);
+    webSocketLib.sendToGroup(pin, JSON.stringify({action: 'quizEnd', pin: pin, scores: scores}));
 
-    var gameId = games.end(pin);
+    var gameId = games.end(pin, scores);
     if (gameId) {
         saveResults(event, gameId, players);
     }

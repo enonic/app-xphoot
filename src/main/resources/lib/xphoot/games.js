@@ -3,13 +3,21 @@
 
 var gridLib = require('/lib/xp/grid');
 
-// pin -> {gameId, master: master session id or null while it reconnects, nicks: [nick]}
+// pin -> {
+//   gameId,
+//   master: master session id, or null while it reconnects,
+//   nicks: [nick],
+//   current: {number, question, startedAt, correctAnswer (null while open)} or null,
+//   ended: true and scores: {nick: score} once the quiz is over
+// }
 var games = gridLib.getMap(app.name + '.games');
 // websocket session id -> {pin, master: true} or {pin, nick}
 var sessions = gridLib.getMap(app.name + '.sessions');
 
-// Longest a game can sit idle; every join refreshes it
+// Longest a game can sit idle; every change refreshes it
 var TTL_SECONDS = 6 * 60 * 60;
+// How long the final scores stay available to players who reconnect
+var ENDED_TTL_SECONDS = 10 * 60;
 
 /** Starts a game on a new pin for the master session and returns the pin. */
 exports.create = function (masterId, gameId) {
@@ -17,7 +25,7 @@ exports.create = function (masterId, gameId) {
     do {
         pin = String(Math.floor(Math.random() * 90000) + 10000);
         game = modifyGame(pin, function (existing) {
-            return existing || {gameId: gameId, master: masterId, nicks: []};
+            return existing || {gameId: gameId, master: masterId, nicks: [], current: null};
         });
     } while (game.master !== masterId);
     setSession(masterId, {pin: pin, master: true});
@@ -27,10 +35,10 @@ exports.create = function (masterId, gameId) {
 /** Lets a master take over its running game again, e.g. after a reload. Returns false if the game is gone. */
 exports.reconnectMaster = function (pin, masterId, gameId) {
     var game = modifyGame(pin, function (existing) {
-        if (!existing || existing.gameId !== gameId) {
+        if (!existing || existing.ended || existing.gameId !== gameId) {
             return existing;
         }
-        return {gameId: existing.gameId, master: masterId, nicks: existing.nicks};
+        return copy(existing, {master: masterId});
     });
     if (!game || game.master !== masterId) {
         return false;
@@ -40,8 +48,8 @@ exports.reconnectMaster = function (pin, masterId, gameId) {
 };
 
 /**
- * Adds a player to a game. A player rejoining with its previous session keeps its nick.
- * Returns {nick, reconnect} or {error: 'wrongPin' | 'wrongNick'}.
+ * Adds a player to a game. A player rejoining with its previous session keeps its nick,
+ * also after the game has ended. Returns {nick, reconnect, game} or {error: 'wrongPin' | 'wrongNick'}.
  */
 exports.addPlayer = function (pin, playerId, nick, previousId) {
     var previous = previousId ? sessions.get(previousId) : null;
@@ -50,45 +58,88 @@ exports.addPlayer = function (pin, playerId, nick, previousId) {
         nick = previous.nick;
     }
 
-    var nickTaken = false;
+    var error = null;
     var game = modifyGame(pin, function (existing) {
-        nickTaken = false;
+        error = null;
         if (!existing) {
+            error = 'wrongPin';
             return null;
         }
-        if (existing.nicks.indexOf(nick) !== -1) {
-            nickTaken = !reconnect;
+        if (existing.ended) {
+            error = reconnect ? null : 'wrongPin';
             return existing;
         }
-        return {gameId: existing.gameId, master: existing.master, nicks: existing.nicks.concat([nick])};
+        if (existing.nicks.indexOf(nick) !== -1) {
+            error = reconnect ? null : 'wrongNick';
+            return existing;
+        }
+        return copy(existing, {nicks: existing.nicks.concat([nick])});
     });
 
-    if (!game) {
-        return {error: 'wrongPin'};
-    }
-    if (nickTaken) {
-        return {error: 'wrongNick'};
+    if (error) {
+        return {error: error};
     }
     if (reconnect) {
         sessions.delete(previousId);
     }
     setSession(playerId, {pin: pin, nick: nick});
-    return {nick: nick, reconnect: reconnect};
+    return {nick: nick, reconnect: reconnect, game: game};
 };
 
-exports.exists = function (pin) {
-    return !!games.get(pin);
-};
-
-/** Session id of the game's master, or null while it is away. */
+/** Session id of the game's master, or null while it is away or the game has ended. */
 exports.getMaster = function (pin) {
     var game = games.get(pin);
-    return game && game.master || null;
+    return game && !game.ended && game.master || null;
 };
 
 exports.hasPlayer = function (pin, nick) {
     var game = games.get(pin);
     return !!game && game.nicks.indexOf(nick) !== -1;
+};
+
+/** Remembers the question being asked, so players who (re)connect late still get it. Returns it, numbered. */
+exports.beginQuestion = function (pin, question) {
+    var game = modifyGame(pin, function (existing) {
+        if (!existing || existing.ended) {
+            return existing;
+        }
+        return copy(existing, {
+            current: {
+                number: (existing.current ? existing.current.number : 0) + 1,
+                question: question,
+                startedAt: Date.now(),
+                correctAnswer: null
+            }
+        });
+    });
+    return game && game.current;
+};
+
+/** Closes the current question. Returns it, with its correct answer. */
+exports.endQuestion = function (pin, correctAnswer) {
+    var game = modifyGame(pin, function (existing) {
+        if (!existing || existing.ended || !existing.current) {
+            return existing;
+        }
+        return copy(existing, {current: copy(existing.current, {correctAnswer: correctAnswer})});
+    });
+    return game && game.current;
+};
+
+/**
+ * Ends the game; its final scores stay available a while for players who reconnect.
+ * Returns its game id the first time, null if it had already ended.
+ */
+exports.end = function (pin, scores) {
+    var gameId = null;
+    modifyGame(pin, function (existing) {
+        gameId = existing && !existing.ended ? existing.gameId : null;
+        if (!gameId) {
+            return existing;
+        }
+        return copy(existing, {master: null, current: null, ended: true, scores: scores});
+    }, ENDED_TTL_SECONDS);
+    return gameId;
 };
 
 /**
@@ -103,28 +154,34 @@ exports.leave = function (sessionId) {
     if (session.master) {
         sessions.delete(sessionId);
         modifyGame(session.pin, function (existing) {
-            if (!existing || existing.master !== sessionId) {
+            if (!existing || existing.ended || existing.master !== sessionId) {
                 return existing;
             }
-            return {gameId: existing.gameId, master: null, nicks: existing.nicks};
+            return copy(existing, {master: null});
         });
     }
     return session.pin;
 };
 
-/** Ends the game. Returns its game id the first time, null if it had already ended. */
-exports.end = function (pin) {
-    var gameId = null;
-    modifyGame(pin, function (existing) {
-        gameId = existing ? existing.gameId : null;
-        return null; // removes the game
-    });
-    return gameId;
-};
+// Shared values must not be changed in place: modifiers always return new objects.
+// An ended game keeps its short expiry when it is touched again.
+function modifyGame(pin, func, ttlSeconds) {
+    if (!ttlSeconds) {
+        var game = games.get(pin);
+        ttlSeconds = game && game.ended ? ENDED_TTL_SECONDS : TTL_SECONDS;
+    }
+    return games.modify({key: pin, func: func, ttlSeconds: ttlSeconds});
+}
 
-// Shared values must not be changed in place: modifiers always return new objects
-function modifyGame(pin, func) {
-    return games.modify({key: pin, func: func, ttlSeconds: TTL_SECONDS});
+function copy(object, changes) {
+    var result = {};
+    Object.keys(object).forEach(function (key) {
+        result[key] = object[key];
+    });
+    Object.keys(changes).forEach(function (key) {
+        result[key] = changes[key];
+    });
+    return result;
 }
 
 function setSession(sessionId, value) {
