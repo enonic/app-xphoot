@@ -48,6 +48,7 @@ test('a player adds a photo, which goes with the join', async ({browser}) => {
     await expectAccessible(player, 'join with a photo');
 
     await player.fill('#nick', 'alice');
+    await expect(player.locator('#avatarFace'), 'the photo, not the initial').not.toHaveAttribute('data-initial');
     await player.press('#nick', 'Enter');
     const join = await server.last();
     expect(join).toMatchObject({action: 'join', role: 'player', nick: 'alice', pin: '12345'});
@@ -60,8 +61,8 @@ test('a player adds a photo, which goes with the join', async ({browser}) => {
     expect(photo.right[2]).toBeGreaterThan(150);
 
     await server.receive({action: 'joinAck', pin: '12345', nick: 'alice', sessionId: 's1'});
-    await expect(player.locator('#readyPanel .own-avatar')).toBeVisible();
-    await expect(player.locator('#readyPanel .own-avatar')).toHaveAttribute('src', join.avatar);
+    await expect(player.locator('#readyPanel .own-avatar img')).toBeVisible();
+    await expect(player.locator('#readyPanel .own-avatar img')).toHaveAttribute('src', join.avatar);
 
     // a reload rejoins without sending the photo again, and still shows it at the end
     await player.reload();
@@ -71,7 +72,7 @@ test('a player adds a photo, which goes with the join', async ({browser}) => {
     expect(rejoin.avatar, 'the game keeps the photo').toBeUndefined();
     await server.receive({action: 'joinAck', pin: '12345', nick: 'alice', sessionId: 's2'});
     await server.receive({action: 'quizEnd', scores: {alice: 900}});
-    await expect(player.locator('#quizEndPanel .own-avatar')).toHaveAttribute('src', join.avatar);
+    await expect(player.locator('#quizEndPanel .own-avatar img')).toHaveAttribute('src', join.avatar);
     expect(player.errors).toEqual([]);
 });
 
@@ -90,13 +91,40 @@ test('the photo is up to the player', async ({browser}) => {
     await expect(player.locator('#avatarPreview')).toBeHidden();
     await expect(player.locator('#avatarPick')).toBeFocused();
 
+    // no photo: the circle shows the first letter of the nick as it is typed, in the colour the big screen gives it
+    const face = player.locator('#avatarFace');
+    await expect(face.locator('.avatar-blank'), 'no nick yet: a blank figure').toBeVisible();
+    await player.locator('#nick').pressSequentially('b');
+    await expect(face).toHaveAttribute('data-initial', 'B');
+    await expect(face).toHaveClass(/avatar-(red|blue|green|yellow)/);
+    await expect(face.locator('.avatar-blank')).toBeHidden();
+    await player.locator('#nick').press('Backspace');
+    await expect(face).not.toHaveAttribute('data-initial');
+    await expect(face.locator('.avatar-blank')).toBeVisible();
     await player.fill('#nick', 'bob');
+    await expect(face).toHaveAttribute('data-initial', 'B');
+    const color = colorOf('bob'); // as on the big screen
+    await expect(face).toHaveClass(new RegExp(color));
+
     await player.press('#nick', 'Enter');
     expect((await server.last()).avatar, 'no photo').toBeUndefined();
     await server.receive({action: 'joinAck', pin: '12345', nick: 'bob', sessionId: 's1'});
-    await expect(player.locator('#readyPanel .own-avatar')).toBeHidden();
+    const own = player.locator('#readyPanel .own-avatar');
+    await expect(own).toBeVisible();
+    await expect(own).toHaveAttribute('data-initial', 'B');
+    await expect(own).toHaveClass(new RegExp(color));
+    await expect(own.locator('img')).toBeHidden();
     expect(player.errors).toEqual([]);
 });
+
+/** The colour of a player's initial, as the pages pick it: the phone and the big screen must agree. */
+const colorOf = (nick) => {
+    let value = 0;
+    for (const char of nick) {
+        value = (value * 31 + char.codePointAt(0)) % 100003;
+    }
+    return `avatar-${['red', 'blue', 'green', 'yellow'][value % 4]}`;
+};
 
 /** A small JPEG photo, made in the page as the player page makes them. */
 const jpeg = (page, color) => page.evaluate((fill) => {
@@ -121,6 +149,7 @@ test('the big screen shows the photos, and the first letter for players without 
     await expect(alice.locator('img.avatar')).toHaveAttribute('alt', '');
     const bob = screen.locator('#players li').nth(1);
     await expect(bob.locator('.avatar-initial')).toHaveAttribute('data-initial', 'B');
+    await expect(bob.locator('.avatar-initial')).toHaveClass(new RegExp(colorOf('bob')));
     await expect(bob.locator('.avatar-initial')).toHaveAttribute('aria-hidden', 'true');
     await expect(screen.locator('#players li'), 'the text is the nicks').toHaveText(['alice', 'bob']);
 

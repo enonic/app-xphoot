@@ -277,3 +277,39 @@ export const newScreenCode = () => {
     }
     return code;
 };
+
+/** The colours of the circles with a player's initial, the answer colours. */
+const AVATAR_COLORS = ['red', 'blue', 'green', 'yellow'];
+const AVATAR_COLOR_CLASSES = AVATAR_COLORS.map((color) => `avatar-${color}`);
+
+/** A small number for a nick, the same every time. */
+const hash = (text: string) => {
+    let value = 0;
+    for (const char of text) {
+        value = (value * 31 + char.codePointAt(0)!) % 100003;
+    }
+    return value;
+};
+
+/**
+ * A player without a photo: the first letter of their nick in a coloured circle, the colour picked by the
+ * nick, so the phone and the big screen show the same.
+ */
+export const avatarLook = (nick: string) => ({
+    initial: ([...nick.trim()][0] ?? '?').toUpperCase(),
+    color: AVATAR_COLORS[hash(nick.trim()) % AVATAR_COLORS.length]
+});
+
+/** Draws the initial on an element with the avatar-initial style, which shows data-initial; none for no nick. */
+export const showInitial = (element: HTMLElement, nick: string | null) => {
+    const look = nick?.trim() ? avatarLook(nick) : null;
+    element.classList.toggle('avatar-initial', !!look);
+    for (const name of AVATAR_COLOR_CLASSES) {
+        element.classList.toggle(name, name === `avatar-${look?.color}`);
+    }
+    if (look) {
+        element.dataset.initial = look.initial;
+    } else {
+        element.removeAttribute('data-initial');
+    }
+};

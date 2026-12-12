@@ -1,4 +1,4 @@
-import {$, $$, show, hide, showOnly, createSocket, format, plural, ordinal} from './xphoot-common.js';
+import {$, $$, show, hide, showOnly, createSocket, format, plural, ordinal, showInitial} from './xphoot-common.js';
 import type {Color, PluralPhrases, Question} from './xphoot-common.js';
 import './xphoot-pwa.js';
 
@@ -215,6 +215,8 @@ avatarInput.addEventListener('change', () => {
         void pickPhoto(file);
     }
 });
+// without a photo, the circle shows the nick's first letter as it is typed, as the big screen will
+nickInput.addEventListener('input', () => showFace());
 avatarRemove.addEventListener('click', () => {
     setAvatar(null);
     avatarPick.focus();
@@ -587,7 +589,15 @@ function setAvatar(url: string | null) {
         preview.removeAttribute('src');
     }
     preview.hidden = !url;
+    showFace();
     updatePhotoButtons();
+}
+
+/** The circle on the join form: the photo, or else the nick's first letter, or else a blank figure. */
+function showFace() {
+    const nick = avatar ? null : nickInput.value;
+    showInitial($('#avatarFace'), nick);
+    $('#avatarFace .avatar-blank').toggleAttribute('hidden', !!avatar || !!nick?.trim());
 }
 
 function updatePhotoButtons() {
@@ -595,13 +605,17 @@ function updatePhotoButtons() {
     avatarRemove.hidden = !avatar;
 }
 
-/** The player's own photo on the status screens, if they picked one. */
+/** The player's own photo on the status screens, or their initial in a circle, as on the big screen. */
 function showOwnAvatar() {
-    for (const img of $$<HTMLImageElement>('.own-avatar')) {
+    for (const face of $$('.own-avatar')) {
+        const img = $<HTMLImageElement>('img', face);
         if (avatar) {
             img.src = avatar;
+        } else {
+            img.removeAttribute('src');
         }
         img.hidden = !avatar;
+        showInitial(face, avatar ? null : playerNick ?? null);
     }
 }
 

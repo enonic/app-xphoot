@@ -1,4 +1,4 @@
-import {$, $$, show, hide, showOnly, getJson, fadeVolume, createSocket, format, plural} from './xphoot-common.js';
+import {$, $$, show, hide, showOnly, getJson, fadeVolume, createSocket, format, plural, showInitial} from './xphoot-common.js';
 import type {Color, PluralPhrases, Question, QuestionAudio} from './xphoot-common.js';
 import './xphoot-pwa.js';
 
@@ -335,7 +335,6 @@ function displayJoinQrCode(pin: string) {
 
 /** Players' photos, by nick, as JPEG data URLs: the server sends each once (see avatars.ts). */
 const avatars = new Map<string, string>();
-const AVATAR_COLORS = ['red', 'blue', 'green', 'yellow'];
 
 function handleAvatar({nick, avatar}: HostMessages['avatar']) {
     if (typeof nick !== 'string' || typeof avatar !== 'string' || !avatar.startsWith('data:image/jpeg;base64,')) {
@@ -365,20 +364,11 @@ function avatarOf(nick: string): HTMLElement {
         return img;
     }
     const initial = document.createElement('div');
-    initial.className = `avatar avatar-initial avatar-${AVATAR_COLORS[hash(nick) % AVATAR_COLORS.length]}`;
+    initial.className = 'avatar';
     initial.setAttribute('aria-hidden', 'true');
-    initial.dataset.initial = ([...nick.trim()][0] ?? '?').toUpperCase(); // drawn by the style: the row's text stays the nick
+    showInitial(initial, nick.trim() ? nick : '?'); // drawn by the style: the row's text stays the nick
     initial.dataset.nick = nick;
     return initial;
-}
-
-/** A small number for a nick, the same every time. */
-function hash(text: string) {
-    let value = 0;
-    for (const char of text) {
-        value = (value * 31 + char.codePointAt(0)!) % 100003;
-    }
-    return value;
 }
 
 // Sizes of the lobby's names, biggest first (see #players in the style), and the most players each starts with
