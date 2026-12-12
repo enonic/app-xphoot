@@ -593,7 +593,7 @@ interface ScoreRow {
     score: number;
     before: number;
     /** Points for the question. */
-    /** The points for the question on the board, none on a board without one. */
+    /** The points for the question, on the board of the question's points only. */
     gained: number | null;
 }
 
@@ -623,8 +623,8 @@ function settleStandings(state: ScreenState, kind: 'standings' | 'over', shownBo
     $('.scoresHeaderText').textContent = final ? t.host.finalScoreboard : t.host.scoreboard;
     if (shownBoard.moved) {
         // with less motion the board showed the new standings at once
+        dropGained(shownBoard.items);
         if (final && !$$('#scoresPlayers li.podium').length) {
-            dropGained(shownBoard.items);
             markPodium(shownBoard.items, shownBoard.sorted);
         }
         return;
@@ -634,8 +634,8 @@ function settleStandings(state: ScreenState, kind: 'standings' | 'over', shownBo
     clearTimeout(standingsTimer);
     standingsTimer = setTimeout(() => {
         changeStandings(list, shownBoard.items, shownBoard.order, shownBoard.sorted, final);
+        dropGained(shownBoard.items); // the points go into the totals as they count up
         if (final) {
-            dropGained(shownBoard.items);
             // the medals once everyone has reached their place
             standingsTimer = setTimeout(() => markPodium(shownBoard.items, shownBoard.sorted), STANDINGS_CHANGE_TIME);
         }
@@ -660,7 +660,7 @@ function displayScoreBoard(state: ScreenState, kind: 'points' | 'standings' | 'o
         nick,
         score: value(state.totals, nick),
         before: value(state.previous, nick),
-        gained: kind !== 'over' && state.points && typeof state.points === 'object' ? value(state.points, nick) : null
+        gained: kind === 'points' && state.points && typeof state.points === 'object' ? value(state.points, nick) : null
     }));
     // equal scores keep the order the players joined in
     const sorted = [...rows].sort((a, b) => b.score - a.score);
@@ -708,7 +708,7 @@ function displayScoreBoard(state: ScreenState, kind: 'points' | 'standings' | 'o
 }
 
 /** The points a player got for the question, e.g. +925; nothing for none. */
-/** The final scoreboard is about the totals: the last question's points fade away as it settles. */
+/** The question's points fade away as they go into the totals: the standings are about the totals. */
 function dropGained(items: Map<string, HTMLLIElement>) {
     for (const li of items.values()) {
         const badge = li.querySelector<HTMLElement>('.gained');

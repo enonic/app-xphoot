@@ -24,7 +24,7 @@ test('the scoreboard moves from the old standings to the new ones', async ({brow
     await quiz.next(); // the standings: the same board moves on, no new screen
     await screen.clock.runFor(2000);
     await expect(screen.locator('.scoresHeaderText')).toHaveText('Scoreboard');
-    expect(await rows(screen)).toEqual(['alice +925 925', 'carol +875 875', 'bob +0 0']);
+    expect(await rows(screen), 'the points went into the totals: no badges').toEqual(['alice 925', 'carol 875', 'bob 0']);
     await expect(screen.locator('.fadeOut'), 'nothing fades out in between').toHaveCount(0);
     await expect(screen.locator('.rankChange'), 'no places moved after the first question: there was no board').toHaveCount(0);
 

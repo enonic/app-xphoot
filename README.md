@@ -29,7 +29,7 @@ After only two days of travel, the beast of css stood before them, the last obst
 * A question's image gets most of the big screen: the answers take a third of it instead of half, and a
   wide image the whole width, under the countdown and the answer count.
 * The big screen shows how many picked each answer, then the scoreboard: first the points each player gained
-  (+0 too), added next to their total, then the players moving to their new places.
+  (+0 too) next to their total, then the points go into the totals and the players move to their new places.
   The final scoreboard gives the top three gold, silver and bronze, and each phone turns the colour of its
   player's place.
 * The host runs the game from a phone or laptop: remove a player from the lobby, start, pause and skip ahead.

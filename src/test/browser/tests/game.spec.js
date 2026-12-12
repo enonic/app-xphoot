@@ -71,7 +71,7 @@ test('a big screen shows a game from the lobby to the final scoreboard', async (
     await quiz.next();
     await screen.clock.runFor(2000); // the same board moves to the new totals
     await expect(screen.locator('.scoresHeaderText')).toHaveText('Scoreboard');
-    expect(await boardRows(screen)).toEqual(['alice +925 925', 'bob +0 0']);
+    expect(await boardRows(screen), 'the points went into the totals: no badges').toEqual(['alice 925', 'bob 0']);
     await quiz.next();
     await expect(screen.locator('#answer-grid')).toHaveClass(/answer-grid-2/);
     await expect(screen.locator('#answerGreen')).toBeHidden();
