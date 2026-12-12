@@ -309,6 +309,7 @@ function displayJoinPanel(state: ScreenState) {
     $('#pin').textContent = state.pin;
     document.title = `${state.name} – xpHoot`;
     displayJoinQrCode(state.pin);
+    fitPlayers();
 }
 
 function displayJoinQrCode(pin: string) {
@@ -320,7 +321,10 @@ function displayJoinQrCode(pin: string) {
     if (img.src === url.href) {
         return;
     }
-    img.onload = () => show(figure);
+    img.onload = () => {
+        show(figure);
+        fitPlayers(); // the code takes room above the players
+    };
     img.onerror = () => hide(figure);
     img.src = url.href;
 }
@@ -375,6 +379,33 @@ function hash(text: string) {
     return value;
 }
 
+// Sizes of the lobby's names, biggest first (see #players in the style), and the most players each starts with
+// (the last one only while the list does not fit)
+const PLAYER_SIZES = [4, 8, 16, 32, 64, Infinity, Infinity];
+
+/**
+ * Sizes the lobby's names: the fewer the players, the bigger, and smaller still while the list runs off
+ * the screen. Also when the window changes size.
+ */
+function fitPlayers() {
+    const list = $('#players');
+    const count = list.children.length;
+    let size = PLAYER_SIZES.findIndex((most) => count <= most) + 1;
+    const setSize = () => {
+        list.classList.remove(...PLAYER_SIZES.map((_, i) => `size-${i + 1}`));
+        list.classList.add(`size-${size}`);
+    };
+    setSize();
+    if (list.offsetParent === null) {
+        return; // not on screen: nothing to measure
+    }
+    while (size < PLAYER_SIZES.length && list.getBoundingClientRect().bottom > innerHeight) {
+        size++;
+        setSize();
+    }
+}
+addEventListener('resize', () => fitPlayers());
+
 /** The lobby's list of players, as it is now: new ones fly in, removed ones go. */
 function updatePlayers(players: string[]) {
     const nicks = Array.isArray(players) ? players.filter((nick) => typeof nick === 'string') : [];
@@ -396,6 +427,7 @@ function updatePlayers(players: string[]) {
         }
     }
     const count = nicks.length;
+    fitPlayers();
     $('#joinPlayersTitle').textContent = plural(lang, t.host.joined, count);
     $('#joinPlayersHeader').hidden = count === 0;
     const status = $('#joinStart');
