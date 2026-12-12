@@ -442,6 +442,7 @@ function displayQuestion(state: ScreenState) {
     }
     showOnly(panels, $('#questionPanel'));
     $('#questionText').textContent = question.question;
+    withImage(question);
 
     const image = $<HTMLImageElement>('#questionImage');
     hide(image);
@@ -516,6 +517,7 @@ function displayAnswers(state: ScreenState, before: ScreenState | null) {
 function displayQuestionPanelFor(question: Question) {
     showOnly(panels, $('#questionPanel'));
     $('#questionText').textContent = question.question;
+    withImage(question);
     hide($('#questionImage'));
     displayAnswerGrid(question);
 }
@@ -840,9 +842,18 @@ function loadImage(imageId: string) {
     return imageUrls.get(key)!;
 }
 
-/** The height the question image is shown at, in device pixels (its CSS height also applies while hidden). */
+/** A question with an image gives it more of the screen, the answers less: until the next question, chart included. */
+function withImage(question: Question) {
+    $('#questionPanel').classList.toggle('with-image', typeof question.image === 'string' && question.image !== '');
+}
+
+/**
+ * The most an image can be shown at, in device pixels: the screen less the answers (a third with an image,
+ * see @image-answers) and some room for the question. The same while the image is hidden, so a preloaded
+ * image is the one shown; the image comes no bigger than it is, and the layout fits it in the room there is.
+ */
 function imageHeight() {
-    return Math.round(parseFloat(getComputedStyle($('#questionImage')).height) * devicePixelRatio) || '';
+    return Math.round(innerHeight * 0.6 * devicePixelRatio) || '';
 }
 
 /** Fetches the next question's image while this one is on. */

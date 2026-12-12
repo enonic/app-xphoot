@@ -465,8 +465,14 @@ body.hostview {
     }
 }
 
+// The answers take half the screen, a third with an image: the image matters, it gets the rest
+@image-answers: 32vh;
+
 #questionPanel {
     height: 100vh;
+    --answers: 50vh;
+    --answer-font: ~"max(1.25rem, min(3.2vw, 5vh))";
+    --answer-icon: ~"max(2rem, min(6vw, 10vh))";
 
     background-color: lightgoldenrodyellow;
     width: 100%;
@@ -476,8 +482,15 @@ body.hostview {
     align-items: center;
 }
 
+#questionPanel.with-image {
+    --answers: @image-answers;
+    --answer-font: ~"max(1.25rem, min(2.4vw, 3.8vh))"; // never below 20px, readable on a phone too
+    --answer-icon: ~"max(1.75rem, min(4vw, 6.5vh))";
+}
+
 #questionHeader {
     flex: 1;
+    min-height: 0;
 
     display: flex;
     flex-direction: column;
@@ -498,25 +511,40 @@ body.hostview {
 }
 
 #questionText {
-    .fluid-text(1.375rem; 4vw);
+    // by the height too: on a wide screen the width alone makes it too big
+    font-size: ~"max(1.375rem, min(3.4vw, 5.5vh))";
+    line-height: 1.2;
+    margin: 0.3em 2vw;
     text-align: center;
 }
 
+/*
+ * All the room between the question and the answers, the whole width: a wide image grows until it is as
+ * tall as the room, under the countdown and the answer count, whose discs read the same over any image
+ */
 #questionImage {
-    margin-top: 5px;
+    flex: 1 1 0;
+    min-height: 0;
+    width: 98vw;
+    margin: 0 0 1vh;
     padding: 0;
-    height: 32vh;
-    /* clear of the countdown and the answer count at the sides */
-    max-width: calc(100vw - 2 * (2vw + var(--disc) + 2vw));
     object-fit: contain;
     border: 0;
-    border-radius: 2px;
+}
+
+// on a screen taller than wide, the width holds a wide image down: at the bottom of its room it stays clear
+// of the discs, which are in the middle
+@media (max-aspect-ratio: 1/1) {
+    #questionImage {
+        object-position: center bottom;
+    }
 }
 
 /* answers */
 .answer-grid-wrapper {
+    flex: none;
     width: 100%;
-    height: 50%;
+    height: var(--answers);
 }
 
 .answer-grid-wrapper > div {
@@ -593,13 +621,15 @@ body.hostview {
 
 .answerText {
     color: @white;
-    .fluid-text(1.25rem; 4vw);
-    padding-left: 10px;
+    font-size: var(--answer-font);
+    line-height: 1.15;
+    padding: 0 1vw 0 10px;
+    overflow-wrap: anywhere;
 }
 
 .answerImage {
-    width: ~"max(2rem, 7vw)";
-    height: ~"max(2rem, 7vw)";
+    width: var(--answer-icon);
+    height: var(--answer-icon);
     flex: none;
     fill: @white;
 }
@@ -966,8 +996,9 @@ body.hostview {
 /* Answers per colour, shown where the question image was */
 
 #answerChart {
-    margin: 1vh 0 0;
-    height: 32vh;
+    margin: 1vh 0;
+    flex: 1 1 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: center;

@@ -56,5 +56,5 @@ test('scripts and question images load early', async ({browser}) => {
   ok('question 2 on screen', await m.textContent('#questionText') === 'Q2?');
   ok('question 3 image fetched during question 2', media.join() === 'img1,img3', media);
   ok('no page errors', errors.length === 0, errors);
-  ok('images asked at the shown height in device pixels (32vh of 720 at 1x = 230)', heights.length > 0 && heights.every(h => h === '230'), heights);
+  ok('images asked at the most they can be shown at, in device pixels (60% of 720 at 1x = 432), the same for every image', heights.length > 0 && heights.every(h => h === '432'), heights);
 });
