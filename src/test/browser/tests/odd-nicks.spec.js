@@ -21,7 +21,7 @@ test('players called "__proto__" and "constructor" are shown with their scores',
     await quiz.next();
     await quiz.next();
     await expect(screen.locator('#scoresPlayers .scoreName')).toHaveText(['__proto__', 'constructor', 'toString']);
-    await expect(screen.locator('#scoresPlayers .gained')).toHaveText(['+925', '+875']);
+    await expect(screen.locator('#scoresPlayers .gained')).toHaveText(['+925', '+0', '+875']);
     await quiz.next();
     await screen.clock.runFor(2000);
     await expect(screen.locator('#scoresPlayers .scoreName')).toHaveText(['__proto__', 'toString', 'constructor']);

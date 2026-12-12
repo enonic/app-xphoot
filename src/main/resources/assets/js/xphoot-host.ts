@@ -591,7 +591,8 @@ interface ScoreRow {
     score: number;
     before: number;
     /** Points for the question. */
-    gained: number;
+    /** The points for the question on the board, none on a board without one. */
+    gained: number | null;
 }
 
 /**
@@ -621,6 +622,7 @@ function settleStandings(state: ScreenState, kind: 'standings' | 'over', shownBo
     if (shownBoard.moved) {
         // with less motion the board showed the new standings at once
         if (final && !$$('#scoresPlayers li.podium').length) {
+            dropGained(shownBoard.items);
             markPodium(shownBoard.items, shownBoard.sorted);
         }
         return;
@@ -631,6 +633,7 @@ function settleStandings(state: ScreenState, kind: 'standings' | 'over', shownBo
     standingsTimer = setTimeout(() => {
         changeStandings(list, shownBoard.items, shownBoard.order, shownBoard.sorted, final);
         if (final) {
+            dropGained(shownBoard.items);
             // the medals once everyone has reached their place
             standingsTimer = setTimeout(() => markPodium(shownBoard.items, shownBoard.sorted), STANDINGS_CHANGE_TIME);
         }
@@ -655,7 +658,7 @@ function displayScoreBoard(state: ScreenState, kind: 'points' | 'standings' | 'o
         nick,
         score: value(state.totals, nick),
         before: value(state.previous, nick),
-        gained: value(state.points, nick)
+        gained: kind !== 'over' && state.points && typeof state.points === 'object' ? value(state.points, nick) : null
     }));
     // equal scores keep the order the players joined in
     const sorted = [...rows].sort((a, b) => b.score - a.score);
@@ -703,12 +706,33 @@ function displayScoreBoard(state: ScreenState, kind: 'points' | 'standings' | 'o
 }
 
 /** The points a player got for the question, e.g. +925; nothing for none. */
-function gainedBadge(points: number) {
-    if (points <= 0) {
+/** The final scoreboard is about the totals: the last question's points fade away as it settles. */
+function dropGained(items: Map<string, HTMLLIElement>) {
+    for (const li of items.values()) {
+        const badge = li.querySelector<HTMLElement>('.gained');
+        if (!badge) {
+            continue;
+        }
+        const text = badge.nextElementSibling?.classList.contains('visually-hidden') ? badge.nextElementSibling : null;
+        const done = () => {
+            badge.replaceWith();
+            text?.replaceWith();
+        };
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            done();
+        } else {
+            badge.animate([{opacity: 1}, {opacity: 0}], {duration: 400, easing: 'ease-out'}).finished.then(done, done);
+        }
+    }
+}
+
+/** The points for the question next to the total: 0 too, so every player sees how the question went. */
+function gainedBadge(points: number | null) {
+    if (points === null) {
         return [];
     }
     const badge = document.createElement('span');
-    badge.className = 'gained';
+    badge.className = points > 0 ? 'gained' : 'gained none';
     badge.setAttribute('aria-hidden', 'true');
     badge.textContent = `+${points}`;
     const text = document.createElement('span');

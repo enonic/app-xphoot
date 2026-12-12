@@ -79,7 +79,7 @@ test('changing an answer', async ({browser}) => {
   await p.clock.runFor(1100); // the rows come in one by one
   const points = await p.locator('#scoresPlayers li').evaluateAll((items) => items.map((li) => li.querySelector('.scoreName').textContent
     + (li.querySelector('.gained')?.textContent ?? '')).join());
-  ok('scored on the latest answer and its time', points === 'alice+750,bob', points);
+  ok('scored on the latest answer and its time', points === 'alice+750,bob+0', points);
 
   ok('no page errors', errors.length === 0, errors);
 });
