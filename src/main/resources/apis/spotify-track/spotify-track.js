@@ -1,112 +1,24 @@
 var siteLib = require('/lib/xphoot/site');
-var httpClient = require('/lib/http-client');
-var cacheLib = require('/lib/cache');
+var spotify = require('/lib/xphoot/spotify');
 
-var authTokenCache = cacheLib.newCache({
-    size: 1,
-    expire: 3600
-});
-
+/**
+ * The 30 second preview URL of a Spotify track, for questions with Spotify audio.
+ * Responds with {url: null} when the track has no preview or Spotify is not configured.
+ */
 exports.get = function (req) {
     var trackId = req.params.trackId;
     if (!trackId) {
         return {
-            status: 401
+            status: 400
         };
     }
 
-    var authToken = getSpotifyToken();
-    if (!authToken) {
-        return {
-            status: 401
-        };
-    }
-
-    var trackResp = fetchSpotifyTrackById(trackId, authToken);
-    log.info(JSON.stringify(trackResp, null,2));
-    var track = trackResp && trackResp.tracks && trackResp.tracks[0];
+    var track = spotify.getTrack(siteLib.getSiteConfig(), trackId);
 
     return {
-        status: 200,
         contentType: 'application/json',
         body: {
-            url: track ? track.preview_url : null
+            url: track && track.preview_url ? track.preview_url : null
         }
-    }
+    };
 };
-
-function fetchSpotifyTrackById(id, authToken) {
-    try {
-        var response = httpClient.request({
-            url: 'https://api.spotify.com/v1/tracks/',
-            method: 'GET',
-            contentType: 'application/json',
-            connectTimeout: 5000,
-            readTimeout: 10000,
-            params: {
-                'ids': id
-            },
-            headers: {
-                'Authorization': 'Bearer ' + authToken
-            }
-        });
-
-        if (response.status === 200) {
-            return JSON.parse(response.body);
-        }
-
-    } catch (e) {
-        log.error('Could not retrieve spotify track', e);
-    }
-
-    return null;
-}
-
-function getSpotifyToken() {
-    var result = authTokenCache.get('token', function () {
-        var siteConfig = siteLib.getSiteConfig() || {};
-
-        var clientId = siteConfig.spotifyClientId;
-        var clientSecret = siteConfig.spotifyClientSecret;
-
-        if (clientId && clientSecret) {
-            return requestSpotifyToken(clientId, clientSecret) || false;
-        }
-
-        log.warning('Spotify integration not configured for this site.');
-        return false;
-    });
-
-    if (!result) {
-        authTokenCache.clear();
-    }
-    return result;
-}
-
-function requestSpotifyToken(clientId, clientSecret) {
-    try {
-        var response = httpClient.request({
-            url: 'https://accounts.spotify.com/api/token',
-            method: 'POST',
-            contentType: 'application/x-www-form-urlencoded',
-            headers: {
-                'Accept': 'application/json'
-            },
-            connectTimeout: 5000,
-            readTimeout: 10000,
-            auth: {
-                user: clientId,
-                password: clientSecret
-            },
-            body: 'grant_type=client_credentials'
-        });
-
-        if (response.status === 200) {
-            var tokenResponse = JSON.parse(response.body);
-            return tokenResponse && tokenResponse.access_token;
-        }
-    } catch (e) {
-        log.error('Could not obtain spotify token: ', e);
-    }
-    return null;
-}

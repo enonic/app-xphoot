@@ -17,9 +17,6 @@ body {
     overflow: hidden;
 }
 
-body.startview {
-}
-
 body.masterview {
     background-color: #51a8fa;
     display: flex;
@@ -316,6 +313,17 @@ select {
     width: 100%;
 }
 
+/* Panels stay direct flex items of the body */
+#panels {
+    display: contents;
+}
+
+#questionText,
+.scoresHeaderText {
+    margin: 0;
+    font-weight: inherit;
+}
+
 #questionText {
     font-size: 4vw;
     text-align: center;
@@ -533,7 +541,7 @@ select {
 }
 
 #scoresPlayers li.scoreWinner {
-    color: #51a8fa;
+    color: #1f6fbf;
     background-color: whitesmoke;
     border-radius: 10px;
     padding: 3px 5px;

@@ -1,32 +1,27 @@
 var portalLib = require('/lib/xp/portal');
 
-function handleGet(req) {
-
-
+/**
+ * URL of a question's image (imageId) or audio file (audioId).
+ */
+exports.get = function (req) {
+    var imageId = req.params.imageId;
+    var audioId = req.params.audioId;
     var url;
 
-    if (req.params.imageId) {
-
-        url = portalLib.imageUrl({
-            id: req.params.imageId,
-            scale: 'width(1024)'
-        });
-    } else if (req.params.audioId) {
-
-        url = portalLib.attachmentUrl({
-            id: req.params.audioId,
-            download: false
-        });
+    if (imageId) {
+        url = portalLib.imageUrl({id: imageId, scale: 'width(1024)'});
+    } else if (audioId) {
+        url = portalLib.attachmentUrl({id: audioId});
+    } else {
+        return {
+            status: 400
+        };
     }
-
-    var body = {
-        url: url
-    };
 
     return {
         contentType: 'application/json',
-        body: body
-    }
-}
-
-exports.get = handleGet;
+        body: {
+            url: url
+        }
+    };
+};

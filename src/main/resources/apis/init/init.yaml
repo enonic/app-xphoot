@@ -1,5 +1,0 @@
-kind: "API"
-title: "xpHoot client config"
-description: "Script with the URLs and game list the master and player pages need"
-allow:
-  - "role:system.everyone"

@@ -1,6 +1,6 @@
 import {$, $$, show, hide, showOnly, getJson, fadeOpacity, fadeVolume, createSocket} from './xphoot-common.js';
 
-const data = window.xphoot_data;
+const data = JSON.parse(document.body.dataset.config);
 const role = 'master';
 
 const QUESTION_TRANSITION_TIME = 20;
@@ -165,7 +165,6 @@ function handleQuizEnd() {
     setTimeout(() => {
         fadeOutScores().then(() => {
             displayScoreBoard(true);
-            saveResults();
             stopGameMusic();
         });
     }, SHOW_QUESTION_SCORE_TIME * 1000);
@@ -202,7 +201,7 @@ function displayQuestionPanel(question) {
     const image = $('#questionImage');
     hide(image);
     if (question.image) {
-        getJson(data.mediaServiceUrl, {imageId: question.image}).then((result) => {
+        getJson(data.mediaUrl, {imageId: question.image}).then((result) => {
             image.src = result.url;
             show(image);
         }).catch(console.error);
@@ -334,7 +333,7 @@ function playQuestionAudio(audio) {
     if (audio.trackId) {
         request = getJson(data.trackUrl, {trackId: audio.trackId});
     } else if (audio.audioId) {
-        request = getJson(data.mediaServiceUrl, {audioId: audio.audioId});
+        request = getJson(data.mediaUrl, {audioId: audio.audioId});
     } else {
         return;
     }
@@ -421,20 +420,6 @@ function getLayoutClass(question) {
 
 function easeInOutCubic(t) {
     return t < .5 ? 4 * t * t * t : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1;
-}
-
-function saveResults() {
-    const body = {
-        description: game.name,
-        game: game.id,
-        players: Object.entries(playerScores).map(([nick, score]) => ({nick, score}))
-    };
-
-    fetch(data.saveGameUrl, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(body)
-    }).catch(console.error);
 }
 
 /**

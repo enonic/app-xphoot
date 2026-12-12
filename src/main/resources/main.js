@@ -1,76 +1,50 @@
-const contextLib = require('/lib/xp/context');
-const contentLib = require('/lib/xp/content');
-const clusterLib = require('/lib/xp/cluster');
-const exportLib = require('/lib/xp/export');
-const projectLib = require('/lib/xp/project');
+// Creates the xpHoot project with the sample site and quizzes the first time the app starts.
 
-const projectData = {
+var contextLib = require('/lib/xp/context');
+var contentLib = require('/lib/xp/content');
+var clusterLib = require('/lib/xp/cluster');
+var exportLib = require('/lib/xp/export');
+var projectLib = require('/lib/xp/project');
+
+var PROJECT = {
     id: 'xphoot',
     displayName: 'xpHoot',
     description: 'The xpHoot site',
     readAccess: {
         public: true
     }
-}
-
-const runInContext = function (callback) {
-    let result;
-    try {
-        result = contextLib.run({
-            user: {
-                login: "su",
-                idProvider: "system"
-            },
-            repository: 'com.enonic.cms.' + projectData.id,
-            branch: 'draft'
-        }, callback);
-    } catch (e) {
-        log.info('Error: ' + e.message);
-    }
-
-    return result;
-}
-
-const createProject = function () {
-    return projectLib.create(projectData);
-}
-
-const getProject = function () {
-    return projectLib.get({
-        id: projectData.id
-    });
-}
-
-const initialize = function () {
-    runInContext(() => {
-        if (!getProject()) {
-            initProject();
-        }
-    });
 };
 
-const initProject = function () {
-    runInContext(() => {
-        const project = createProject();
-
-        if (project) {
-            log.info('Project "' + projectData.id + '" successfully created');
-            createContent();
-            publishRoot();
-        } else {
-            log.error('Project "' + projectData.id + '" creation failed');
+function initialize() {
+    contextLib.run({
+        user: {
+            login: 'su',
+            idProvider: 'system'
+        },
+        repository: 'com.enonic.cms.' + PROJECT.id,
+        branch: 'draft'
+    }, function () {
+        if (projectLib.get({id: PROJECT.id})) {
+            return;
         }
+        if (!projectLib.create(PROJECT)) {
+            log.error('Project "' + PROJECT.id + '" creation failed');
+            return;
+        }
+        log.info('Project "' + PROJECT.id + '" created');
+        importContent();
+        publishContent();
     });
-};
+}
 
-function createContent() {
-    let importNodes = exportLib.importNodes({
+function importContent() {
+    var result = exportLib.importNodes({
         source: resolve('/import'),
         targetNodePath: '/content',
         xslt: resolve('/import/replace_app.xsl'),
         xsltParams: {
             applicationId: app.name,
-            projectName: projectData.id
+            projectName: PROJECT.id
         },
         versionAttributes: {
             'content.import': {
@@ -81,28 +55,27 @@ function createContent() {
         },
         includeNodeIds: true
     });
-    if (importNodes.importErrors.length > 0) {
-        log.warning('Errors:');
-        importNodes.importErrors.forEach(element => log.warning(element.message));
-        log.info('-------------------');
-    }
+    result.importErrors.forEach(function (error) {
+        log.warning('Import error: ' + error.message);
+    });
 }
 
-function publishRoot() {
-    const result = contentLib.publish({
+function publishContent() {
+    var result = contentLib.publish({
         keys: ['/xphoot'],
-        sourceBranch: 'draft',
-        targetBranch: 'master',
-        includeChildren: true,
-        includeDependencies: true,
+        includeDependencies: true
     });
     if (!result || (result.failedContents && result.failedContents.length > 0)) {
-        log.warning('Could not publish imported content. failed=' + JSON.stringify(result && result.failedContents));
+        log.warning('Could not publish imported content: ' + JSON.stringify(result && result.failedContents));
     } else {
-        log.info('Published ' + (result.pushedContents ? result.pushedContents.length : 0) + ' content items.');
+        log.info('Published ' + result.pushedContents.length + ' content items');
     }
 }
 
 if (clusterLib.isLeader()) {
-    initialize();
+    try {
+        initialize();
+    } catch (e) {
+        log.error('Could not initialize the xpHoot project: ' + e.message);
+    }
 }

@@ -1,6 +1,6 @@
 import {$, $$, show, hide, showOnly, createSocket} from './xphoot-common.js';
 
-const data = window.xphoot_data;
+const data = JSON.parse(document.body.dataset.config);
 const role = 'player';
 
 const COLORS = ['red', 'blue', 'green', 'yellow'];

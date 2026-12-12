@@ -1,23 +1,49 @@
+var portalLib = require('/lib/xp/portal');
+var contentLib = require('/lib/xp/content');
 var thymeleafLib = require('/lib/thymeleaf');
 var urls = require('/lib/xphoot/urls');
 var assets = require('/lib/xphoot/assets');
 
 var view = resolve('master.html');
 
-exports.get = function (req) {
-    var url = urls.getSiteUrl();
-    var params = {
-        initUrl: urls.apiUrl('init', {params: {r: 'master'}}),
-        joinUrl: url.indexOf('://') > 0 ? url.substring(url.indexOf('://') + 3) : url,
-        assets: assets.assetUrls({
-            css: 'css/xphoot-master.css',
-            logo: 'img/logo.svg',
-            js: 'js/xphoot-master.js'
-        })
+/** The game master screen, shown on the big screen. */
+exports.get = function () {
+    var siteUrl = urls.getSiteUrl();
+    var config = {
+        wsUrl: urls.apiUrl('game-hub', {type: 'websocket'}),
+        mediaUrl: urls.apiUrl('media'),
+        trackUrl: urls.apiUrl('spotify-track'),
+        qrCodeUrl: urls.apiUrl('qrcode'),
+        games: getGames()
     };
 
     return {
         contentType: 'text/html',
-        body: thymeleafLib.render(view, params)
+        body: thymeleafLib.render(view, {
+            config: JSON.stringify(config),
+            joinUrl: siteUrl.replace(/^[a-z]+:\/\//i, ''),
+            assets: assets.assetUrls({
+                css: 'css/xphoot-master.css',
+                logo: 'img/logo.svg',
+                js: 'js/xphoot-master.js'
+            })
+        })
     };
 };
+
+function getGames() {
+    var result = contentLib.query({
+        start: 0,
+        count: 1000,
+        sort: 'modifiedTime DESC',
+        contentTypes: [app.name + ':game']
+    });
+
+    return result.hits.map(function (game) {
+        return {
+            id: game._id,
+            name: game.displayName,
+            musicUrl: game.data.soundtrack ? portalLib.attachmentUrl({id: game.data.soundtrack}) : ''
+        };
+    });
+}

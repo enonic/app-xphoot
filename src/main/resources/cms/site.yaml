@@ -8,9 +8,7 @@ mappings:
     pattern: "/player"
 apis:
   - "asset"
-  - "init"
   - "game-hub"
   - "media"
-  - "save-game"
   - "spotify-track"
   - "qrcode"

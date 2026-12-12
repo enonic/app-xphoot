@@ -8,7 +8,7 @@
     <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/xphoot-player.css"
           type="text/css"/>
 </head>
-<body class="playerview">
+<body class="playerview" data-th-data-config="${config}">
 
 <!-- Shapes used on the answer buttons, so colour is never the only cue -->
 <svg xmlns="http://www.w3.org/2000/svg" hidden="hidden">
@@ -96,7 +96,6 @@
     </section>
 </main>
 
-<script data-th-src="${initUrl}" src="#"></script>
 <script type="module" data-th-src="${assets.js}" src="../../../assets/js/xphoot-player.js"></script>
 </body>
 </html>
