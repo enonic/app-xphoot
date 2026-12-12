@@ -63,6 +63,7 @@ test('big screen in Norwegian', async ({browser}) => {
     await expect(host.locator('#answerChart figcaption')).toHaveText('Alle har svart');
     await expect(host.locator('#answerChart')).toContainText('Firkant: Mars, riktig svar');
     await noMissingText(host);
+    await host.waitForTimeout(500); // the wrong answers fade
     await expectAccessible(host, 'Norwegian big screen answers');
     expect(host.errors).toEqual([]);
 });

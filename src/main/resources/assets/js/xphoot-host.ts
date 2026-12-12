@@ -154,15 +154,17 @@ if (!screenCode) {
     codeInput.focus();
 }
 
-// Browsers play sound only after a click on the page: the button asks for one when they refuse
-$('#soundButton').addEventListener('click', () => {
-    hide($('#soundButton'));
+// Browsers play sound only once the page has had a click or a key press: the first one, e.g. the double
+// click for full screen or entering the screen code, starts what the browser held back
+const startHeldSound = () => {
     for (const audio of [questionAudio, gameAudio]) {
-        if (audio.src && audio.dataset.wanted === 'true') {
-            audio.play().catch(console.error);
+        if (audio.src && audio.dataset.wanted === 'true' && audio.paused && !shown?.paused) {
+            audio.play().catch(() => undefined);
         }
     }
-});
+};
+document.addEventListener('click', startHeldSound, true);
+document.addEventListener('keydown', startHeldSound, true);
 
 // Full screen with a double click, or a click on the logo
 const fullScreen = () => {
@@ -713,13 +715,9 @@ function startAudio(audio: HTMLMediaElement, fadeTime: number) {
     fadeVolume(audio, 1, fadeTime);
 }
 
-/** Plays, or asks for a click if the browser wants one first. */
+/** Plays; if the browser wants a click first, the first click or key press on the page starts it. */
 function play(audio: HTMLMediaElement) {
-    audio.play().catch((e: Error) => {
-        if (e.name === 'NotAllowedError') {
-            show($('#soundButton'));
-        }
-    });
+    audio.play().catch(() => undefined);
 }
 
 // UTILS

@@ -914,29 +914,6 @@ body.hostview {
     border: 0;
 }
 
-/* Browsers play sound only after a click on the page: out of the way bottom left, only when they refuse */
-
-#soundButton {
-    position: fixed;
-    left: 1vw;
-    bottom: ~"max(1vh, env(safe-area-inset-bottom))";
-    z-index: 5;
-    min-height: 44px;
-    padding: 0 16px;
-    border: 0;
-    border-radius: 22px;
-    background: @ink;
-    color: @white;
-    font: inherit;
-    font-size: 15px;
-    cursor: pointer;
-
-    &:focus-visible {
-        outline: 3px solid @white;
-        outline-offset: 2px;
-    }
-}
-
 #pausedBanner {
     position: fixed;
     top: 40%;

@@ -77,7 +77,9 @@ In the lobby, the × next to a nickname removes that player, e.g. for an unfitti
 again with another one.
 
 Sound plays on the big screens; **Mute** on the remote control silences them all. Browsers play sound only
-after a click on the page: if one refuses, the big screen shows **Turn on sound**.
+once the page has had a click or a key press: if one holds it back, the first click on the big screen (e.g.
+the double click for full screen) or entering the screen code starts it. Chrome and Edge play it at once in
+the installed app, and in Safari the site's **Auto-Play** setting can allow it.
 
 ### Remote control
 
