@@ -90,6 +90,8 @@ crashlytics-build.properties
 *.css.map
 
 ### Browser tests ###
-src/test/browser/node_modules/
 src/test/browser/test-results/
 src/test/browser/playwright-report/
+
+### Node (pnpm) ###
+node_modules/

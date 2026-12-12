@@ -1,0 +1,74 @@
+// Service worker for the installed xpHoot app (served at <site>/sw.js by cms/controllers/pwa/sw.js).
+//
+// It deliberately caches nothing: pages and files always come from the network and the browser's
+// HTTP cache, whose rules keep every build's files apart. An installed app therefore never runs an
+// old version. All it adds is a friendly page instead of the browser's error when there is no network.
+
+// A classic worker script, not a module, so `self` keeps the webworker library's type, that of any
+// worker. What a service worker has besides, as far as used here:
+interface WorkerGlobalScope {
+    readonly clients: Clients;
+    skipWaiting(): Promise<void>;
+}
+interface WorkerGlobalScopeEventMap {
+    install: ExtendableEvent;
+    activate: ExtendableEvent;
+    fetch: FetchEvent;
+}
+
+self.addEventListener('install', () => self.skipWaiting());
+
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+
+self.addEventListener('fetch', (event) => {
+    if (event.request.mode !== 'navigate') {
+        return; // everything else goes to the network as usual
+    }
+    event.respondWith(fetch(event.request).catch(() => offlinePage()));
+});
+
+function offlinePage(): Response {
+    return new Response(OFFLINE_HTML, {
+        status: 503,
+        headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            // its style and its one script are inline, the script allowed by its hash; nothing else may load
+            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-ZedtmhwMtMRB7c8a/+811WgS0IffqXw5baTkw7fFD4I='; base-uri 'none'",
+            'Cache-Control': 'no-store'
+        }
+    });
+}
+
+const OFFLINE_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#51a8fa">
+<title>Offline – xpHoot</title>
+<style>
+    html { height: 100%; }
+    body {
+        min-height: 100%; margin: 0; display: flex; align-items: center; justify-content: center;
+        padding: 1.5rem; box-sizing: border-box; background: #51a8fa; color: #1a1a1a;
+        font: 1.125rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center;
+    }
+    main { max-width: 24rem; padding: 1.5rem; border-radius: 1rem; background: #fafad2; }
+    h1 { margin: 0 0 0.5rem; font-size: 1.5rem; }
+    p { margin: 0 0 1.25rem; }
+    button {
+        min-height: 3rem; padding: 0.5rem 1.5rem; border: 0; border-radius: 0.75rem;
+        background: #1a1a1a; color: #fff; font: inherit; font-weight: 700;
+    }
+    button:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+    <h1>You're offline</h1>
+    <p>xpHoot needs a connection to play. Check your Wi-Fi or mobile data – the game comes back by itself.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+</main>
+<script>addEventListener('online', () => location.reload());</script>
+</body>
+</html>`;

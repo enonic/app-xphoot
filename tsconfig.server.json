@@ -1,0 +1,29 @@
+{
+  // Server code (controllers, APIs, libraries, main.js): CommonJS for XP's GraalJS engine
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["es2023"],
+    "module": "commonjs",
+    "moduleResolution": "bundler",
+    "rootDir": "src/main/resources",
+    "outDir": "build/compiled",
+    "types": ["@enonic-types/global"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noImplicitReturns": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": false,
+    "paths": {
+      "/lib/xp/*": ["./node_modules/@enonic-types/lib-*"],
+      "/lib/enonic/asset": ["./node_modules/@enonic-types/lib-asset"],
+      "/lib/thymeleaf": ["./node_modules/@enonic-types/lib-thymeleaf"],
+      "/lib/cache": ["./node_modules/@enonic-types/lib-cache"],
+      "/lib/http-client": ["./node_modules/@enonic-types/lib-http-client"],
+      "/lib/qrcode": ["./node_modules/@enonic-types/lib-qrcode"],
+      "/*": ["./src/main/resources/*"]
+    }
+  },
+  "include": ["src/main/resources/**/*.ts"],
+  "exclude": ["src/main/resources/assets/**"]
+}

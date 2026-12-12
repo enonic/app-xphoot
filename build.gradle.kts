@@ -2,6 +2,7 @@ plugins {
     `maven-publish`
     id("com.enonic.defaults") version "2.1.7"
     id("com.enonic.xp.app")
+    id("com.github.node-gradle.node") version "7.1.0"
 }
 
 val xpVersion = providers.gradleProperty("xpVersion").get()
@@ -31,6 +32,28 @@ dependencies {
 repositories {
     mavenCentral()
     xp.enonicRepo("dev")
+}
+
+// TypeScript and Less are compiled by pnpm (package.json) to build/compiled, which goes into the app as
+// resources. Gradle downloads Node and pnpm itself; -PnodeDownload=false uses the ones on the PATH.
+node {
+    download = providers.gradleProperty("nodeDownload").map { it.toBoolean() }.orElse(true)
+    version = "26.15.0"
+    pnpmVersion = "10.28.0"
+}
+
+val compileFrontend = tasks.register<com.github.gradle.node.pnpm.task.PnpmTask>("compileFrontend") {
+    description = "Compiles the TypeScript and Less sources."
+    dependsOn(tasks.pnpmInstall)
+    args = listOf("run", "build")
+    inputs.files(fileTree("src/main/resources") { include("**/*.ts", "**/*.less", "**/tsconfig*.json") })
+    inputs.files("package.json", "pnpm-lock.yaml", "tsconfig.server.json", "build-css.mjs")
+    outputs.dir(layout.buildDirectory.dir("compiled"))
+}
+
+tasks.processResources {
+    exclude("**/*.ts", "**/*.less", "**/tsconfig*.json")
+    from(compileFrontend)
 }
 
 tasks.test {

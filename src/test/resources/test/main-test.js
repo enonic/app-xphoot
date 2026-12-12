@@ -28,9 +28,10 @@ t.mock('/lib/xp/project.js', {
         calls.projectGet++;
         return null;
     },
-    create: ({id}) => {
+    create: ({id, publicRead}) => {
         calls.projectCreate++;
         calls.createdId = id;
+        calls.publicRead = publicRead;
         return {id};
     }
 });
@@ -60,6 +61,7 @@ exports.testInitImportsContentWhenProjectMissing = () => {
     t.assertEquals(1, calls.projectGet, 'getProject should be called once');
     t.assertEquals(1, calls.projectCreate, 'createProject should be called once');
     t.assertEquals('xphoot', calls.createdId, 'created project id');
+    t.assertTrue(calls.publicRead === true, 'the project is public, so is the site');
     t.assertEquals(1, calls.importNodes, 'content should be imported synchronously');
     t.assertEquals(1, calls.publish, 'root content should be published synchronously');
 };

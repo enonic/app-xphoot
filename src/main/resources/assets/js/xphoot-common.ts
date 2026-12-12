@@ -1,0 +1,220 @@
+// Tiny shared helpers for the host and player views. No dependencies.
+
+/** The answers of a question, each shown with its colour and shape. */
+export type Color = 'red' | 'blue' | 'green' | 'yellow';
+
+/** Music for a question: the first of these with something to play. */
+export interface QuestionAudio {
+    songId?: string;
+    trackId?: string;
+    audioId?: string;
+}
+
+/** A question of a game, as the game content has it. Players get it without the answer. */
+export interface Question extends Partial<Record<Color, string>> {
+    question: string;
+    image?: string;
+    audio?: QuestionAudio;
+    /** Seconds to answer, if the question sets its own time. */
+    time?: number | string;
+    answer?: Color;
+}
+
+/** The phrase for each plural category of a count, e.g. {one: '{0} player', other: '{0} players'}. */
+export type PluralPhrases = Partial<Record<Intl.LDMLPluralRule, string>> & {other: string};
+
+/** The element the selector finds; the type says what the page has there (null where it may be missing). */
+export const $ = <E extends Element | null = HTMLElement>(selector: string, root: ParentNode = document) =>
+    root.querySelector(selector) as E;
+export const $$ = <E extends Element = HTMLElement>(selector: string, root: ParentNode = document) =>
+    [...root.querySelectorAll<E>(selector)];
+
+export const show = (el: HTMLElement) => {
+    el.hidden = false;
+};
+
+export const hide = (el: HTMLElement) => {
+    el.hidden = true;
+};
+
+/** Hides all the given panels except the one to show. */
+export const showOnly = (panels: Iterable<HTMLElement>, panel: HTMLElement) => {
+    for (const p of panels) {
+        if (p !== panel) {
+            hide(p);
+        }
+    }
+    show(panel);
+};
+
+/** Fills {0}, {1}… in a phrase from the page config. */
+export const format = (phrase: string | undefined, ...values: unknown[]) => String(phrase ?? '')
+    .replace(/\{(\d+)\}/g, (match, i) => (i < values.length ? String(values[i]) : match));
+
+/** The phrase for a count, e.g. {one: '{0} player', other: '{0} players'}, by the language's plural rules. */
+export const plural = (lang: string, phrases: PluralPhrases, count: number) =>
+    format(phrases[new Intl.PluralRules(lang).select(count)] ?? phrases.other, count);
+
+/** An ordinal number, e.g. 2nd, from phrases by the language's ordinal rules. */
+export const ordinal = (lang: string, phrases: PluralPhrases, number: number) =>
+    format(phrases[new Intl.PluralRules(lang, {type: 'ordinal'}).select(number)] ?? phrases.other, number);
+
+/** Fetches JSON; its type is what the caller expects from the service, not checked here. */
+export const getJson = async <T = unknown>(url: string, params: Readonly<Record<string, string | number>> = {}): Promise<T> => {
+    const target = new URL(url, location.href);
+    for (const [key, value] of Object.entries(params)) {
+        target.searchParams.set(key, value as string); // the URL API turns numbers into text
+    }
+    const response = await fetch(target);
+    if (!response.ok) {
+        throw new Error(`${response.status} ${response.statusText}: ${target}`);
+    }
+    return response.json();
+};
+
+const volumeFades = new WeakMap<HTMLMediaElement, object>();
+
+/** Fades the volume of an audio element. Resolves when done, or never if superseded by another fade. */
+export const fadeVolume = (audio: HTMLMediaElement, to: number, duration: number) => {
+    const token = {};
+    volumeFades.set(audio, token);
+    const from = audio.volume;
+    const start = performance.now();
+
+    return new Promise<void>((resolve) => {
+        const step = (now: number) => {
+            if (volumeFades.get(audio) !== token) {
+                return;
+            }
+            const t = duration > 0 ? Math.min((now - start) / duration, 1) : 1;
+            audio.volume = from + (to - from) * t;
+            if (t < 1) {
+                requestAnimationFrame(step);
+            } else {
+                resolve();
+            }
+        };
+        requestAnimationFrame(step);
+    });
+};
+
+/**
+ * What a page does with the messages of each action. Messages come from the network: their types say
+ * what the page expects, but nothing checks that here, so pages check what matters to them.
+ */
+export type MessageHandlers<M> = {readonly [A in keyof M]: (msg: M[A]) => void};
+
+export interface SocketOptions<M> {
+    onOpen?: () => void;
+    onClose?: () => void;
+    handlers: MessageHandlers<M>;
+}
+
+export interface GameSocket {
+    /** Returns false if the message could not be sent because the socket is not open. */
+    send(msg: object): boolean;
+}
+
+/**
+ * Opens a game websocket that reconnects automatically and sends keep-alives.
+ * Incoming messages are dispatched to handlers by their "action".
+ */
+const PING_INTERVAL = 15_000;
+const PONG_TIMEOUT = 5_000;
+
+/**
+ * A websocket that keeps itself connected. Phones drop or freeze connections while the screen is off,
+ * often without a close event, so the server is pinged regularly and right after the page becomes
+ * visible again; a socket that does not answer is replaced at once.
+ */
+export const createSocket = <M>(url: string, {onOpen, onClose, handlers}: SocketOptions<M>): GameSocket => {
+    let ws: WebSocket | null | undefined;
+    let pingId: number | undefined, pongTimeoutId: number | undefined, reconnectId: number | undefined;
+    let closed = true;
+
+    const connect = () => {
+        clearTimeout(reconnectId);
+        const socket = new WebSocket(url, ['game']);
+        ws = socket;
+
+        socket.addEventListener('open', () => {
+            if (socket !== ws) {
+                return;
+            }
+            closed = false;
+            pingId = setInterval(ping, PING_INTERVAL);
+            onOpen?.();
+        });
+
+        socket.addEventListener('close', () => {
+            if (socket === ws) {
+                lost(2000);
+            }
+        });
+
+        socket.addEventListener('message', (event) => {
+            if (socket !== ws) {
+                return;
+            }
+            clearTimeout(pongTimeoutId);
+            const msg: {action?: unknown} = JSON.parse(event.data);
+            (handlers as Partial<Record<string, (msg: unknown) => void>>)[msg.action as string]?.(msg);
+        });
+    };
+
+    /** Drops the current socket (without waiting for it to close) and reconnects after the delay. */
+    const lost = (delay: number) => {
+        clearInterval(pingId);
+        clearTimeout(pongTimeoutId);
+        const old = ws;
+        ws = null;
+        try {
+            old?.close();
+        } catch {
+            // already closed
+        }
+        if (!closed) {
+            closed = true;
+            onClose?.();
+        }
+        clearTimeout(reconnectId);
+        reconnectId = setTimeout(connect, delay);
+    };
+
+    const ping = () => {
+        if (ws?.readyState !== WebSocket.OPEN) {
+            return;
+        }
+        ws.send('{"action":"ping"}');
+        clearTimeout(pongTimeoutId);
+        pongTimeoutId = setTimeout(() => lost(0), PONG_TIMEOUT);
+    };
+
+    // Coming back from a locked screen or a background tab: check the connection right away
+    const check = () => {
+        if (document.visibilityState !== 'visible') {
+            return;
+        }
+        if (ws?.readyState === WebSocket.OPEN) {
+            ping();
+        } else if (!ws || ws.readyState !== WebSocket.CONNECTING) {
+            lost(0);
+        }
+    };
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pageshow', check);
+    window.addEventListener('online', check);
+
+    connect();
+
+    return {
+        /** Returns false if the message could not be sent because the socket is not open. */
+        send(msg) {
+            if (ws?.readyState !== WebSocket.OPEN) {
+                return false;
+            }
+            ws.send(JSON.stringify(msg));
+            return true;
+        }
+    };
+};

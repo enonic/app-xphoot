@@ -1,0 +1,36 @@
+import type {Request, Response} from '@enonic-types/core';
+import {getSite, pageUrl} from '/lib/xp/portal';
+import {render} from '/lib/thymeleaf';
+import {assetUrls, logo} from '/lib/xphoot/assets';
+import {PAGE} from '/lib/xphoot/http';
+import {pageModel} from '/lib/xphoot/pwa';
+import {language, phrases} from '/lib/xphoot/i18n';
+import {page} from '/lib/xphoot/csp';
+
+const view = resolve('default.html');
+
+/** The site's front page: join a game, or host one. */
+export const get = (req: Request): Response => {
+    const lang = language(req);
+    const sitePath = getSite()!._path; // the site's own page
+
+    page(req);
+
+    // never cached: a reload must get the asset URLs of the current build
+    return {
+        contentType: 'text/html',
+        headers: PAGE,
+        body: render(view, {
+            pwa: pageModel(),
+            lang,
+            t: phrases(lang, ['front']),
+            hostUrl: pageUrl({path: `${sitePath}/host`}),
+            playerUrl: pageUrl({path: `${sitePath}/player`}),
+            assets: assetUrls({
+                css: 'css/main.css',
+                logo: logo(),
+                pwa: 'js/xphoot-pwa.js'
+            })
+        })
+    };
+};

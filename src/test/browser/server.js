@@ -1,13 +1,24 @@
 /*
  * Serves the app's pages for browser tests without an XP server: the page templates are filled in
- * like the controllers do, assets come straight from src/main/resources/assets, and the APIs the
- * pages call are stubbed. Tests stand in for the game server with a fake WebSocket (see helpers.js).
+ * like the controllers do, and the APIs the pages call are stubbed. Scripts and stylesheets are the
+ * compiled ones in build/compiled (run "pnpm build" first); other files come from src/main/resources. Tests stand in for the game server with a fake WebSocket (see helpers.js).
  */
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const RESOURCES = path.resolve(__dirname, '../../main/resources');
+const COMPILED = path.resolve(__dirname, '../../../build/compiled');
+
+/** A file of the app as it is served: compiled if it is compiled, else the source. */
+const resource = (name) => {
+    const compiled = path.join(COMPILED, name);
+    return fs.existsSync(compiled) ? compiled : path.join(RESOURCES, name);
+};
+
+if (!fs.existsSync(path.join(COMPILED, 'assets/js/xphoot-host.js'))) {
+    throw new Error('No compiled scripts in build/compiled: run "pnpm build" first');
+}
 const PORT = Number(process.env.PORT) || 8790;
 
 const PWA = {
@@ -63,7 +74,7 @@ const language = (req) => {
 const cspHeader = (method, ...args) => {
     const cspMock = require('../resources/test/csp-mock.js');
     const lib = {};
-    new Function('require', 'exports', fs.readFileSync(path.join(RESOURCES, 'lib/xphoot/csp.js'), 'utf8'))(
+    new Function('require', 'exports', fs.readFileSync(resource('lib/xphoot/csp.js'), 'utf8'))(
         (name) => (name === '/lib/xp/portal' ? cspMock.portal : null), lib);
     lib[method](...args);
     return cspMock.take();
@@ -145,7 +156,7 @@ const server = http.createServer((req, res) => {
         return send(res, 200, TYPES['.webmanifest'], JSON.stringify(MANIFEST));
     }
     if (route === '/sw.js') {
-        return send(res, 200, 'text/javascript', fs.readFileSync(path.join(RESOURCES, 'assets/js/xphoot-sw.js')), cspHeader('serviceWorker'));
+        return send(res, 200, 'text/javascript', fs.readFileSync(resource('assets/js/xphoot-sw.js')), cspHeader('serviceWorker'));
     }
     // stubbed APIs: a picture for every image, and a QR code
     if (route === '/media' || route === '/song' || route === '/track') {
@@ -155,8 +166,10 @@ const server = http.createServer((req, res) => {
         return send(res, 200, 'image/png', fs.readFileSync(path.join(RESOURCES, 'assets/img/apple-touch-icon.png')));
     }
     if (route.startsWith('/assets/')) {
-        const file = path.join(RESOURCES, path.normalize(route).replace(/^(\.\.[/\\])+/, ''));
-        if (file.startsWith(path.join(RESOURCES, 'assets')) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+        const name = path.normalize(route).replace(/^(\.\.[/\\])+/, '');
+        const file = resource(name);
+        const inAssets = [RESOURCES, COMPILED].some((root) => file.startsWith(path.join(root, 'assets')));
+        if (inAssets && fs.existsSync(file) && fs.statSync(file).isFile()) {
             return send(res, 200, TYPES[path.extname(file)] || 'application/octet-stream', fs.readFileSync(file));
         }
     }

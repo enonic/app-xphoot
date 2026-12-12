@@ -1,0 +1,9 @@
+{
+  // The service worker: a classic worker script, with the worker's globals instead of the page's
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2023", "webworker"]
+  },
+  "include": ["xphoot-sw.ts"],
+  "exclude": []
+}

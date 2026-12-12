@@ -1,0 +1,19 @@
+{
+  // Page scripts: ES modules, loaded by the browser as they are
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "module": "es2022",
+    "moduleResolution": "bundler",
+    "rootDir": ".",
+    "outDir": "../../../../../build/compiled/assets/js",
+    "types": [],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noImplicitReturns": true,
+    "skipLibCheck": true,
+    "isolatedModules": true
+  },
+  "include": ["*.ts"],
+  "exclude": ["xphoot-sw.ts"]
+}

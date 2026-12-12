@@ -119,17 +119,34 @@ otherwise. The text is in `src/main/resources/i18n`: `phrases.properties` (Engli
 
 ## Development
 
-Build with `./gradlew build`; it needs JDK 25. This also runs the server tests (XP's script test runner,
-in `src/test`).
+The server code (controllers, APIs, `lib/xphoot`) and the page scripts (`assets/js`) are TypeScript, and the
+stylesheets (`assets/css`) are Less, with the colours shared in `_palette.less`. They sit next to the other
+resources in `src/main/resources` and are compiled to `build/compiled`:
 
-The browser tests use [Playwright](https://playwright.dev) and need Node 22. They serve the pages without XP
-and stand in for the game server:
+* server code to CommonJS for XP's GraalJS engine (`tsconfig.server.json`), with the XP library types from
+  `@enonic-types`, e.g. `import {csp} from '/lib/xp/portal'`;
+* page scripts to ES modules the browser loads as they are (`assets/js/tsconfig.json`), and the service worker
+  as a classic worker script (`assets/js/tsconfig.sw.json`);
+* stylesheets with `build-css.mjs`.
+
+Build with `./gradlew build`; it needs JDK 25. Gradle downloads Node and [pnpm](https://pnpm.io) itself
+([node-gradle](https://github.com/node-gradle/gradle-node-plugin)); with `-PnodeDownload=false` it uses
+the ones on the PATH instead. The build also runs the server tests (XP's script test runner, in `src/test`).
+
+Without Gradle:
 
 ```sh
-cd src/test/browser
-npm ci
-npx playwright install chromium
-npx playwright test
+pnpm install
+pnpm build          # or build:server, build:client, build:css
+```
+
+The browser tests use [Playwright](https://playwright.dev). They serve the compiled pages without XP and stand
+in for the game server:
+
+```sh
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:browser
 ```
 
 Both run in GitHub Actions on every push.

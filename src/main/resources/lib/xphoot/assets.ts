@@ -1,0 +1,12 @@
+import {assetUrl} from '/lib/enonic/asset';
+
+/**
+ * Builds lib-asset URLs for a map of name -> path (relative to /assets),
+ * e.g. assetUrls({css: 'css/main.css'}) -> {css: '/.../_/com.enonic.app.xphoot:asset/<fingerprint>/css/main.css'}
+ */
+export const assetUrls = <Name extends string>(paths: Record<Name, string>): Record<Name, string> => Object.fromEntries(
+    Object.entries<string>(paths).map(([name, path]) => [name, assetUrl({path})])
+) as Record<Name, string>;
+
+/** The logo: dressed for Christmas through December, by server time. */
+export const logo = (date = new Date()) => (date.getMonth() === 11 ? 'img/logo-christmas.svg' : 'img/logo.svg');
