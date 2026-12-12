@@ -116,6 +116,28 @@ p {
     text-align: center;
 }
 
+/* Status screens (You're in, missed, the final place): read at arm's length while watching the big screen */
+
+.panel.status {
+    gap: 1.25rem;
+    max-width: 36rem;
+    margin: 0 auto;
+}
+
+.panel.status h1 {
+    font-size: clamp(2rem, 9vw, 3rem);
+    overflow-wrap: anywhere; // a long nickname wraps instead of running off the screen
+}
+
+.panel.status p {
+    font-size: clamp(1.3rem, 5.6vw, 1.75rem);
+    line-height: 1.35;
+}
+
+.panel.status .place {
+    font-size: clamp(1.75rem, 8vw, 2.5rem);
+}
+
 /* Connection status */
 
 .connection {
