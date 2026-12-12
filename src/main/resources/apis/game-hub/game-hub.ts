@@ -8,6 +8,7 @@ import {
     create as createGame,
     end,
     endQuestion,
+    getCurrent,
     getHost,
     getNicks,
     leave as leaveGame,
@@ -149,13 +150,33 @@ const joinHost = (event: GameEvent, message: ClientMessage) => {
         return;
     }
 
-    // a pin means the host is reconnecting to its running game
+    // a pin means the host is reconnecting to its running game, e.g. after a reload
     let pin = toPin(message.pin);
-    if (!pin || !reconnectHost(pin, sessionId, game.id)) {
+    const reconnected = !!pin && reconnectHost(pin, sessionId, game.id);
+    if (!reconnected) {
         pin = createGame(sessionId, game.id);
     }
-    addToGroup(pin, sessionId);
-    sendToClient(sessionId, {action: 'joinAck', pin, game});
+    addToGroup(pin!, sessionId); // set either way
+    sendToClient(sessionId, reconnected
+        ? {action: 'joinAck', pin, game, players: getNicks(pin!), current: questionState(pin!)}
+        : {action: 'joinAck', pin, game});
+};
+
+/**
+ * Where the game is, for a host that reconnects: the number of the current question, whether it is
+ * still open, and the time gone since it began, and whether it is paused. Null before the first one.
+ */
+const questionState = (pin: string) => {
+    const current = getCurrent(pin);
+    if (!current) {
+        return null;
+    }
+    return {
+        number: current.number,
+        open: current.correctAnswer === null,
+        elapsed: Math.max(0, (current.pausedAt || Date.now()) - current.startedAt),
+        paused: !!current.pausedAt
+    };
 };
 
 /**

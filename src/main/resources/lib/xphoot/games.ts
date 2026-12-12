@@ -162,6 +162,9 @@ export const getHost = (pin: string) => {
     return (game && !game.ended && game.host) || null;
 };
 
+/** The question being asked, or the last one; null before the first or when there is no such game. */
+export const getCurrent = (pin: string) => games.get(pin)?.current ?? null;
+
 /** Nicks of everyone who joined the game, also players who left. */
 export const getNicks = (pin: string): string[] => games.get(pin)?.nicks ?? [];
 

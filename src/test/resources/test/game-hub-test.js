@@ -122,6 +122,12 @@ exports.testReconnecting = () => {
     ok(out.length === 0, 'answers while the host is away are dropped', out);
     out = msg('r-host2', {action: 'join', role: 'host', gameId: 'g1', pin});
     ok(sent(out, 'r-host2')[0].pin === pin, 'host reconnects to the same pin', out);
+    const rejoined = sent(out, 'r-host2')[0];
+    ok(JSON.stringify(rejoined.players) === '["alice","bob"]', 'the host gets everyone who joined', rejoined);
+    ok(rejoined.current?.number === 1 && rejoined.current.open === true && rejoined.current.paused === false
+        && rejoined.current.elapsed >= 0, 'and where the game is', rejoined);
+    out = msg('r-new-host', {action: 'join', role: 'host', gameId: 'g1'});
+    ok(!('players' in sent(out, 'r-new-host')[0]), 'a new game has nothing to catch up on', out);
     ok(gamesMap().ttls[pin] === 21600, 'game is in the shared map with a TTL', gamesMap().ttls[pin]);
     ok(getMap('com.enonic.app.xphoot.sessions').ttls['r-bob'] === 21600, 'sessions expire too');
 

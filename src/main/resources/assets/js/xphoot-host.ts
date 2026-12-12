@@ -61,6 +61,15 @@ interface JoinAck {
     /** The game and its pin, unless there is an error. */
     pin: string;
     game: Game;
+    /** When the host rejoins its game: everyone who joined, and where the game is. */
+    players?: unknown;
+    current?: QuestionState | null;
+}
+interface QuestionState {
+    number: unknown;
+    open: unknown;
+    elapsed: unknown;
+    paused: unknown;
 }
 interface PlayerAnswer {
     nick: string;
@@ -99,6 +108,24 @@ interface Result {
     place: number;
 }
 
+/**
+ * The game as the host page left it, so that a reload goes on with it: kept in sessionStorage after
+ * every step. Scores and answers are [nick, value] lists.
+ */
+interface SavedGame {
+    gameId: string;
+    pin: string;
+    hostPin: string;
+    players: string[];
+    scores: [string, number][];
+    previousScores: [string, number][];
+    answers: [string, PlayerAnswerEntry][];
+    /** The index of the current question. */
+    questNum: number;
+    /** In the lobby, asking a question, or after one (its answers or the scores). */
+    phase: 'lobby' | 'question' | 'closed';
+}
+
 /** The countdown to the next step of the game (see startActionTimer). */
 interface ActionTimer {
     pause(): void;
@@ -127,6 +154,7 @@ const ALL_ANSWERED_GRACE_TIME = 2000; // ms to change an answer after everyone h
 
 const COLORS: Color[] = ['red', 'blue', 'green', 'yellow'];
 const MUTED_KEY = 'xphoot-muted';
+const GAME_KEY = 'xphoot-host-game';
 
 const answerEls: Record<Color, HTMLElement> = {
     red: $('#answerRed'),
@@ -165,6 +193,7 @@ let timer: ActionTimer | null = null; // counts down to the next step of the gam
 let closing = false; // everyone has answered; the question closes after a grace period
 let paused = false;
 let questionTime = QUESTION_TIME;
+let saved = loadGame(); // a game to go on with after a reload, until the server answers
 
 const progressBar = createProgressBar($('#progressbar'), $<SVGElement>('#countdown .ring'));
 const countdown = createCountdown($('#countdown'));
@@ -178,6 +207,8 @@ const socket = createSocket<HostMessages>(data.wsUrl, {
     onOpen() {
         if (game && !quizOver) {
             socket.send({action: 'join', role, gameId: game.id, pin: gamePin, hostPin}); // reconnect
+        } else if (saved) {
+            socket.send({action: 'join', role, gameId: saved.gameId, pin: saved.pin, hostPin: saved.hostPin}); // after a reload
         }
     },
     onClose() {
@@ -199,7 +230,18 @@ $('#joinStart').addEventListener('click', (event) => {
     }
 });
 
-$('#reload').addEventListener('click', () => location.reload());
+$('#reload').addEventListener('click', () => {
+    forgetGame(); // the game is lost: start over
+    location.reload();
+});
+
+// Leaving a running game by mistake would stop it for everyone: the browser asks first.
+// After a reload the page goes on with the game (see restoreGame).
+addEventListener('beforeunload', (event) => {
+    if (game && !quizOver && players.length) {
+        event.preventDefault();
+    }
+});
 
 pauseButton.addEventListener('click', togglePause);
 $('#nextButton').addEventListener('click', next);
@@ -231,6 +273,18 @@ $('#selectPanelLogo img').addEventListener('click', () => {
 
 function handleJoinAck(msg: JoinAck) {
     if (!game) {
+        const restoring = saved;
+        saved = null;
+        if (restoring && !msg.error && msg.pin === restoring.pin) {
+            restoreGame(msg, restoring);
+            return;
+        }
+        if (restoring) {
+            forgetGame(); // gone from the server: start over
+            if (msg.error) {
+                return; // pick a game as usual
+            }
+        }
         if (msg.errorType === 'wrongHostPin') {
             showSelectError(hostPin ? t.host.hostPinWrong : t.host.hostPinMissing);
             const input = $<HTMLInputElement>('#hostPin');
@@ -244,8 +298,9 @@ function handleJoinAck(msg: JoinAck) {
             displayJoinPanel(msg);
         }
     } else if (msg.pin === gamePin) {
-        // back in the game after a lost connection
+        // back in the game after a lost connection; players may have joined meanwhile
         inGame = true;
+        joinedPlayers(msg).filter((nick) => !players.includes(nick)).forEach(handlePlayerJoined);
         const pending = unsent;
         unsent = [];
         pending.forEach(send);
@@ -267,6 +322,7 @@ function showSelectError(text: string) {
 
 function handlePlayerJoined(nick: string) {
     players.push(nick);
+    saveGame();
 
     if (currentQuestNum > 0 || questionOpen) {
         return; // joined after the start: counted, but the lobby is gone
@@ -293,6 +349,7 @@ function handlePlayerJoined(nick: string) {
 
 function handlePlayerRemoved(nick: string, li: HTMLElement) {
     players = players.filter((p) => p !== nick);
+    saveGame();
     li.remove();
     updateLobby();
     $('#joinStart').focus();
@@ -321,7 +378,8 @@ function handleQuizBegin() {
     sendQuestBegin();
 }
 
-function handleShowQuestion(question: Question, number: number) {
+/** Shows a question and starts its clock; after a reload, part of its time may be gone already. */
+function handleShowQuestion(question: Question, number: number, elapsed = 0) {
     questionNumber = number;
     if (question.audio) {
         if (gameMusicPlaying) {
@@ -331,14 +389,16 @@ function handleShowQuestion(question: Question, number: number) {
     }
 
     questionTime = timeToAnswer(question);
-    displayQuestionPanel(question);
+    elapsed = Math.min(elapsed, questionTime * 1000);
+    displayQuestionPanel(question, elapsed);
     playerAnswers = new Map();
     playerQuestionScores = new Map();
     questionOpen = true;
     closing = false;
 
-    startActionTimer(questionTime, sendQuestEnd);
+    startActionTimer(questionTime - elapsed / 1000, sendQuestEnd);
     countdown.start(timer!);
+    saveGame();
 }
 
 function handlePlayerAnswer({nick, answer, timeUsed, number}: PlayerAnswer) {
@@ -351,6 +411,7 @@ function handlePlayerAnswer({nick, answer, timeUsed, number}: PlayerAnswer) {
     // A changed answer replaces the previous one, and its time counts
     playerAnswers.set(nick, {answer, timeUsed: Number(timeUsed) || 0});
     showAnswerCount(totalAnswers());
+    saveGame();
 
     if (!closing && players.every((p) => playerAnswers.has(p))) {
         // everyone has answered: a short grace period, so the last one can still change it
@@ -397,6 +458,7 @@ function handleQuestEnded() {
     displayCorrectAnswer(getQuestion(currentQuestNum));
     showAnswerChart(getQuestion(currentQuestNum));
     currentQuestNum++;
+    saveGame();
     preloadQuestion(currentQuestNum); // while the answers and scores are shown
 
     startActionTimer(SHOW_ANSWERS_TIME, isMoreQuestions() ? sendShowScores : sendQuizEnd);
@@ -414,6 +476,7 @@ function handleShowScores() {
 
 function handleQuizEnd() {
     quizOver = true;
+    forgetGame(); // the results are saved on the server
     displayScoreBoard(false);
     startActionTimer(SHOW_QUESTION_SCORE_TIME, () => {
         hide(pauseButton);
@@ -498,6 +561,7 @@ function displayJoinPanel(msg: JoinAck) {
     preloadQuestion(0); // while players join
     displayJoinQrCode(msg.pin);
     $('.scoresHeaderText').textContent = t.host.scoreboard;
+    saveGame();
 }
 
 function displayJoinQrCode(pin: string) {
@@ -511,7 +575,7 @@ function displayJoinQrCode(pin: string) {
     img.src = url.href;
 }
 
-function displayQuestionPanel(question: Question) {
+function displayQuestionPanel(question: Question, elapsed: number) {
     showOnly(panels, $('#questionPanel'));
 
     $('#questionText').textContent = question.question;
@@ -529,7 +593,7 @@ function displayQuestionPanel(question: Question) {
     }
 
     displayAnswerGrid(question);
-    progressBar.start(questionTime * 1000);
+    progressBar.start(questionTime * 1000, elapsed);
 }
 
 function displayAnswerGrid(question: Question) {
@@ -932,6 +996,112 @@ function startActionTimer(duration: number, action: () => void) {
     }
 }
 
+// AFTER A RELOAD
+
+/**
+ * Goes on with the game the page had before it was reloaded. The server keeps the game running while
+ * the host is away, and tells who joined and where the game is: an open question goes on with the
+ * time it has left; after a question the game goes on with the scores, or ends after the last one.
+ * Answers that came in while the page was away are lost; players can still change theirs.
+ */
+function restoreGame(msg: JoinAck, restoring: SavedGame) {
+    hostPin = restoring.hostPin;
+    displayJoinPanel(msg);
+    // the players in the order they joined, also those who joined while the page was away
+    const joined = [...restoring.players, ...joinedPlayers(msg).filter((nick) => !restoring.players.includes(nick))];
+    playerScores = new Map(restoring.scores);
+    previousScores = new Map(restoring.previousScores);
+
+    if (restoring.phase === 'lobby') {
+        joined.forEach(handlePlayerJoined);
+        return;
+    }
+    players = joined;
+    currentQuestNum = Math.min(restoring.questNum, game!.questions.length);
+    saveGame();
+    show($('#hostControls'));
+    playGameMusic();
+
+    const current = msg.current;
+    const number = currentQuestNum + 1;
+    if (restoring.phase === 'question' && current?.open === true && current.number === number) {
+        const {answer, ...question} = getQuestion(currentQuestNum);
+        handleShowQuestion(question, number, Math.max(0, Number(current.elapsed)) || 0);
+        playerAnswers = new Map(restoring.answers.filter(([nick, entry]) => players.includes(nick)
+            && COLORS.includes(entry?.answer) && Number.isFinite(entry.timeUsed)));
+        showAnswerCount(totalAnswers());
+        saveGame();
+        if (current.paused === true) {
+            togglePause();
+        }
+    } else if (restoring.phase === 'question') {
+        sendQuestBegin(); // the server never got it: ask it now
+    } else if (isMoreQuestions()) {
+        showOnly(panels, $('#scoresPanel'));
+        displayScoreBoard(true);
+        startActionTimer(SHOW_SCORE_TIME, sendQuestBegin);
+    } else {
+        showOnly(panels, $('#scoresPanel'));
+        sendQuizEnd();
+    }
+}
+
+/** The nicks the server sent with a rejoin. */
+function joinedPlayers(msg: JoinAck) {
+    return Array.isArray(msg.players) ? msg.players.filter((nick): nick is string => typeof nick === 'string') : [];
+}
+
+function saveGame() {
+    if (!game || !gamePin || quizOver) {
+        return;
+    }
+    const state: SavedGame = {
+        gameId: game.id,
+        pin: gamePin,
+        hostPin,
+        players,
+        scores: [...playerScores],
+        previousScores: [...previousScores],
+        answers: questionOpen ? [...playerAnswers] : [],
+        questNum: currentQuestNum,
+        phase: questionOpen ? 'question' : currentQuestNum === 0 ? 'lobby' : 'closed'
+    };
+    try {
+        sessionStorage.setItem(GAME_KEY, JSON.stringify(state));
+    } catch {
+        // storage unavailable: a reload starts over
+    }
+}
+
+/** The game saved by this tab, if it is still one of the games on the page. */
+function loadGame(): SavedGame | null {
+    try {
+        const state = JSON.parse(sessionStorage.getItem(GAME_KEY) || 'null') as SavedGame | null;
+        const valid = state && typeof state === 'object' && data.games.some((g) => g.id === state.gameId)
+            && /^\d{5}$/.test(state.pin) && typeof state.hostPin === 'string'
+            && Array.isArray(state.players) && state.players.every((nick) => typeof nick === 'string')
+            && [state.scores, state.previousScores, state.answers].every(isEntries)
+            && Number.isInteger(state.questNum) && state.questNum >= 0
+            && ['lobby', 'question', 'closed'].includes(state.phase);
+        return valid ? state : null;
+    } catch {
+        return null;
+    }
+}
+
+/** A list of [key, value] pairs, as a Map takes them. */
+function isEntries(value: unknown) {
+    return Array.isArray(value) && value.every((entry) => Array.isArray(entry) && entry.length === 2);
+}
+
+function forgetGame() {
+    try {
+        sessionStorage.removeItem(GAME_KEY);
+    } catch {
+        // storage unavailable: nothing was saved
+    }
+}
+
 function loadGames() {
     if (data.hostPinRequired) {
         show($('#hostPinField'));
@@ -1027,7 +1197,7 @@ function createProgressBar(container: HTMLElement, ring: Element) {
 
     let animations: Animation[] = [];
     return {
-        start(duration: number) {
+        start(duration: number, elapsed: number) {
             animations.forEach((a) => a.cancel());
             animations = [
                 bar.animate([
@@ -1037,6 +1207,7 @@ function createProgressBar(container: HTMLElement, ring: Element) {
                 // the ring runs down evenly, like the seconds inside it
                 ring.animate([{strokeDashoffset: 0}, {strokeDashoffset: 100}], {duration, easing: 'linear', fill: 'forwards'})
             ];
+            animations.forEach((a) => a.currentTime = elapsed);
         },
         complete() {
             animations.forEach((a) => a.finish());
