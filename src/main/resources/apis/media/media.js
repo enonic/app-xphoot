@@ -1,4 +1,5 @@
 var portalLib = require('/lib/xp/portal');
+var http = require('/lib/xphoot/http');
 
 /**
  * URL of a question's image (imageId) or audio file (audioId).
@@ -13,13 +14,12 @@ exports.get = function (req) {
     } else if (audioId) {
         url = portalLib.attachmentUrl({id: audioId});
     } else {
-        return {
-            status: 400
-        };
+        return http.error(400);
     }
 
     return {
         contentType: 'application/json',
+        headers: http.NO_CACHE,
         body: {
             url: url
         }

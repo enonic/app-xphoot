@@ -3,6 +3,7 @@ var contentLib = require('/lib/xp/content');
 var thymeleafLib = require('/lib/thymeleaf');
 var urls = require('/lib/xphoot/urls');
 var assets = require('/lib/xphoot/assets');
+var http = require('/lib/xphoot/http');
 
 var view = resolve('master.html');
 
@@ -17,8 +18,10 @@ exports.get = function () {
         games: getGames()
     };
 
+    // never cached: a reload must get the asset URLs of the current build
     return {
         contentType: 'text/html',
+        headers: http.NO_CACHE,
         body: thymeleafLib.render(view, {
             config: JSON.stringify(config),
             joinUrl: siteUrl.replace(/^[a-z]+:\/\//i, ''),

@@ -1,5 +1,6 @@
 var qrCodeLib = require('/lib/qrcode');
 var urls = require('/lib/xphoot/urls');
+var http = require('/lib/xphoot/http');
 
 var PIN_PATTERN = /^\d{5}$/;
 
@@ -9,9 +10,7 @@ var PIN_PATTERN = /^\d{5}$/;
 exports.get = function (req) {
     var pin = req.params.pin;
     if (!pin || !PIN_PATTERN.test(pin)) {
-        return {
-            status: 400
-        };
+        return http.error(400);
     }
 
     var size = parseInt(req.params.size, 10);
@@ -21,9 +20,7 @@ exports.get = function (req) {
 
     return {
         contentType: 'image/png',
-        headers: {
-            'Cache-Control': 'private, max-age=3600'
-        },
+        headers: http.NO_CACHE,
         body: qrCodeLib.generateQrCode({
             text: urls.getPlayerUrl(pin),
             size: size

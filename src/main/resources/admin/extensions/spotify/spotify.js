@@ -1,6 +1,7 @@
 var cacheLib = require('/lib/cache');
 var siteLib = require('/lib/xphoot/site');
 var spotify = require('/lib/xphoot/spotify');
+var http = require('/lib/xphoot/http');
 
 // Selector options (as JSON) for tracks already looked up, by track id.
 // Values are strings so nothing engine specific is kept in the Java-side cache.
@@ -41,6 +42,7 @@ exports.get = function (req) {
 
     return {
         contentType: 'application/json',
+        headers: http.NO_CACHE,
         body: {
             total: total,
             count: hits.length,

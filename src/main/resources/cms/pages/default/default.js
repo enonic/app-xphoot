@@ -1,6 +1,7 @@
 var portalLib = require('/lib/xp/portal');
 var thymeleafLib = require('/lib/thymeleaf');
 var assets = require('/lib/xphoot/assets');
+var http = require('/lib/xphoot/http');
 
 var view = resolve('default.html');
 
@@ -8,7 +9,10 @@ var view = resolve('default.html');
 exports.get = function () {
     var sitePath = portalLib.getSite()._path;
 
+    // never cached: a reload must get the asset URLs of the current build
     return {
+        contentType: 'text/html',
+        headers: http.NO_CACHE,
         body: thymeleafLib.render(view, {
             masterUrl: portalLib.pageUrl({path: sitePath + '/master'}),
             playerUrl: portalLib.pageUrl({path: sitePath + '/player'}),

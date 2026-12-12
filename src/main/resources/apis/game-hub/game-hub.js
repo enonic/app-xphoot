@@ -2,6 +2,7 @@ var webSocketLib = require('/lib/xp/websocket');
 var contentLib = require('/lib/xp/content');
 var contextLib = require('/lib/xp/context');
 var games = require('/lib/xphoot/games');
+var http = require('/lib/xphoot/http');
 
 // Messages the master sends to drive the game; forwarded to everyone in the game
 var MASTER_ACTIONS = ['questBegin', 'questEnd', 'showScores', 'quizEnd'];
@@ -15,9 +16,7 @@ var MAX_QUESTION_SCORE = 1000;
  */
 exports.get = function (req) {
     if (!req.webSocket) {
-        return {
-            status: 404
-        };
+        return http.error(404);
     }
 
     var context = contextLib.get();

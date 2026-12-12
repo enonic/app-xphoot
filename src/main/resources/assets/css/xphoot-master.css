@@ -1,8 +1,9 @@
 @font-face {
     font-family: "Digital-7 Mono";
-    src: url("../fonts/digital-7__mono_.eot?") format("eot"), url("../fonts/digital-7__mono_.woff") format("woff"), url("../fonts/digital-7__mono_.ttf") format("truetype"), url("../fonts/digital-7__mono_.svg#Digital-7Mono") format("svg");
+    src: url("../fonts/digital-7__mono_.woff") format("woff");
     font-weight: normal;
     font-style: normal;
+    font-display: swap;
 }
 
 /* Elements are shown and hidden with the hidden attribute; no component style may override it */
