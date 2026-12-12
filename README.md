@@ -1,4 +1,4 @@
-# xpHoot App
+# xpHoot
 
 ![xpHoot Logo](./src/main/resources/assets/img/logo.svg)
 
