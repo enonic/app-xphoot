@@ -21,6 +21,12 @@ test('installable app', async ({browser}) => {
       ok('manifest parsed without errors', m.errors.length === 0, m.errors);
       const parsed = m.parsed || JSON.parse(m.data);
       ok('manifest has name, standalone, icons', /xpHoot/.test(m.data) && /standalone/.test(m.data), m.data.slice(0, 80));
+      const iconUrls = [...parsed.icons ?? JSON.parse(m.data).icons, ...JSON.parse(m.data).shortcuts.flatMap((s) => s.icons)]
+        .map((icon) => new URL(icon.src ?? icon.url, BASE).href);
+      for (const url of new Set(iconUrls)) {
+        const response = await p.request.get(url);
+        ok(`icon ${url} loads`, response.ok() && /^image\//.test(response.headers()['content-type']), response.status());
+      }
     }
     await p.reload();
     ok(`${path}: page controlled by the service worker`, await p.evaluate(() => !!navigator.serviceWorker.controller));

@@ -41,8 +41,11 @@ exports.testInstallableApp = () => {
     ok(manifest.scope === '/xphoot' && manifest.start_url === '/xphoot' && manifest.id === '/xphoot', 'manifest covers the site', manifest);
     ok(manifest.display === 'standalone' && manifest.name === 'xpHoot' && manifest.theme_color === '#51a8fa'
        && manifest.background_color === '#51a8fa', 'manifest is standalone with name and colours', manifest);
-    ok(manifest.icons.length === 3 && manifest.icons[0].src === '/_/asset/fp/img/icon.svg' && manifest.icons[1].purpose === 'maskable'
-       && manifest.icons[2].src === '/_/asset/fp/img/apple-touch-icon.png', 'manifest icons come from lib-asset', manifest.icons);
+    ok(manifest.icons.map((i) => `${i.src.replace('/_/asset/fp/img/', '')} ${i.sizes} ${i.purpose}`).join() === [
+        'icon.svg any any', 'icon.svg any maskable', 'icon-192.png 192x192 any', 'icon-512.png 512x512 any',
+        'icon-512.png 512x512 maskable', 'icon-monochrome.svg any monochrome', 'apple-touch-icon.png 180x180 any'
+    ].join(), 'manifest icons come from lib-asset, for every use', manifest.icons);
+    ok(manifest.shortcuts.every((s) => s.icons[0].src === '/_/asset/fp/img/icon-192.png'), 'shortcuts have the icon too', manifest.shortcuts);
     ok(manifest.shortcuts.map((s) => s.url).join() === '/xphoot/player,/xphoot/host', 'manifest shortcuts to join and host', manifest.shortcuts);
 
     const sw = require('/cms/controllers/pwa/sw.js').get({});

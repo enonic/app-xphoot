@@ -14,8 +14,13 @@ const sitePath = () => pageUrl({path: getSite()!._path}).replace(/\/+$/, '');
 /** Pages the app and its service worker cover: everything under the site. */
 const scope = () => sitePath() || '/';
 
+// All the same speech bubble from the logo: SVG where it is supported, PNG for the rest, and a
+// single-colour shape for Android's themed icons
 const icons = () => assetUrls({
     icon: 'img/icon.svg',
+    icon192: 'img/icon-192.png',
+    icon512: 'img/icon-512.png',
+    monochrome: 'img/icon-monochrome.svg',
     touchIcon: 'img/apple-touch-icon.png'
 });
 
@@ -36,7 +41,9 @@ export const pageModel = () => {
 /** The web app manifest. */
 export const manifest = () => {
     const base = sitePath();
-    const {icon, touchIcon} = icons();
+    const {icon, icon192, icon512, monochrome, touchIcon} = icons();
+    // the shortcuts in the menu of the installed app's icon
+    const shortcutIcons = [{src: icon192, type: 'image/png', sizes: '192x192'}];
     return {
         id: scope(),
         name: 'xpHoot',
@@ -51,11 +58,15 @@ export const manifest = () => {
         icons: [
             {src: icon, type: 'image/svg+xml', sizes: 'any', purpose: 'any'},
             {src: icon, type: 'image/svg+xml', sizes: 'any', purpose: 'maskable'},
+            {src: icon192, type: 'image/png', sizes: '192x192', purpose: 'any'},
+            {src: icon512, type: 'image/png', sizes: '512x512', purpose: 'any'},
+            {src: icon512, type: 'image/png', sizes: '512x512', purpose: 'maskable'},
+            {src: monochrome, type: 'image/svg+xml', sizes: 'any', purpose: 'monochrome'},
             {src: touchIcon, type: 'image/png', sizes: '180x180', purpose: 'any'}
         ],
         shortcuts: [
-            {name: 'Join a game', short_name: 'Join', url: `${base}/player`},
-            {name: 'Host a game', short_name: 'Host', url: `${base}/host`}
+            {name: 'Join a game', short_name: 'Join', url: `${base}/player`, icons: shortcutIcons},
+            {name: 'Host a game', short_name: 'Host', url: `${base}/host`, icons: shortcutIcons}
         ]
     };
 };

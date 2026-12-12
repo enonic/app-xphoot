@@ -122,18 +122,22 @@ const PAGES = {
     '/result.html': page('cms/controllers/result/result.html', ['result'], {css: 'css/xphoot-result.css'})
 };
 
-const MANIFEST = {
-    id: '/', name: 'xpHoot', short_name: 'xpHoot', description: 'A live quiz game', lang: 'en', start_url: '/', scope: '/',
-    display: 'standalone', background_color: '#51a8fa', theme_color: '#51a8fa',
-    icons: [
-        {src: '/assets/img/icon.svg', type: 'image/svg+xml', sizes: 'any', purpose: 'any'},
-        {src: '/assets/img/icon.svg', type: 'image/svg+xml', sizes: 'any', purpose: 'maskable'},
-        {src: '/assets/img/apple-touch-icon.png', type: 'image/png', sizes: '180x180', purpose: 'any'}
-    ],
-    shortcuts: [
-        {name: 'Join a game', short_name: 'Join', url: '/player.html'},
-        {name: 'Host a game', short_name: 'Host', url: '/host.html'}
-    ]
+/**
+ * The app's manifest (lib/xphoot/pwa.js) for a site at the root, with the assets where this server has
+ * them and the pages at their .html names.
+ */
+const manifest = () => {
+    const pwa = {};
+    const libs = {
+        '/lib/xp/portal': {getSite: () => ({_path: ''}), pageUrl: ({path}) => path},
+        '/lib/xphoot/assets': {
+            assetUrls: (paths) => Object.fromEntries(Object.entries(paths).map(([name, file]) => [name, `/assets/${file}`]))
+        }
+    };
+    new Function('require', 'exports', fs.readFileSync(resource('lib/xphoot/pwa.js'), 'utf8'))((name) => libs[name], pwa);
+    const result = pwa.manifest();
+    result.shortcuts = result.shortcuts.map((shortcut) => ({...shortcut, url: `${shortcut.url}.html`}));
+    return result;
 };
 
 const TYPES = {
@@ -153,7 +157,7 @@ const server = http.createServer((req, res) => {
         return send(res, 200, 'text/html', PAGES[route](language(req)), PAGES[route].csp);
     }
     if (route === '/manifest.webmanifest') {
-        return send(res, 200, TYPES['.webmanifest'], JSON.stringify(MANIFEST));
+        return send(res, 200, TYPES['.webmanifest'], JSON.stringify(manifest()));
     }
     if (route === '/sw.js') {
         return send(res, 200, 'text/javascript', fs.readFileSync(resource('assets/js/xphoot-sw.js')), cspHeader('serviceWorker'));
