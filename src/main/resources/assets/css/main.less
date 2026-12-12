@@ -30,12 +30,12 @@ body {
 }
 
 /*
- * Snow falls behind everything: two layers of
+ * At Christmas (December), snow falls behind everything: two layers of
  * flakes, the near one bigger and faster. Each layer repeats a tile of flakes and falls by exactly one tile
  * height, so the loop has no visible jump; a separate back-and-forth sway adds the drift sideways.
  */
-body::before,
-body::after {
+body.christmas::before,
+body.christmas::after {
     content: "";
     position: fixed;
     inset: -500px -80px 0; // at least one tile above the screen, and room for the sway at the sides
@@ -45,7 +45,7 @@ body::after {
 }
 
 // far: small, slow flakes
-body::before {
+body.christmas::before {
     background-image:
         radial-gradient(circle at 44% 22%, rgba(255, 255, 255, 0.56) 0 1.6px, transparent 2.8px),
         radial-gradient(circle at 71% 15%, rgba(255, 255, 255, 0.56) 0 1.6px, transparent 2.8px),
@@ -63,7 +63,7 @@ body::before {
 }
 
 // near: bigger, faster flakes
-body::after {
+body.christmas::after {
     background-image:
         radial-gradient(circle at 84% 27%, rgba(255, 255, 255, 0.88) 0 3.2px, transparent 4.4px),
         radial-gradient(circle at 11% 75%, rgba(255, 255, 255, 0.83) 0 2.7px, transparent 3.9px),
@@ -96,8 +96,8 @@ body::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    body::before,
-    body::after {
+    body.christmas::before,
+    body.christmas::after {
         animation: none;
     }
 }

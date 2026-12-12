@@ -8,5 +8,8 @@ export const assetUrls = <Name extends string>(paths: Record<Name, string>): Rec
     Object.entries<string>(paths).map(([name, path]) => [name, assetUrl({path})])
 ) as Record<Name, string>;
 
-/** The logo: dressed for Christmas through December, by server time. */
-export const logo = (date = new Date()) => (date.getMonth() === 11 ? 'img/logo-christmas.svg' : 'img/logo.svg');
+/** Christmas: through December, by server time. */
+export const christmas = (date = new Date()) => date.getMonth() === 11;
+
+/** The logo: dressed for Christmas through December. */
+export const logo = (date = new Date()) => (christmas(date) ? 'img/logo-christmas.svg' : 'img/logo.svg');

@@ -102,6 +102,9 @@ const render = (template, {config, assets, lang, t}) => {
     html = html.replace(/data-th-(href|src)="\$\{assets\.(\w+)\}"(?: \1="[^"]*")?/g,
         (match, attr, name) => `${attr}="/assets/${assets[name]}"`);
     html = html.replace(/data-th-([a-z-]+)="\$\{pwa\.(\w+)\}"(?: \1="[^"]*")?/g, (match, attr, name) => `${attr}="${PWA[name]}"`);
+    if (LOGO.includes('christmas')) {
+        html = html.replace(/<body data-th-classappend="[^"]*"/, '<body class="christmas"'); // snow on the front page
+    }
     return html.replace(/ data-th-[a-z-]+="[^"]*"/g, '');
 };
 

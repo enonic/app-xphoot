@@ -28,6 +28,7 @@ exports.testPlayerAndFrontPage = () => {
     ok(front.headers['Cache-Control'] === 'private, no-cache', 'front page is revalidated');
     const page = JSON.parse(front.body).model;
     ok(page.hostUrl === '/xphoot/remote' && page.playerUrl === '/xphoot/player', 'front page links: hosts start on the remote control', page);
+    ok(page.christmas === (new Date().getMonth() === 11), 'snow at Christmas', page);
 };
 
 exports.testInstallableApp = () => {
@@ -65,6 +66,8 @@ exports.testSeasonalLogo = () => {
     ok(assets.logo(new Date(2026, 11, 1)) === 'img/logo-christmas.svg', 'Christmas logo from 1 December');
     ok(assets.logo(new Date(2026, 11, 31, 23, 59)) === 'img/logo-christmas.svg', 'Christmas logo until 31 December');
     ok(assets.logo(new Date(2027, 0, 1)) === 'img/logo.svg', 'plain logo from 1 January');
+    ok(assets.christmas(new Date(2026, 11, 1)) && !assets.christmas(new Date(2027, 0, 1)) && !assets.christmas(new Date(2026, 10, 30)),
+        'snow on the front page through December only');
 };
 
 exports.testGamePreview = () => {

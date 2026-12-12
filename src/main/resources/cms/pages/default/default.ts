@@ -1,7 +1,7 @@
 import type {Request, Response} from '@enonic-types/core';
 import {getSite, pageUrl} from '/lib/xp/portal';
 import {render} from '/lib/thymeleaf';
-import {assetUrls, logo} from '/lib/xphoot/assets';
+import {assetUrls, logo, christmas} from '/lib/xphoot/assets';
 import {PAGE} from '/lib/xphoot/http';
 import {pageModel} from '/lib/xphoot/pwa';
 import {language, phrases} from '/lib/xphoot/i18n';
@@ -24,6 +24,8 @@ export const GET = (req: Request): Response => {
             pwa: pageModel(),
             lang,
             t: phrases(lang, ['front']),
+            // snow falls on the front page
+            christmas: christmas(),
             // hosts start on the remote control, which opens the big screen
             hostUrl: pageUrl({path: `${sitePath}/remote`}),
             playerUrl: pageUrl({path: `${sitePath}/player`}),
