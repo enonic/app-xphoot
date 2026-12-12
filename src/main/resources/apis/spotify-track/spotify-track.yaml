@@ -1,0 +1,5 @@
+kind: "API"
+title: "xpHoot Spotify preview"
+description: "Preview URL of a Spotify track used in a question"
+allow:
+  - "role:system.everyone"

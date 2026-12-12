@@ -1,0 +1,5 @@
+kind: "API"
+title: "xpHoot save results"
+description: "Stores the results of a finished game"
+allow:
+  - "role:system.everyone"

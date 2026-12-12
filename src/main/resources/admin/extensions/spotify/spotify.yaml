@@ -1,0 +1,5 @@
+kind: "AdminExtension"
+title: "Spotify track selector"
+description: "Searches Spotify tracks for question audio"
+interfaces:
+  - "contentstudio.customselector"

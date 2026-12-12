@@ -1,0 +1,5 @@
+kind: "API"
+title: "xpHoot join QR code"
+description: "QR code linking to the player page for a game PIN"
+allow:
+  - "role:system.everyone"

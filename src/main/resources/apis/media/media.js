@@ -2,7 +2,6 @@ var portalLib = require('/lib/xp/portal');
 
 function handleGet(req) {
 
-    log.info("ImageService get: %s", req.params);
 
     var url;
 

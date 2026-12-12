@@ -1,25 +1,18 @@
 var portalLib = require('/lib/xp/portal');
 var contentLib = require('/lib/xp/content');
+var urls = require('/lib/xphoot/urls');
 
 exports.get = function (req) {
     var isMaster = req.params.r === 'master';
-    var saveGameUrl = portalLib.serviceUrl({service: 'saveGame'});
-    var wsUrl = portalLib.serviceUrl({service: 'gameHub', type: 'absolute'});
-    var mediaServiceUrl = portalLib.serviceUrl({service: 'mediaService', type: 'absolute'});
-    var trackUrl = portalLib.serviceUrl({service: 'spotify-play', type: 'absolute'});
-    var qrCodeUrl = portalLib.serviceUrl({service: 'qrcode'});
-
-    var wsProto = wsUrl.indexOf('https:') === 0 ? 'wss' : 'ws';
-    wsUrl = wsProto + wsUrl.substring(wsUrl.indexOf(':'));
     var data = {
-        wsUrl: wsUrl
+        wsUrl: urls.apiUrl('game-hub', {type: 'websocket'})
     };
     if (isMaster) {
-        data.saveGameUrl = saveGameUrl;
+        data.saveGameUrl = urls.apiUrl('save-game');
         data.games = getGames();
-        data.mediaServiceUrl = mediaServiceUrl;
-        data.trackUrl = trackUrl;
-        data.qrCodeUrl = qrCodeUrl;
+        data.mediaServiceUrl = urls.apiUrl('media');
+        data.trackUrl = urls.apiUrl('spotify-track');
+        data.qrCodeUrl = urls.apiUrl('qrcode');
     }
 
     return {

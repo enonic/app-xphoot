@@ -53,7 +53,7 @@ form:
             occurrences:
               min: 0
               max: 1
-            service: "spotify"
+            extension: "spotify"
           - type: "ContentSelector"
             name: "audioId"
             label: "Audio file"

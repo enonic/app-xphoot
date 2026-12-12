@@ -1,6 +1,6 @@
 var contentLib = require('/lib/xp/content');
 var contextLib = require('/lib/xp/context');
-var portalLib = require('/lib/xp/portal');
+var siteLib = require('/lib/xphoot/site');
 
 exports.post = function handlePost(req) {
     var data = JSON.parse(req.body);
@@ -37,7 +37,7 @@ exports.post = function handlePost(req) {
 };
 
 function createContent(resultData) {
-    var site = portalLib.getSite();
+    var site = siteLib.getSite();
 
     return contentLib.create({
         parentPath: site._path + '/results',

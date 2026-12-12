@@ -1,4 +1,4 @@
-var portalLib = require('/lib/xp/portal');
+var siteLib = require('/lib/xphoot/site');
 var httpClient = require('/lib/http-client');
 var cacheLib = require('/lib/cache');
 
@@ -64,7 +64,7 @@ function fetchSpotifyTrackById(id, authToken) {
 
 function getSpotifyToken() {
     var result = authTokenCache.get('token', function () {
-        var siteConfig = portalLib.getSiteConfig() || {};
+        var siteConfig = siteLib.getSiteConfig() || {};
 
         var clientId = siteConfig.spotifyClientId;
         var clientSecret = siteConfig.spotifyClientSecret;
