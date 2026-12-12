@@ -40,7 +40,66 @@ body.hostview {
     justify-content: center;
     margin: 0;
     color: #333333;
-    animation: background-pulse 8s ease-out infinite;
+    // the snow layers below sit behind the content but in front of this background
+    isolation: isolate;
+}
+
+/*
+ * Snow falls behind everything, where the page background shows (e.g. the start screen): two layers of
+ * flakes, the near one bigger and faster. Each layer repeats a tile of flakes and moves down by one tile
+ * height, so the loop is seamless.
+ */
+body.hostview::before,
+body.hostview::after {
+    content: "";
+    position: fixed;
+    inset: -500px 0 0; // at least one tile above the screen
+    z-index: -1;
+    pointer-events: none;
+    background-repeat: repeat;
+    animation: snowfall linear infinite;
+}
+
+// far: small, slow flakes
+body.hostview::before {
+    background-image:
+        radial-gradient(circle at 44% 22%, rgba(255, 255, 255, 0.56) 0 1.6px, transparent 2.8px),
+        radial-gradient(circle at 71% 15%, rgba(255, 255, 255, 0.56) 0 1.6px, transparent 2.8px),
+        radial-gradient(circle at 67% 30%, rgba(255, 255, 255, 0.66) 0 1.2px, transparent 2.4px),
+        radial-gradient(circle at 11% 33%, rgba(255, 255, 255, 0.66) 0 1.3px, transparent 2.5px),
+        radial-gradient(circle at 75% 18%, rgba(255, 255, 255, 0.71) 0 2.1px, transparent 3.3px),
+        radial-gradient(circle at 77% 10%, rgba(255, 255, 255, 0.65) 0 1.8px, transparent 3.0px),
+        radial-gradient(circle at 31% 8%, rgba(255, 255, 255, 0.58) 0 1.8px, transparent 3.0px),
+        radial-gradient(circle at 56% 21%, rgba(255, 255, 255, 0.69) 0 1.7px, transparent 2.9px),
+        radial-gradient(circle at 74% 90%, rgba(255, 255, 255, 0.7) 0 1.4px, transparent 2.6px);
+    background-size: 310px 310px;
+    animation-duration: 24s;
+    --drift: 40px;
+    --tile: 310px;
+}
+
+// near: bigger, faster flakes
+body.hostview::after {
+    background-image:
+        radial-gradient(circle at 84% 27%, rgba(255, 255, 255, 0.88) 0 3.2px, transparent 4.4px),
+        radial-gradient(circle at 11% 75%, rgba(255, 255, 255, 0.83) 0 2.7px, transparent 3.9px),
+        radial-gradient(circle at 90% 71%, rgba(255, 255, 255, 0.85) 0 3.3px, transparent 4.5px),
+        radial-gradient(circle at 77% 61%, rgba(255, 255, 255, 0.84) 0 3.2px, transparent 4.4px),
+        radial-gradient(circle at 26% 92%, rgba(255, 255, 255, 0.81) 0 3.8px, transparent 5.0px),
+        radial-gradient(circle at 41% 70%, rgba(255, 255, 255, 0.85) 0 3.4px, transparent 4.6px);
+    background-size: 470px 470px;
+    animation-duration: 14s;
+    --drift: -60px;
+    --tile: 470px;
+}
+
+@keyframes snowfall {
+    from {
+        transform: translate3d(0, 0, 0);
+    }
+    to {
+        transform: translate3d(var(--drift), var(--tile), 0);
+    }
 }
 
 #selectPanel {
@@ -788,24 +847,6 @@ select {
     }
     100% {
         color: @blue;
-    }
-}
-
-@keyframes background-pulse {
-    0% {
-        background-color: @brand;
-    }
-    25% {
-        background-color: #6fc040;
-    }
-    50% {
-        background-color: @yellow;
-    }
-    75% {
-        background-color: @red;
-    }
-    100% {
-        background-color: @brand;
     }
 }
 
