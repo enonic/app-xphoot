@@ -173,7 +173,8 @@ export const answer = (game: Game, nick: string, color: unknown, reported: unkno
         return null;
     }
     const gone = elapsed(step, now);
-    if (gone >= game.questionTime) {
+    // the question's time as it is now, shorter once everyone has answered; also when no tick has closed it yet
+    if (gone >= (step.duration ?? game.questionTime)) {
         return null; // too late
     }
     const reportedTime = Number(reported);

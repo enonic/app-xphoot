@@ -194,6 +194,12 @@ exports.testPlaying = () => {
         'and the phones are told the new time: what is gone and 2 s', grouped(out, pin));
     out = msg('g-bob2', {action: 'join', role: 'player', nick: 'bob', pin, reconnectId: 'g-bob'});
     ok(sent(out, 'g-bob2').find((m) => m.action === 'questBegin')?.time === deadline.time, 'a phone back gets the new time too', out);
+    // just past the new time, well within the question's full time
+    const lateBy = deadline.time + 100 - (Date.now() - gamesMap().get(pin).step.startedAt);
+    stepStartedAgo(pin, lateBy);
+    out = msg('g-bob2', {action: 'playerAnswer', pin, number: 1, answer: 'red', timeUsed: 1});
+    ok(out.length === 0 && gamesMap().get(pin).answers.bob.answer === 'blue', 'once that time is up, no changing the answer, also before the tick', out);
+    stepStartedAgo(pin, -lateBy); // back to before the time was up
 
     // ticks: only the step's, once it is due
     const {step} = gamesMap().get(pin);
