@@ -29,7 +29,7 @@ After only two days of travel, the beast of css stood before them, the last obst
 * Results are saved, and each result has its own page.
 * English and Norwegian, following the browser's language.
 * Works well on phones, with a screen reader and with a keyboard; installable as an app.
-* Background music for the quiz, and a Christmas logo through December.
+* Background music for the quiz; through December, a Christmas logo and snow on the front page.
 
 ## Requirements
 
