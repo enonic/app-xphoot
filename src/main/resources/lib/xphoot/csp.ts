@@ -10,8 +10,8 @@ import {csp, CspSource} from '/lib/xp/portal';
 
 const TRUSTED_TYPES_POLICY = 'xphoot';
 
-// Song previews: Apple Music, and Spotify for games that still have Spotify tracks
-const MUSIC_HOSTS = ['https://audio-ssl.itunes.apple.com', 'https://p.scdn.co'];
+// Song previews: Apple Music and Deezer
+const MUSIC_HOSTS = ['https://audio-ssl.itunes.apple.com', 'https://*.dzcdn.net'];
 
 /**
  * Sets the policy of a page. With music, the page may play song previews from the music services.

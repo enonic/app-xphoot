@@ -6,7 +6,6 @@ import './xphoot-pwa.js';
 interface HostConfig {
     wsUrl: string;
     mediaUrl: string;
-    trackUrl: string;
     songUrl: string;
     qrCodeUrl: string;
     hostPinRequired: boolean;
@@ -770,10 +769,10 @@ function preloadQuestion(index: number) {
 // AUDIO
 
 function playQuestionAudio(audio: QuestionAudio) {
-    // the first source with something to play: a song, an old Spotify track, or an uploaded file
+    // the first source with something to play: an Apple Music song, a Deezer song, or an uploaded file
     const sources = [
         audio.songId && (() => getJson<AudioUrl>(data.songUrl, {songId: audio.songId!})),
-        audio.trackId && (() => getJson<AudioUrl>(data.trackUrl, {trackId: audio.trackId!})),
+        audio.deezerId && (() => getJson<AudioUrl>(data.songUrl, {deezerId: audio.deezerId!})),
         audio.audioId && (() => getJson<AudioUrl>(data.mediaUrl, {audioId: audio.audioId!}))
     ].filter(Boolean);
     if (!sources.length) {

@@ -6,7 +6,7 @@ export type Color = 'red' | 'blue' | 'green' | 'yellow';
 /** Music for a question: the first of these with something to play. */
 export interface QuestionAudio {
     songId?: string;
-    trackId?: string;
+    deezerId?: string;
     audioId?: string;
 }
 

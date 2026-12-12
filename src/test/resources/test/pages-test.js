@@ -94,7 +94,7 @@ exports.testSiteMountsEveryApi = () => {
     };
     const site = read('/cms/site.yaml');
     // APIs the pages call (see urls.apiUrl): XP only serves them on the site when site.yaml lists them
-    for (const api of ['game-hub', 'media', 'song', 'spotify-track', 'qrcode']) {
+    for (const api of ['game-hub', 'media', 'song', 'qrcode']) {
         ok(read(`/apis/${api}/${api}.yaml`) !== null, `API ${api} exists`);
         ok(site.includes(`  - "${api}"\n`), `site.yaml mounts the ${api} API`, site);
     }
@@ -145,7 +145,7 @@ exports.testContentSecurityPolicy = () => {
         'strict baseline: everything not allowed is denied', host);
     ok(['script-src', 'style-src', 'img-src', 'font-src', 'connect-src', 'manifest-src', 'worker-src', 'form-action']
         .every((d) => host[d] === "'self'"), 'only the site itself, no inline code', host);
-    ok(host['media-src'] === "'self' https://audio-ssl.itunes.apple.com https://p.scdn.co", 'the host plays song previews', host);
+    ok(host['media-src'] === "'self' https://audio-ssl.itunes.apple.com https://*.dzcdn.net", 'the host plays song previews', host);
     ok(host['frame-ancestors'] === "'self'", 'live pages are framed only by the site', host);
     ok(host['require-trusted-types-for'] === "'script'" && host['trusted-types'] === 'xphoot', 'trusted types', host);
 

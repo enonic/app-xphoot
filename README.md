@@ -75,17 +75,20 @@ Edit the xpHoot site in Content Studio and open the app's settings:
   when it is empty.
 * **Music country**: the two-letter code of the Apple Music store that songs come from, e.g. NO. The US store
   is used when empty, and for songs the store does not have.
-* **Spotify Integration (old)**: see below.
 
 ## Music in questions
 
 A question can play music while it is open, from the first of these that works:
 
-1. **Song**: pick a song from Apple Music in the question. Its 30 second preview plays; no account or key is
-   needed.
-2. **Spotify track (old)**: Spotify only gives previews to apps registered before November 2024. For such an
-   app, enter its **Client ID** and **Client Secret** in the site settings.
+1. **Song (Apple Music)**: pick a song from Apple Music in the question.
+2. **Song (Deezer)**: pick a song from Deezer.
 3. **Audio file**: an audio file uploaded to Content Studio.
+
+For songs, their 30 second preview plays. No account, subscription or key is needed, neither for editors nor
+for players: the previews are free to play. The previews are looked up when the question is played.
+
+Spotify is no longer supported: it stopped giving previews to new apps in November 2024. Questions that had
+a Spotify track keep it in their data, but it does not play; pick a song instead.
 
 **Background music** for the whole quiz is an audio file set on the quiz.
 
@@ -106,7 +109,7 @@ otherwise. The text is in `src/main/resources/i18n`: `phrases.properties` (Engli
 * **Content Security Policy**: every page sets a strict policy with XP 8.1's CSP API
   (`lib/xphoot/csp.js`). Scripts, styles, images and fonts come only from the site itself, with no inline
   code, and Trusted Types are enforced. The host page may also play song previews from Apple Music
-  (`audio-ssl.itunes.apple.com`) and Spotify (`p.scdn.co`). Live pages can only be framed by the site
+  (`audio-ssl.itunes.apple.com`) and Deezer (`*.dzcdn.net`). Live pages can only be framed by the site
   itself; Content Studio may frame previews. To add sources, e.g. for a proxy in front of XP, extend
   `lib/xphoot/csp.js`.
 * **Nicknames** are cleaned up on the server before anyone sees them (`lib/xphoot/nick.js`). Control,

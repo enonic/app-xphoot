@@ -7,8 +7,6 @@ export interface SiteConfig {
     playerUrl?: string;
     hostPin?: string;
     musicCountry?: string;
-    spotifyClientId?: string;
-    spotifyClientSecret?: string;
 }
 
 /**

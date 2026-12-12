@@ -28,7 +28,6 @@ const render = (gameId: string | string[] | undefined, req?: Request): Response 
     const config = {
         wsUrl: apiUrl('game-hub', {type: 'websocket'}),
         mediaUrl: apiUrl('media'),
-        trackUrl: apiUrl('spotify-track'),
         songUrl: apiUrl('song'),
         qrCodeUrl: apiUrl('qrcode'),
         hostPinRequired: !!getSiteConfig()?.hostPin,

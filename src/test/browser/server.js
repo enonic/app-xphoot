@@ -33,7 +33,6 @@ const PWA = {
 const HOST_CONFIG = {
     wsUrl: 'ws://localhost/ws',
     mediaUrl: '/media',
-    trackUrl: '/track',
     songUrl: '/song',
     qrCodeUrl: '/qrcode',
     hostPinRequired: false,
@@ -163,7 +162,7 @@ const server = http.createServer((req, res) => {
         return send(res, 200, 'text/javascript', fs.readFileSync(resource('assets/js/xphoot-sw.js')), cspHeader('serviceWorker'));
     }
     // stubbed APIs: a picture for every image, and a QR code
-    if (route === '/media' || route === '/song' || route === '/track') {
+    if (route === '/media' || route === '/song') {
         return send(res, 200, 'application/json', JSON.stringify({url: url.searchParams.get('imageId') ? '/sample/image.png' : null}));
     }
     if (route === '/qrcode' || route.startsWith('/sample/')) {

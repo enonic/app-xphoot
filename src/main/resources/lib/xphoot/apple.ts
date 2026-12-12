@@ -1,5 +1,6 @@
 import {request as httpRequest} from '/lib/http-client';
 import type {SiteConfig} from '/lib/xphoot/site';
+import type {Song, SongService} from '/lib/xphoot/songs';
 
 /**
  * Songs and their 30 second previews from Apple's iTunes Search API
@@ -9,7 +10,7 @@ import type {SiteConfig} from '/lib/xphoot/site';
  */
 
 /** A song from the iTunes Search API, with the fields the app uses. */
-export interface Song {
+interface AppleSong {
     kind: string;
     trackId: number;
     trackName: string;
@@ -21,7 +22,7 @@ export interface Song {
 }
 
 interface SearchResult {
-    results?: Song[];
+    results?: AppleSong[];
 }
 
 const DEFAULT_COUNTRY = 'US';
@@ -40,6 +41,11 @@ const country = (siteConfig: SiteConfig | null | undefined) => {
  * previews play everywhere.
  */
 const getSong = (siteConfig: SiteConfig | null, id: string): Song | false | null => {
+    const song = getAppleSong(siteConfig, id);
+    return song ? toSong(song) : song;
+};
+
+const getAppleSong = (siteConfig: SiteConfig | null, id: string): AppleSong | false | null => {
     if (!/^\d+$/.test(String(id))) {
         return false;
     }
@@ -73,10 +79,19 @@ const searchSongs = (siteConfig: SiteConfig | null, text: string, start: number,
     }
     const results = result.results ?? [];
     return {
-        songs: results.slice(start).filter((song) => song.kind === 'song' && song.previewUrl),
+        songs: results.slice(start).filter((song) => song.kind === 'song' && song.previewUrl).map(toSong),
         more: results.length === limit && limit < MAX_RESULTS
     };
 };
+
+const toSong = (song: AppleSong): Song => ({
+    id: String(song.trackId),
+    title: song.trackName,
+    artist: song.artistName,
+    album: song.collectionName,
+    previewUrl: song.previewUrl,
+    artworkUrl: song.artworkUrl60 || song.artworkUrl100
+});
 
 const request = (url: string, params: Record<string, string>): SearchResult | null => {
     try {
@@ -97,4 +112,15 @@ const request = (url: string, params: Record<string, string>): SearchResult | nu
     return null;
 };
 
-export {getSong, searchSongs, country};
+export const apple: SongService = {
+    name: 'Apple Music',
+    extension: 'music',
+    previewTtl: 24 * 60 * 60, // preview URLs stay the same
+    variant: country,
+    getSong,
+    searchSongs,
+    missing: {
+        displayName: 'Song not in this store',
+        description: 'Pick another song, or check the music country in the site configuration.'
+    }
+};

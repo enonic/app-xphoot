@@ -23,20 +23,3 @@ form:
       max: 1
     config:
       regexp: "^[A-Za-z]{2}$"
-  - type: "FieldSet"
-    label: "Spotify Integration (old)"
-    items:
-      - type: "TextLine"
-        name: "spotifyClientId"
-        label: "Spotify API Client ID"
-        helpText: "Only for questions with a Spotify track. Spotify plays previews only for apps\
-          \ registered before November 2024; new questions should use Song."
-        occurrences:
-          min: 0
-          max: 1
-      - type: "TextLine"
-        name: "spotifyClientSecret"
-        label: "Spotify API Client Secret"
-        occurrences:
-          min: 0
-          max: 1

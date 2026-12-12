@@ -1,0 +1,5 @@
+kind: "AdminExtension"
+title: "Deezer song selector"
+description: "Searches Deezer songs with a 30 second preview for question audio"
+interfaces:
+  - "contentstudio.customselector"

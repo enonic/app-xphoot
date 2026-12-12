@@ -123,68 +123,71 @@ exports.testSongSelector = () => {
     drain();
 };
 
-const SPOTIFY = {
-    spotifyClientId: 'cid',
-    spotifyClientSecret: 'secret'
+// Deezer's API, as far as the app uses it: errors come with status 200 and an error object
+const TRACKS = {
+    501: {id: 501, title: 'Our House', readable: true, preview: 'https://cdnt-preview.dzcdn.net/501.mp3?hdnea=exp=1',
+        artist: {name: 'Madness'}, album: {title: 'The Rise & Fall', cover_small: 'https://cdn-images.dzcdn.net/501.jpg'}},
+    502: {id: 502, title: 'Blocked', readable: false, preview: 'https://cdnt-preview.dzcdn.net/502.mp3', artist: {name: 'X'}, album: {}},
+    503: {id: 503, title: 'No preview', readable: true, preview: '', artist: {name: 'Y'}, album: {title: 'Z'}}
 };
-const spotifyApi = ({url}) => {
-    if (url.includes('accounts.spotify.com')) {
-        return {status: 200, body: json({access_token: 'tok'})};
+const deezerApi = ({url, params}) => {
+    const track = /^https:\/\/api\.deezer\.com\/track\/(\d+)$/.exec(url);
+    if (track) {
+        return {status: 200, body: json(TRACKS[track[1]] ?? {error: {type: 'DataException', message: 'no data', code: 800}})};
     }
-    if (url.includes('/v1/search')) {
-        return {
-            status: 200, body: json({
-                tracks: {
-                    total: 42, items: [
-                        {id: 't1', name: 'Song', preview_url: 'https://p/1', artists: [{name: 'Band'}], album: {name: 'LP', images: [{url: 'big'}, {url: 'small'}]}},
-                        {id: 't2', name: 'Other', preview_url: null, artists: [], album: {images: []}}
-                    ]
-                }
-            })
-        };
-    }
-    if (url.includes('/v1/tracks/')) {
-        const id = url.substring(url.lastIndexOf('/') + 1);
-        return id === 'missing' ? {status: 404, body: ''}
-                                : {status: 200, body: json({id, name: `Track ${id}`, preview_url: `https://p/${id}`, artists: [{name: 'A'}], album: {name: 'B', images: []}})};
+    if (url === 'https://api.deezer.com/search') {
+        const all = Object.values(TRACKS);
+        const start = Number(params.index);
+        const data = all.slice(start, start + Number(params.limit));
+        return {status: 200, body: json({data, total: all.length, ...(start + data.length < all.length ? {next: 'more'} : {})})};
     }
     return {status: 500, body: ''};
 };
 
-exports.testSpotify = () => {
-    state.http = spotifyApi;
-    fixtures.siteConfig = {...SPOTIFY};
-    const ext = require('/admin/extensions/spotify/spotify.js');
+exports.testDeezer = () => {
+    state.http = deezerApi;
+    const selector = require('/admin/extensions/deezer/deezer.js');
     const params = {contentId: 'g1', repository: 'com.enonic.cms.xphoot', branch: 'draft'};
     drain();
 
-    let res = ext.get({params: {...params, query: 'song', start: '0', count: '10'}});
-    ok(res.body.count === 2 && res.body.total === 42, 'search returns hits', res.body);
-    ok(res.body.hits[0].description === '♫ Band - LP', 'preview tracks are marked', res.body.hits[0]);
-    ok(res.body.hits[0].iconUrl === 'small', 'smallest album image is used', res.body.hits[0]);
-    ok(/admin:extension.*extension=spotify/.test(res.body.hits[1].iconUrl), 'tracks without image get the extension icon', res.body.hits[1]);
-    drain();
-    res = ext.get({params: {...params, ids: '["t1","x9"]'}});
-    ok(res.body.count === 2 && res.body.hits[1].displayName === 'Track x9', 'selected ids are looked up (JSON array)', res.body);
-    ok(!drain().some((e) => e.url?.includes('/tracks/t1')), 'cached option is not fetched again');
-    ok(ext.get({params: {...params, ids: 'missing'}}).body.count === 0, 'unknown track is left out');
+    let res = selector.get({params: {...params, query: 'house', start: '0', count: '10'}});
+    ok(res.body.count === 1 && res.body.hits[0].id === '501', 'search finds playable songs with a preview', res.body);
+    ok(res.body.hits[0].displayName === 'Our House' && res.body.hits[0].description === 'Madness - The Rise & Fall'
+       && res.body.hits[0].iconUrl === 'https://cdn-images.dzcdn.net/501.jpg', 'options show song, artist, album and cover', res.body.hits[0]);
+    ok(res.body.total === 1, 'no more pages when Deezer has no more', res.body);
+    const search = drain().find((e) => e.http);
+    ok(search.params.q === 'house' && search.params.index === '0' && search.params.limit === '10', 'search paging', search);
+    res = selector.get({params: {...params, query: 'house', start: '0', count: '1'}});
+    ok(res.body.total === 2, 'more pages tell Content Studio to ask for more', res.body);
 
-    fixtures.siteConfig = {};
-    res = ext.get({params: {...params, ids: '["t1"]'}});
-    ok(res.body.count === 1 && res.body.hits[0].displayName === 'Spotify track not available', 'not configured: selected ids still shown', res.body);
-    ok(ext.get({params: {...params, query: 'x'}}).body.count === 0, 'not configured: no search results');
-
-    fixtures.siteConfig = {...SPOTIFY};
-    state.portalSiteConfig = null;
-    const track = require('/apis/spotify-track/spotify-track.js');
-    ok(track.get({params: {trackId: 'abc'}}).body.url === 'https://p/abc', 'preview url via site lookup');
-    ok(track.get({params: {}}).status === 400, 'no track id: 400');
     drain();
-    ok(track.get({params: {trackId: 'abc'}}).body.url === 'https://p/abc' && !drain().some((e) => e.http), 'the same track again comes from the cache');
-    state.http = () => ({status: 500, body: ''});
-    ok(track.get({params: {trackId: 'down'}}).body.url === null, 'failed lookup: null');
-    state.http = spotifyApi;
-    ok(track.get({params: {trackId: 'down'}}).body.url === 'https://p/down', 'a failed lookup is not cached');
-    fixtures.siteConfig = {playerUrl: 'https://quiz.example.com/site'};
+    res = selector.get({params: {...params, ids: '["501","999"]'}});
+    ok(res.body.count === 2 && res.body.hits[0].displayName === 'Our House', 'selected ids are shown', res.body);
+    ok(res.body.hits[1].displayName === 'Song not on Deezer' && /extension=deezer/.test(res.body.hits[1].iconUrl),
+        'an unknown song stays visible so it can be removed', res.body.hits[1]);
+    ok(!drain().some((e) => e.url === 'https://api.deezer.com/track/501'), 'songs found by search are not looked up again');
+    state.http = () => ({status: 503, body: ''});
+    res = selector.get({params: {...params, ids: '777'}});
+    ok(res.body.hits[0].displayName === 'Song not available right now' && /Deezer did not answer/.test(res.body.hits[0].description),
+        'Deezer down: the selection says so', res.body);
+
+    state.http = deezerApi;
+    const song = require('/apis/song/song.js');
+    drain();
+    ok(song.get({params: {deezerId: '501'}}).body.url === TRACKS[501].preview, 'preview url of a Deezer song');
+    ok(song.get({params: {deezerId: '501'}}).body.url === TRACKS[501].preview && drain().filter((e) => e.http).length === 1,
+        'the same song again comes from the cache');
+    ok(song.get({params: {deezerId: '502'}}).body.url === null, 'a song that cannot be played: null');
+    ok(song.get({params: {deezerId: '503'}}).body.url === null, 'a song without preview: null');
+    ok(song.get({params: {deezerId: '999'}}).body.url === null, 'unknown song: null');
+    drain();
+    ok(song.get({params: {deezerId: '../x'}}).body.url === null && !drain().some((e) => e.http), 'ids that are not numbers are not looked up');
+    state.http = () => ({status: 200, body: json({error: {code: 4, message: 'Quota limit exceeded'}})});
+    ok(song.get({params: {deezerId: '504'}}).body.url === null, 'a Deezer error: null');
+    state.http = deezerApi;
+    TRACKS[504] = {...TRACKS[501], id: 504};
+    ok(song.get({params: {deezerId: '504'}}).body.url === TRACKS[501].preview, 'a failed lookup is not cached');
+    state.http = (params) => (params.url.startsWith('https://itunes.apple.com/') ? apple(params) : deezerApi(params));
+    ok(song.get({params: {songId: '111', deezerId: '501'}}).body.url === 'https://audio/111.m4a', 'the Apple Music song when both are given');
     drain();
 };

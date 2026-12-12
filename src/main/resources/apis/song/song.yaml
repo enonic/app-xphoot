@@ -1,5 +1,5 @@
 kind: "API"
 title: "xpHoot song preview"
-description: "Preview URL of an Apple Music song used in a question"
+description: "Preview URL of a song (Apple Music or Deezer) used in a question"
 allow:
   - "role:system.everyone"

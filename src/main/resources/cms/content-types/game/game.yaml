@@ -49,20 +49,20 @@ form:
         items:
           - type: "CustomSelector"
             name: "songId"
-            label: "Song"
-            helpText: "Plays a 30 second preview from Apple Music."
+            label: "Song (Apple Music)"
+            helpText: "Plays a 30 second preview from Apple Music, from the store of the site's music country."
             occurrences:
               min: 0
               max: 1
             extension: "music"
           - type: "CustomSelector"
-            name: "trackId"
-            label: "Spotify track (old)"
-            helpText: "Spotify only plays previews for apps registered before November 2024. Use Song instead."
+            name: "deezerId"
+            label: "Song (Deezer)"
+            helpText: "Plays a 30 second preview from Deezer. Used when there is no Apple Music song."
             occurrences:
               min: 0
               max: 1
-            extension: "spotify"
+            extension: "deezer"
           - type: "ContentSelector"
             name: "audioId"
             label: "Audio file"
