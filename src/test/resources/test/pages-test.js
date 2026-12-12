@@ -68,6 +68,8 @@ exports.testSeasonalLogo = () => {
     ok(assets.logo(new Date(2027, 0, 1)) === 'img/logo.svg', 'plain logo from 1 January');
     ok(assets.christmas(new Date(2026, 11, 1)) && !assets.christmas(new Date(2027, 0, 1)) && !assets.christmas(new Date(2026, 10, 30)),
         'snow on the front page through December only');
+    ok(assets.seasonSound(new Date(2026, 11, 24)) === 'bells' && assets.seasonSound(new Date(2027, 1, 1)) === 'cheers',
+        'the remote control rings sleigh bells through December, else cheers');
 };
 
 exports.testGamePreview = () => {

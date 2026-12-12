@@ -31,6 +31,8 @@ export const GET = (req?: Request): Response => {
         qrCodeUrl: apiUrl('qrcode'),
         // each quiz's music, by id
         music: Object.fromEntries(getGames().filter((g) => g.musicUrl).map((g) => [g.id, g.musicUrl])),
+        // what the remote control's sound button plays
+        sounds: assetUrls({bells: 'audio/bells.mp3', cheers: 'audio/cheers.mp3'}),
         screen: screenCode(req) ?? '',
         lang,
         t

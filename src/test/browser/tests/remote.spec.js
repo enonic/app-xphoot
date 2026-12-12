@@ -45,6 +45,10 @@ test('a game starts on the remote control, which drives it to the end', async ({
     await expect(phone.locator('#players li span')).toHaveText(['alice', 'troll']);
     await expectAccessible(phone, 'the remote control in the lobby');
     await expect(phone.locator('#muteButton'), 'the lobby music can be muted too').toBeVisible();
+    // a sound on the big screens, for fun: cheers, or sleigh bells through December
+    await expect(phone.locator('#soundButton')).toHaveText('Cheers');
+    await phone.click('#soundButton');
+    expect(await remote.last()).toEqual({action: 'remote', pin: PIN, command: 'sound'});
     await expect(phone.locator('#pauseButton')).toBeHidden();
     await phone.click('button[aria-label="Remove troll"]');
     expect(await remote.last()).toEqual({action: 'remote', pin: PIN, command: 'remove', nick: 'troll'});
@@ -87,6 +91,7 @@ test('a game starts on the remote control, which drives it to the end', async ({
     await update();
     await expect(mute).toHaveAttribute('aria-pressed', 'true');
     await expect(mute, 'the label stays: the pressed state says it is muted').toHaveText('Mute');
+    await expect(phone.locator('#soundButton'), 'muted big screens play no sound').toBeDisabled();
     await quiz.next();
     await update();
     await expect(phone.locator('#status')).toHaveText('Showing the scores');

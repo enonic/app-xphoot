@@ -11,5 +11,8 @@ export const assetUrls = <Name extends string>(paths: Record<Name, string>): Rec
 /** Christmas: through December, by server time. */
 export const christmas = (date = new Date()) => date.getMonth() === 11;
 
+/** The sound the remote control plays on the big screens: sleigh bells through December, else cheers. */
+export const seasonSound = (date = new Date()) => (christmas(date) ? 'bells' : 'cheers');
+
 /** The logo: dressed for Christmas through December. */
 export const logo = (date = new Date()) => (christmas(date) ? 'img/logo-christmas.svg' : 'img/logo.svg');

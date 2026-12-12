@@ -2,7 +2,7 @@ import type {Request, Response} from '@enonic-types/core';
 import {render as renderTemplate} from '/lib/thymeleaf';
 import {apiUrl, getSiteUrl} from '/lib/xphoot/urls';
 import {getGames} from '/cms/controllers/host/host';
-import {assetUrls} from '/lib/xphoot/assets';
+import {assetUrls, seasonSound} from '/lib/xphoot/assets';
 import {PAGE} from '/lib/xphoot/http';
 import {pageModel} from '/lib/xphoot/pwa';
 import {language, phrases} from '/lib/xphoot/i18n';
@@ -27,6 +27,8 @@ export const render = (gameId: string | string[] | undefined, req: Request): Res
         hostUrl: `${getSiteUrl()}/host`,
         games,
         selectedGame: games.some((g) => g.id === gameId) ? gameId : '',
+        // what the sound button plays on the big screens: sleigh bells through December, else cheers
+        sound: seasonSound(),
         lang,
         t
     };

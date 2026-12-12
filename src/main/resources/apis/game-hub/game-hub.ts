@@ -27,6 +27,7 @@ import {
     type Game,
     type Question
 } from '/lib/xphoot/play';
+import {seasonSound} from '/lib/xphoot/assets';
 import {error} from '/lib/xphoot/http';
 import {normalize} from '/lib/xphoot/nick';
 import {leaveGroup, toGroup, toSession} from '/lib/xphoot/relay';
@@ -267,11 +268,21 @@ const playerAnswer = (event: GameEvent, message: ClientMessage) => {
     }
 };
 
-/** A command from the game's remote control: Go!, Pause, Mute, Next, or removing a player from the lobby. */
+/**
+ * A command from the game's remote control: Go!, Pause, Mute, Next, removing a player from the lobby, or
+ * a sound on the big screens.
+ */
 const command = (event: GameEvent, message: ClientMessage) => {
     const pin = toPin(message.pin);
     const name = String(message.command);
     if (!pin || !isRemoteOf(getId(event), pin)) {
+        return;
+    }
+    if (name === 'sound') {
+        // a moment's fun, not part of the game: the big screens play it unless muted
+        if (getGame(pin)?.muted === false) {
+            toGroup(screenGroup(pin), JSON.stringify({action: 'sound', pin, sound: seasonSound()}));
+        }
         return;
     }
     if (name === 'remove') {

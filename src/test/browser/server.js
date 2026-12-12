@@ -32,6 +32,7 @@ const PWA = {
 
 const HOST_CONFIG = {
     wsUrl: 'ws://localhost/ws',
+    sounds: {bells: '/assets/audio/bells.mp3', cheers: '/assets/audio/cheers.mp3'},
     mediaUrl: '/media',
     songUrl: '/song',
     qrCodeUrl: '/qrcode',
@@ -129,7 +130,8 @@ const PAGES = {
             wsUrl: 'ws://localhost/ws',
             hostUrl: `http://localhost:${PORT}/host.html`,
             games: [{id: 'g1', name: 'Nerd quiz'}, {id: 'g2', name: 'Music quiz'}],
-            selectedGame: ['g1', 'g2'].includes(url.searchParams.get('game')) ? url.searchParams.get('game') : ''
+            selectedGame: ['g1', 'g2'].includes(url.searchParams.get('game')) ? url.searchParams.get('game') : '',
+            sound: LOGO.includes('christmas') ? 'bells' : 'cheers'
         })),
     '/index.html': page('cms/pages/default/default.html', ['front'], {css: 'css/main.css'}),
     // with the sample content of the template
@@ -156,7 +158,7 @@ const manifest = () => {
 
 const TYPES = {
     '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png',
-    '.woff': 'font/woff', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json'
+    '.mp3': 'audio/mpeg', '.woff': 'font/woff', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json'
 };
 
 const send = (res, status, type, body, csp) => {

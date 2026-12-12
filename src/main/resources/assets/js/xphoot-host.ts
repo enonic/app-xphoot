@@ -10,6 +10,8 @@ interface HostConfig {
     qrCodeUrl: string;
     /** Each quiz's music, by id. */
     music: Record<string, string>;
+    /** The sounds the remote control plays here: sleigh bells and cheers. */
+    sounds: Record<string, string>;
     /** The screen code in the address, <host page>/<code>, or ''. */
     screen: string;
     lang: string;
@@ -73,6 +75,7 @@ interface ScreenState {
 interface HostMessages {
     joinAck: {error?: unknown; errorType?: unknown; pin?: unknown};
     state: {state?: ScreenState};
+    sound: {sound?: unknown};
 }
 
 /** What the music services answer: where to play a question's music, if anywhere. */
@@ -100,6 +103,7 @@ const answerEls: Record<Color, HTMLElement> = {
 const panels = $$('#scoresPanel, #questionPanel, #joinPanel, #selectPanel');
 const questionAudio = $<HTMLAudioElement>('#questionAudio');
 const gameAudio = $<HTMLAudioElement>('#gameAudio');
+const soundAudio = $<HTMLAudioElement>('#soundAudio');
 const codeInput = $<HTMLInputElement>('#screenCode');
 
 // The big screen page, without a screen code
@@ -133,7 +137,8 @@ const socket = createSocket<HostMessages>(data.wsUrl, {
     },
     handlers: {
         joinAck: handleJoinAck,
-        state: (msg) => msg.state && showState(msg.state)
+        state: (msg) => msg.state && showState(msg.state),
+        sound: (msg) => playSound(msg.sound)
     }
 });
 
@@ -661,8 +666,22 @@ function preloadQuestion(question: Question | undefined) {
 
 /** The host mutes all big screens from the remote control. */
 function setMuted(muted: boolean) {
-    questionAudio.muted = muted;
-    gameAudio.muted = muted;
+    for (const audio of [questionAudio, gameAudio, soundAudio]) {
+        audio.muted = muted;
+    }
+}
+
+/** A sound from the remote control, over the music: sleigh bells or cheers. Again from the start if it is still on. */
+function playSound(name: unknown) {
+    const url = typeof name === 'string' && Object.hasOwn(data.sounds, name) ? data.sounds[name] : '';
+    if (!joined || !url) {
+        return;
+    }
+    if (soundAudio.getAttribute('src') !== url) {
+        soundAudio.src = url;
+    }
+    soundAudio.currentTime = 0;
+    soundAudio.play().catch(() => undefined);
 }
 
 function playQuestionAudio(audio: QuestionAudio) {
