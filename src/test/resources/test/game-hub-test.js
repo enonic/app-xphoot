@@ -189,6 +189,11 @@ exports.testPlaying = () => {
     out = msg('g-bob', {action: 'playerAnswer', pin, number: 1, answer: 'blue', timeUsed: 10000});
     screen = screens(out, pin)[0];
     ok(screen?.closing === true && screen.remaining <= 2000, 'when everyone has answered, the question closes shortly', screen);
+    const deadline = grouped(out, pin).find((m) => m.action === 'deadline');
+    ok(deadline?.number === 1 && deadline.time === gamesMap().get(pin).step.duration && deadline.time > 10000 && deadline.time <= 12100,
+        'and the phones are told the new time: what is gone and 2 s', grouped(out, pin));
+    out = msg('g-bob2', {action: 'join', role: 'player', nick: 'bob', pin, reconnectId: 'g-bob'});
+    ok(sent(out, 'g-bob2').find((m) => m.action === 'questBegin')?.time === deadline.time, 'a phone back gets the new time too', out);
 
     // ticks: only the step's, once it is due
     const {step} = gamesMap().get(pin);

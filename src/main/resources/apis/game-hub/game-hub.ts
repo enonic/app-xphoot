@@ -272,9 +272,7 @@ const playerAnswer = (event: GameEvent, message: ClientMessage) => {
         return;
     }
     const changed = change(session.pin, (game, now) => answerRule(game, session.nick!, message.answer, message.timeUsed, message.number, now));
-    if (changed) {
-        publish(session.pin, changed.after); // how many have answered; maybe everyone
-    }
+    moveOn(event, session.pin, changed); // how many have answered; maybe everyone, and the question closes sooner
 };
 
 /**

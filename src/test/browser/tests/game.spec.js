@@ -189,3 +189,33 @@ test('a phone back after the host resumed is not left paused', async ({browser})
     await expect(player.locator('#answer-grid')).toHaveClass(/paused/);
     expect(player.errors).toEqual([]);
 });
+
+test('once everyone has answered, the phone shows the shorter time to change the answer', async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 390, height: 760}});
+    const player = await openPage(context, '/player.html');
+    const server = game(player);
+    await player.fill('#pin', '12345');
+    await player.fill('#nick', 'alice');
+    await player.press('#nick', 'Enter');
+    await server.receive({action: 'joinAck', pin: '12345', nick: 'alice', sessionId: 's1'});
+    await server.receive({action: 'questBegin', number: 1, question: {question: 'Q', red: 'A', blue: 'B'}, time: 20000, elapsed: 5000});
+    await player.click('#answerBlue');
+    const timeLeft = () => player.evaluate(() => {
+        const bar = document.querySelector('#timeLeftBar');
+        return bar.getBoundingClientRect().width / bar.parentElement.getBoundingClientRect().width;
+    });
+    expect(await timeLeft()).toBeGreaterThan(0.7);
+
+    // the last player answered 5 s in: 2 s more, 7 s in all
+    await server.receive({action: 'deadline', number: 1, time: 7000});
+    const left = await timeLeft();
+    expect(left, 'about 2 s of 7 s left').toBeGreaterThan(0.2);
+    expect(left).toBeLessThan(0.3);
+    await expect(player.locator('#answerBlue'), 'the answer stays').toHaveAttribute('aria-pressed', 'true');
+    await expect(player.locator('#changeAnswer')).toBeVisible();
+
+    // a deadline for another question changes nothing
+    await server.receive({action: 'deadline', number: 2, time: 1000});
+    expect(await timeLeft()).toBeGreaterThan(0.15);
+    expect(player.errors).toEqual([]);
+});

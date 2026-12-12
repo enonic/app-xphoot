@@ -344,7 +344,9 @@ export const catchUp = (game: Game, pin: string, reconnect: boolean, now: number
         return [{action: 'quizEnd', pin, scores: game.totals}];
     }
     if (step.phase === 'question') {
-        const begin = {action: 'questBegin', pin, number: game.number, question: playerQuestion(game.questions[game.number - 1]), time: game.questionTime, elapsed: elapsed(step, now)};
+        // the question's time as it is now: shorter once everyone has answered
+        const time = step.duration ?? game.questionTime;
+        const begin = {action: 'questBegin', pin, number: game.number, question: playerQuestion(game.questions[game.number - 1]), time, elapsed: elapsed(step, now)};
         return step.pausedAt ? [begin, {action: 'pause', pin, number: game.number}] : [begin];
     }
     if (game.number > 0 && reconnect) {
@@ -360,6 +362,10 @@ export const playerNews = (before: Game, after: Game, pin: string): object[] => 
         // the same step: paused or going on
         if (step.phase === 'question' && !!step.pausedAt !== !!before.step.pausedAt) {
             return [{action: step.pausedAt ? 'pause' : 'resume', pin, number: after.number}];
+        }
+        if (step.phase === 'question' && after.closing && !before.closing) {
+            // everyone has answered: the question closes sooner, and answers can be changed until then only
+            return [{action: 'deadline', pin, number: after.number, time: step.duration}];
         }
         return [];
     }

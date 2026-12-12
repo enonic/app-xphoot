@@ -80,11 +80,17 @@ interface QuestEnd {
 interface PauseOrResume {
     number?: number | null;
 }
+interface Deadline {
+    number?: number | null;
+    /** The question's milliseconds to answer now, from its start. */
+    time?: number;
+}
 interface PlayerMessages {
     joinAck: JoinAck;
     questBegin: QuestBegin;
     questEnd: QuestEnd;
     pause: PauseOrResume;
+    deadline: Deadline;
     resume: PauseOrResume;
     removed: unknown;
     quizEnd: {scores?: Record<string, number>};
@@ -168,6 +174,7 @@ const socket = createSocket<PlayerMessages>(data.wsUrl, {
         questBegin: handleQuestionBegin,
         questEnd: handleQuestionEnded,
         pause: handlePause,
+        deadline: handleDeadline,
         resume: handleResume,
         removed: handleRemoved,
         quizEnd: (msg) => handleQuizEnd(msg.scores)
@@ -381,6 +388,21 @@ function startTimeBar(time: number, elapsed: number) {
     if (shown) {
         timeBar = bar.animate([{transform: 'scaleX(1)'}, {transform: 'scaleX(0)'}], {duration: time, easing: 'linear', fill: 'forwards'});
         timeBar.currentTime = Math.min(Math.max(0, Number(elapsed) || 0), time);
+    }
+}
+
+/**
+ * Everyone has answered: the question closes sooner. The bar shows the time that is left to change the
+ * answer; the answer picked stays.
+ */
+function handleDeadline({number = null, time}: Deadline) {
+    if (currentPanel !== $('#questStartPanel') || number !== questionNumber || typeof time !== 'number' || !(time > 0)) {
+        return;
+    }
+    const gone = (paused ? pausedAt : performance.now()) - startTime;
+    startTimeBar(time, gone);
+    if (paused) {
+        timeBar?.pause();
     }
 }
 
