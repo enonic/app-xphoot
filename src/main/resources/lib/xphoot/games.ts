@@ -32,6 +32,10 @@ export interface Game {
     gameId: string;
     // host session id, or null while it reconnects
     host: string | null;
+    // the host page's secret: needed to take the game over again (after a reload) and for remote controls
+    hostKey?: string | null;
+    // how many remote controls are connected
+    remotes?: number;
     nicks: string[];
     // nick -> player session id, so the host can remove a player
     ids: Record<string, string>;
@@ -41,10 +45,11 @@ export interface Game {
     scores?: Scores;
 }
 
-/** A websocket session: {pin, host: true}, {pin, nick} or {pin, removed: true}. */
+/** A websocket session: {pin, host: true}, {pin, remote: true}, {pin, nick} or {pin, removed: true}. */
 interface Session {
     pin: string;
     host?: true;
+    remote?: true;
     nick?: string;
     removed?: true;
 }
@@ -63,21 +68,27 @@ const TTL_SECONDS = 6 * 60 * 60;
 // How long the final scores stay available to players who reconnect
 const ENDED_TTL_SECONDS = 10 * 60;
 
-/** Starts a game on a new pin for the host session and returns the pin. */
-export const create = (hostId: string, gameId: string) => {
+/**
+ * Starts a game on a new pin for the host session and returns the pin. Without a host key, the game
+ * cannot be taken over again or controlled remotely.
+ */
+export const create = (hostId: string, gameId: string, hostKey: string | null) => {
     let pin: string, game: Game | null;
     do {
         pin = String(Math.floor(Math.random() * 90000) + 10000);
-        game = modifyGame(pin, (existing) => existing || {gameId, host: hostId, nicks: [], ids: {}, current: null});
+        game = modifyGame(pin, (existing) => existing || {gameId, host: hostId, hostKey, nicks: [], ids: {}, current: null});
     } while (game!.host !== hostId); // the modifier always returns a game
     setSession(hostId, {pin, host: true});
     return pin;
 };
 
-/** Lets a host take over its running game again, e.g. after a reload. Returns false if the game is gone. */
-export const reconnectHost = (pin: string, hostId: string, gameId: string) => {
+/**
+ * Lets a host take over its running game again, e.g. after a reload; it needs the game's host key.
+ * Returns false if the game is gone, or the key does not match.
+ */
+export const reconnectHost = (pin: string, hostId: string, gameId: string, hostKey: string | null) => {
     const game = modifyGame(pin, (existing) => {
-        if (!existing || existing.ended || existing.gameId !== gameId) {
+        if (!existing || existing.ended || existing.gameId !== gameId || !sameKey(existing.hostKey, hostKey)) {
             return existing;
         }
         return {...existing, host: hostId};
@@ -88,6 +99,34 @@ export const reconnectHost = (pin: string, hostId: string, gameId: string) => {
     setSession(hostId, {pin, host: true});
     return true;
 };
+
+/**
+ * Adds a remote control to a running game; it needs the game's host key. Returns the game, or null.
+ */
+export const addRemote = (pin: string, remoteId: string, hostKey: string | null) => {
+    let added = false;
+    const game = modifyGame(pin, (existing) => {
+        added = !!existing && !existing.ended && sameKey(existing.hostKey, hostKey);
+        return added ? {...existing!, remotes: (existing!.remotes ?? 0) + 1} : existing; // added means a game
+    });
+    if (!added) {
+        return null;
+    }
+    setSession(remoteId, {pin, remote: true});
+    return game;
+};
+
+/** Whether a session is a remote control of the game. */
+export const isRemote = (sessionId: string, pin: string) => {
+    const session = sessions.get(sessionId);
+    return !!session?.remote && session.pin === pin;
+};
+
+/** Whether a session is a remote control of any game. */
+export const isRemoteSession = (sessionId: string) => !!sessions.get(sessionId)?.remote;
+
+/** The game's remote controls, as a websocket group. */
+export const remoteGroup = (pin: string) => `${pin}/remote`;
 
 /**
  * Adds a player to a game. A player rejoining with its previous session keeps its nick,
@@ -251,7 +290,10 @@ export const leave = (sessionId: string) => {
     if (!session) {
         return null;
     }
-    if (session.host) {
+    if (session.remote) {
+        sessions.delete(sessionId);
+        modifyGame(session.pin, (existing) => existing && {...existing, remotes: Math.max(0, (existing.remotes ?? 1) - 1)});
+    } else if (session.host) {
         sessions.delete(sessionId);
         modifyGame(session.pin, (existing) => {
             if (!existing || existing.ended || existing.host !== sessionId) {
@@ -261,6 +303,21 @@ export const leave = (sessionId: string) => {
         });
     }
     return session.pin;
+};
+
+/** Remote controls connected to the game. */
+export const remoteCount = (pin: string) => games.get(pin)?.remotes ?? 0;
+
+/** Compares keys in the same time however much of them matches. A game without a key matches none. */
+const sameKey = (expected: string | null | undefined, given: string | null) => {
+    if (!expected || !given || expected.length !== given.length) {
+        return false;
+    }
+    let difference = 0;
+    for (let i = 0; i < expected.length; i++) {
+        difference |= expected.charCodeAt(i) ^ given.charCodeAt(i);
+    }
+    return difference === 0;
 };
 
 const isOpen = (current: CurrentQuestion | null | undefined): current is CurrentQuestion =>

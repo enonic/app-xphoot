@@ -16,6 +16,13 @@ const getSiteUrl = () => {
 const getPlayerUrl = (pin?: string) => `${getSiteUrl()}/player${pin ? `?pin=${encodeURIComponent(pin)}` : ''}`;
 
 /**
+ * Absolute URL of the remote control of a game. The pin and the host key are in the fragment, which
+ * browsers do not send to the server.
+ */
+const getRemoteUrl = (pin: string, hostKey: string) =>
+    `${getSiteUrl()}/remote#pin=${encodeURIComponent(pin)}&key=${encodeURIComponent(hostKey)}`;
+
+/**
  * URL of one of this app's APIs, mounted on the site (see apis in cms/site.yaml).
  */
 const apiUrl = (api: string, {type, params}: Pick<ApiUrlParams, 'type' | 'params'> = {}) => portalApiUrl({
@@ -24,4 +31,4 @@ const apiUrl = (api: string, {type, params}: Pick<ApiUrlParams, 'type' | 'params
     params
 });
 
-export {getSiteUrl, getPlayerUrl, apiUrl};
+export {getSiteUrl, getPlayerUrl, getRemoteUrl, apiUrl};

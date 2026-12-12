@@ -1062,6 +1062,91 @@ select {
     box-shadow: 0 0 0 6px @ink;
 }
 
+/* Remote control: while one is connected, the big screen shows no buttons */
+
+#remoteButton {
+    position: fixed;
+    left: 1vw;
+    bottom: ~"max(1vh, env(safe-area-inset-bottom))";
+    z-index: 5;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 22px;
+    background: @ink;
+    color: @white;
+    font: inherit;
+    font-size: 15px;
+    opacity: 0.55;
+    cursor: pointer;
+    transition: opacity 0.2s;
+
+    &:hover,
+    &:focus-visible {
+        opacity: 1;
+    }
+
+    &:focus-visible {
+        outline: 3px solid @white;
+        outline-offset: 2px;
+    }
+}
+
+.remote-controlled {
+    #hostControls,
+    #remoteButton,
+    .removePlayer {
+        display: none !important;
+    }
+}
+
+#remoteDialog {
+    max-width: ~"min(30rem, calc(100vw - 2rem))";
+    padding: 1.5rem;
+    border: 0;
+    border-radius: 16px;
+    background: @paper;
+    color: @ink;
+    font-size: 1.125rem;
+    text-align: center;
+
+    &::backdrop {
+        background: rgba(0, 0, 0, 0.6);
+    }
+
+    h2 {
+        margin: 0 0 1rem;
+        font-size: 1.5rem;
+    }
+
+    img {
+        display: block;
+        width: ~"min(300px, 70vw)";
+        height: auto;
+        margin: 0 auto 1rem;
+    }
+
+    p {
+        margin: 0 0 1rem;
+    }
+
+    a {
+        color: @ink;
+        overflow-wrap: anywhere;
+    }
+
+    button {
+        min-height: 44px;
+        padding: 0 24px;
+        border: 0;
+        border-radius: 22px;
+        background: @ink;
+        color: @white;
+        font: inherit;
+        cursor: pointer;
+    }
+}
+
 #pausedBanner {
     position: fixed;
     top: 40%;

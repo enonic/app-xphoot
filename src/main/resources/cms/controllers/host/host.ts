@@ -30,6 +30,7 @@ const render = (gameId: string | string[] | undefined, req?: Request): Response 
         mediaUrl: apiUrl('media'),
         songUrl: apiUrl('song'),
         qrCodeUrl: apiUrl('qrcode'),
+        remoteUrl: `${getSiteUrl()}/remote`,
         hostPinRequired: !!getSiteConfig()?.hostPin,
         games,
         selectedGame: games.some((g) => g.id === gameId) ? gameId : '',

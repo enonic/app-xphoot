@@ -4,6 +4,7 @@ import {create, get as getContent, getSite, publish} from '/lib/xp/content';
 import {get as getContext, run} from '/lib/xp/context';
 import {
     addPlayer,
+    addRemote,
     beginQuestion,
     create as createGame,
     end,
@@ -11,10 +12,14 @@ import {
     getCurrent,
     getHost,
     getNicks,
+    isRemote,
+    isRemoteSession,
     leave as leaveGame,
     openQuestionFor,
     pauseQuestion,
     reconnectHost,
+    remoteCount,
+    remoteGroup,
     removePlayer as removeGamePlayer,
     resumeQuestion,
     type Game,
@@ -63,6 +68,12 @@ const LATENCY_ALLOWANCE_MS = 3000;
 const MAX_MESSAGE_LENGTH = 64 * 1024;
 
 const PIN_PATTERN = /^\d{5}$/;
+
+// The host page's secret for its game: 16 random bytes, base64url
+const HOST_KEY_PATTERN = /^[A-Za-z0-9_-]{22}$/;
+
+// What a remote control can ask the host to do
+const REMOTE_COMMANDS = ['go', 'pause', 'next', 'mute', 'remove'];
 
 /**
  * Opens the game websocket. The repository and branch of the request (the site's project) are kept
@@ -116,6 +127,8 @@ const handleMessage = (event: GameEvent) => {
     case 'join':
         if (message.role === 'host') {
             joinHost(event, message);
+        } else if (message.role === 'remote') {
+            joinRemote(event, message);
         } else if (message.role === 'player') {
             joinPlayer(event, message);
         }
@@ -125,6 +138,12 @@ const handleMessage = (event: GameEvent) => {
         return;
     case 'removePlayer':
         removePlayer(event, message);
+        return;
+    case 'remote':
+        fromRemote(event, message);
+        return;
+    case 'remoteState':
+        toRemotes(event, message);
         return;
     case 'ping':
         // lets clients find out that a connection silently died, e.g. while a phone slept
@@ -150,15 +169,17 @@ const joinHost = (event: GameEvent, message: ClientMessage) => {
         return;
     }
 
-    // a pin means the host is reconnecting to its running game, e.g. after a reload
+    // a pin means the host is reconnecting to its running game, e.g. after a reload; the game's host
+    // key shows it is the same host
+    const hostKey = toHostKey(message.hostKey);
     let pin = toPin(message.pin);
-    const reconnected = !!pin && reconnectHost(pin, sessionId, game.id);
+    const reconnected = !!pin && reconnectHost(pin, sessionId, game.id, hostKey);
     if (!reconnected) {
-        pin = createGame(sessionId, game.id);
+        pin = createGame(sessionId, game.id, hostKey);
     }
     addToGroup(pin!, sessionId); // set either way
     sendToClient(sessionId, reconnected
-        ? {action: 'joinAck', pin, game, players: getNicks(pin!), current: questionState(pin!)}
+        ? {action: 'joinAck', pin, game, players: getNicks(pin!), current: questionState(pin!), remotes: remoteCount(pin!)}
         : {action: 'joinAck', pin, game});
 };
 
@@ -198,6 +219,50 @@ const sameText = (a: string, b: string) => {
         difference |= (a.charCodeAt(i % (a.length || 1)) || 0) ^ b.charCodeAt(i);
     }
     return difference === 0;
+};
+
+/**
+ * A remote control joins a running game, to drive it from a phone while the big screen shows no
+ * buttons. It needs the game's host key, from the link the host page shows, and the site's host PIN.
+ */
+const joinRemote = (event: GameEvent, message: ClientMessage) => {
+    const sessionId = getId(event);
+    const hostPinError = checkHostPin(event, message.hostPin);
+    if (hostPinError) {
+        sendToClient(sessionId, {action: 'joinAck', error: hostPinError, errorType: 'wrongHostPin'});
+        return;
+    }
+    const pin = toPin(message.pin);
+    const game = pin && addRemote(pin, sessionId, toHostKey(message.hostKey));
+    if (!game) {
+        sendToClient(sessionId, {action: 'joinAck', error: 'Game not found', errorType: 'wrongPin'});
+        return;
+    }
+    addToGroup(remoteGroup(pin!), sessionId); // a game means a pin
+    sendToClient(sessionId, {action: 'joinAck', pin, name: fetchGame(event, game.gameId)?.name ?? ''});
+    // the host shows its buttons no more, and sends where the game is
+    sendToClient(getHost(pin!), {action: 'remoteJoined', pin, remotes: remoteCount(pin!)});
+};
+
+/** Passes a remote control's command on to the host. */
+const fromRemote = (event: GameEvent, message: ClientMessage) => {
+    const pin = toPin(message.pin);
+    const command = String(message.command);
+    if (!pin || !isRemote(getId(event), pin) || !REMOTE_COMMANDS.includes(command)) {
+        return;
+    }
+    sendToClient(getHost(pin), command === 'remove'
+        ? {action: 'remote', pin, command, nick: String(message.nick).substring(0, 100)}
+        : {action: 'remote', pin, command});
+};
+
+/** Passes where the game is on to its remote controls; only from the host. */
+const toRemotes = (event: GameEvent, message: ClientMessage) => {
+    const pin = toPin(message.pin);
+    if (!pin || getHost(pin) !== getId(event)) {
+        return;
+    }
+    sendToGroup(remoteGroup(pin), JSON.stringify({action: 'remoteState', pin, state: message.state}));
 };
 
 const joinPlayer = (event: GameEvent, message: ClientMessage) => {
@@ -318,6 +383,7 @@ const fromHost = (event: GameEvent, message: ClientMessage) => {
     const players = validScores(pin, message.scores);
     const scores = Object.fromEntries(players.map(({nick, score}) => [nick, score]));
     sendToGroup(pin, JSON.stringify({action: 'quizEnd', pin, scores}));
+    sendToGroup(remoteGroup(pin), JSON.stringify({action: 'remoteState', pin, state: {phase: 'over'}}));
 
     const gameId = end(pin, scores);
     if (gameId) {
@@ -340,8 +406,16 @@ const removePlayer = (event: GameEvent, message: ClientMessage) => {
 
 const leave = (event: GameEvent) => {
     const id = getId(event);
+    const remoteLeft = isRemoteSession(id); // before the session is forgotten
     const pin = leaveGame(id);
-    if (pin) {
+    if (!pin) {
+        return;
+    }
+    if (remoteLeft) {
+        removeFromGroup(remoteGroup(pin), id);
+        // the host shows its buttons again when no remote is left
+        sendToClient(getHost(pin), {action: 'remoteLeft', pin, remotes: remoteCount(pin)});
+    } else {
         removeFromGroup(pin, id);
     }
 };
@@ -461,6 +535,9 @@ const toPin = (value: unknown) => {
 };
 
 /** A session or content id the client sends back: an ordinary key, or null. */
+/** A host key: the pattern, or null. */
+const toHostKey = (value: unknown) => (typeof value === 'string' && HOST_KEY_PATTERN.test(value) ? value : null);
+
 const toId = (value: unknown) => {
     const id = toKey(value);
     return id && id.length <= 100 ? id : null;

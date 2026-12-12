@@ -63,6 +63,14 @@ The host screen has buttons, and keys, to control the game:
 | N   | Next   | Ends the question now, or moves on from the answers or scores. |
 | M   | Mute   | Turns the sound off or on. The choice is remembered. |
 
+### Remote control
+
+To keep buttons off the projector, drive the game from your phone: press **Remote control** in the corner of
+the host screen and scan the code, or open the link, on your phone. While a remote control is connected, the
+big screen shows no buttons, and the phone has Go!, Pause, Next, Mute and the players to remove. The link
+holds a secret made by the host screen for its game, and the site's host PIN is asked for too when it has
+one. The buttons come back on the big screen when the phone leaves.
+
 In the lobby, the × next to a nickname removes that player, e.g. for an unfitting nickname. They can join
 again with another one.
 

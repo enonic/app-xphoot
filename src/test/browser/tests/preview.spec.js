@@ -23,7 +23,7 @@ test('a picked game waits for Start', async ({browser}) => {
     await expectAccessible(host, 'host with a picked game');
 
     await host.keyboard.press('Enter');
-    expect(await server.last()).toEqual({action: 'join', role: 'host', gameId: 'g1', hostPin: ''});
+    expect(await server.last()).toEqual({action: 'join', role: 'host', gameId: 'g1', hostPin: '', hostKey: expect.any(String)});
     expect(host.errors).toEqual([]);
 });
 
@@ -35,7 +35,7 @@ test('a picked game with a host PIN starts on Enter in the PIN field', async ({b
     await expect(host.locator('#hostPin')).toBeFocused();
     await host.keyboard.type('1234');
     await host.keyboard.press('Enter');
-    expect(await server.last()).toEqual({action: 'join', role: 'host', gameId: 'g1', hostPin: '1234'});
+    expect(await server.last()).toEqual({action: 'join', role: 'host', gameId: 'g1', hostPin: '1234', hostKey: expect.any(String)});
     await server.receive({action: 'joinAck', error: 'Wrong host PIN.', errorType: 'wrongHostPin'});
     await expect(host.locator('#games'), 'the game stays picked after a wrong PIN').toHaveValue('g1');
     expect(host.errors).toEqual([]);

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" data-th-lang="${lang}">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title data-th-text="|${t.remote.title} – xpHoot|">Remote control – xpHoot</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+    <meta name="theme-color" data-th-content="${pwa.themeColor}" content="#51a8fa"/>
+    <link rel="manifest" data-th-href="${pwa.manifestUrl}" href="/manifest.webmanifest"/>
+    <link rel="icon" type="image/svg+xml" data-th-href="${pwa.icon}" href="../../../assets/img/icon.svg"/>
+    <link rel="apple-touch-icon" data-th-href="${pwa.touchIcon}" href="../../../assets/img/apple-touch-icon.png"/>
+    <meta name="apple-mobile-web-app-title" content="xpHoot"/>
+    <link rel="modulepreload" data-th-href="${assets.js}" href="../../../assets/js/xphoot-remote.js"/>
+    <link rel="modulepreload" data-th-href="${assets.common}" href="../../../assets/js/xphoot-common.js"/>
+    <link rel="modulepreload" data-th-href="${assets.pwa}" href="../../../assets/js/xphoot-pwa.js"/>
+    <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/xphoot-remote.css" type="text/css"/>
+</head>
+<body class="remoteview" data-th-data-config="${config}" data-th-data-sw-url="${pwa.swUrl}" data-th-data-sw-scope="${pwa.swScope}">
+
+<p id="connection" class="connection" role="status" aria-live="polite"></p>
+
+<main>
+    <section id="connectPanel" class="panel">
+        <h1 data-th-text="${t.remote.title}">Remote control</h1>
+        <form id="hostPinForm" hidden>
+            <label for="hostPin" data-th-text="${t.host.hostPin}">Host PIN</label>
+            <input type="password" id="hostPin" autocomplete="current-password" spellcheck="false" enterkeyhint="go"
+                   aria-describedby="message"/>
+            <button type="submit" class="primary" data-th-text="${t.remote.connect}">Connect</button>
+        </form>
+        <p id="message" class="message" role="alert"></p>
+    </section>
+
+    <section id="controlPanel" class="panel" hidden>
+        <header>
+            <h1 id="gameName"></h1>
+            <p><span data-th-text="${t.host.gamePin}">Game PIN:</span> <strong id="pin"></strong></p>
+        </header>
+        <p id="status" class="status" aria-live="polite"></p>
+
+        <button type="button" id="goButton" class="primary go" hidden data-th-text="${t.host.go}">Go!</button>
+
+        <div class="controls" role="group" aria-label="Game controls" data-th-aria-label="${t.host.controls}">
+            <button type="button" id="pauseButton" aria-pressed="false" data-th-text="${t.host.pause}">Pause</button>
+            <button type="button" id="nextButton" data-th-text="${t.host.next}">Next</button>
+            <button type="button" id="muteButton" aria-pressed="false" data-th-text="${t.host.mute}">Mute</button>
+        </div>
+
+        <section id="lobby" aria-labelledby="playersTitle" hidden>
+            <h2 id="playersTitle"></h2>
+            <ul id="players"></ul>
+        </section>
+    </section>
+</main>
+
+<script type="module" data-th-src="${assets.js}" src="../../../assets/js/xphoot-remote.js"></script>
+</body>
+</html>

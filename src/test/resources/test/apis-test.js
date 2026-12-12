@@ -8,6 +8,9 @@ exports.testQrCode = () => {
     let res = qrcode.get({params: {pin: '12345', size: '300'}});
     ok(res.body === 'QR[https://quiz.example.com/site/player?pin=12345@300]', 'QR code for the player URL with the pin', res.body);
     ok(qrcode.get({params: {pin: '12a45'}}).status === 400, 'invalid pin: 400');
+    res = qrcode.get({params: {pin: '12345', key: 'abcdefghijklmnopqrstuv'}});
+    ok(res.body.startsWith('QR[https://quiz.example.com/site/remote#pin=12345&key=abcdefghijklmnopqrstuv'), 'a remote control code, the key in the fragment', res.body);
+    ok(qrcode.get({params: {pin: '12345', key: 'short'}}).status === 400, 'with a host key only');
     res = qrcode.get({params: {pin: '12345', size: 'huge'}});
     ok(/@400\]$/.test(res.body), 'bad size falls back to 400 px', res.body);
     ok(res.headers['Cache-Control'] === 'private, no-cache', 'QR code is revalidated', res.headers);

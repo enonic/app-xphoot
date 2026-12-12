@@ -189,3 +189,18 @@ exports.testHostLinkPanel = () => {
     }
     drain();
 };
+
+exports.testRemotePage = () => {
+    state.portalSite = fixtures.site;
+    const res = require('/cms/controllers/remote/remote.js').get({});
+    ok(res.headers['Cache-Control'] === 'private, no-cache', 'remote page is revalidated', res.headers);
+    const config = JSON.parse(JSON.parse(res.body).model.config);
+    ok(config.wsUrl.startsWith('ws://') && config.t.remote.title === 'Remote control' && config.t.host.pause === 'Pause',
+        'remote config: the websocket, and the remote and host text', config);
+    const site = require('/lib/xp/io').readText(require('/lib/xp/io').getResource('/cms/site.yaml').getStream());
+    ok(site.includes('pattern: "/remote"'), 'the site serves it at /remote');
+
+    const host = JSON.parse(JSON.parse(require('/cms/controllers/host/host.js').get({}).body).model.config);
+    ok(host.remoteUrl === 'https://quiz.example.com/site/remote', 'the host links to it on the public address', host.remoteUrl);
+    drain();
+};

@@ -1,0 +1,202 @@
+// The remote control, on the host's phone: big buttons, readable from arm's length
+
+@import "_palette";
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body.remoteview {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: @brand;
+    color: @ink;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Geneva, Verdana, sans-serif;
+    font-size: 1.125rem;
+    line-height: 1.4;
+    -webkit-tap-highlight-color: transparent;
+}
+
+main {
+    max-width: 30rem;
+    margin: 0 auto;
+    padding: ~"max(1rem, env(safe-area-inset-top))" 1rem ~"max(1rem, env(safe-area-inset-bottom))";
+}
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+h1 {
+    margin: 0;
+    font-size: 1.75rem;
+    line-height: 1.2;
+}
+
+h2 {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+p {
+    margin: 0;
+}
+
+header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+#pin {
+    font-size: 1.5rem;
+    letter-spacing: 0.05em;
+}
+
+.status {
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+    background: @paper;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+input {
+    min-height: 3rem;
+    padding: 0.5rem 0.75rem;
+    border: 2px solid @ink;
+    border-radius: 0.75rem;
+    font: inherit;
+
+    &[aria-invalid="true"] {
+        border-color: #7a0f0f;
+    }
+}
+
+.message:empty,
+.connection:empty {
+    display: none;
+}
+
+.message {
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+    background: @white;
+    color: #7a0f0f;
+    font-weight: 600;
+}
+
+.connection {
+    margin: 0;
+    padding: 0.5rem 1rem;
+    background: @ink;
+    color: @white;
+    text-align: center;
+}
+
+button {
+    min-height: 3.5rem;
+    padding: 0.5rem 1rem;
+    border: 0;
+    border-radius: 0.75rem;
+    background: @ink;
+    color: @white;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:disabled {
+        opacity: 0.45;
+        cursor: default;
+    }
+
+    &[aria-pressed="true"] {
+        background: @paper;
+        color: @ink;
+        box-shadow: inset 0 0 0 3px @ink;
+    }
+
+    &:focus-visible {
+        outline: 3px solid @white;
+        outline-offset: 2px;
+    }
+}
+
+.primary {
+    background: @paper;
+    color: @ink;
+    box-shadow: inset 0 0 0 3px @ink;
+}
+
+.go {
+    min-height: 5rem;
+    font-size: 2rem;
+}
+
+.controls {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+
+    button {
+        min-height: 5rem;
+    }
+}
+
+#players {
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.25rem 0;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.15);
+
+        span {
+            flex: 1;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+    }
+}
+
+.remove {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.15);
+    color: @ink;
+    font-size: 1.25rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    button {
+        transition: transform 0.1s;
+
+        &:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+    }
+}

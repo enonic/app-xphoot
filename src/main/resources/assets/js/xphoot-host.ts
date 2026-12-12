@@ -8,6 +8,8 @@ interface HostConfig {
     mediaUrl: string;
     songUrl: string;
     qrCodeUrl: string;
+    /** The remote control page; the game PIN and host key go in its fragment. */
+    remoteUrl: string;
     hostPinRequired: boolean;
     games: GameChoice[];
     /** The id of the game picked for the page, or ''. */
@@ -64,6 +66,7 @@ interface JoinAck {
     /** When the host rejoins its game: everyone who joined, and where the game is. */
     players?: unknown;
     current?: QuestionState | null;
+    remotes?: unknown;
 }
 interface QuestionState {
     number: unknown;
@@ -81,6 +84,9 @@ interface HostMessages {
     joinAck: JoinAck;
     playerJoined: {nick: string};
     playerAnswer: PlayerAnswer;
+    remoteJoined: {remotes?: unknown};
+    remoteLeft: {remotes?: unknown};
+    remote: {command?: unknown; nick?: unknown};
 }
 
 /** A message for the players of the game, passed on by the server. */
@@ -116,6 +122,7 @@ interface SavedGame {
     gameId: string;
     pin: string;
     hostPin: string;
+    hostKey: string;
     players: string[];
     scores: [string, number][];
     previousScores: [string, number][];
@@ -155,6 +162,7 @@ const ALL_ANSWERED_GRACE_TIME = 2000; // ms to change an answer after everyone h
 const COLORS: Color[] = ['red', 'blue', 'green', 'yellow'];
 const MUTED_KEY = 'xphoot-muted';
 const GAME_KEY = 'xphoot-host-game';
+const HOST_KEY_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
 const answerEls: Record<Color, HTMLElement> = {
     red: $('#answerRed'),
@@ -187,6 +195,10 @@ const imageUrls = new Map<string, Promise<string>>(); // image id and height -> 
 let inGame = false;
 let unsent: GameMessage[] = [];
 let hostPin = ''; // kept for rejoining after a lost connection
+let hostKey = ''; // the game's secret: for rejoining it, and for its remote controls
+let remotes = 0; // remote controls connected; while there are any, this screen shows no buttons
+let started = false; // past the lobby
+const playerItems = new Map<string, HTMLLIElement>(); // the lobby's list, by nick
 let questionAudioPlaying = false;
 let gameMusicPlaying = false;
 let timer: ActionTimer | null = null; // counts down to the next step of the game; pausing stops it
@@ -206,9 +218,10 @@ const muteButton = $('#muteButton');
 const socket = createSocket<HostMessages>(data.wsUrl, {
     onOpen() {
         if (game && !quizOver) {
-            socket.send({action: 'join', role, gameId: game.id, pin: gamePin, hostPin}); // reconnect
+            socket.send({action: 'join', role, gameId: game.id, pin: gamePin, hostPin, hostKey}); // reconnect
         } else if (saved) {
-            socket.send({action: 'join', role, gameId: saved.gameId, pin: saved.pin, hostPin: saved.hostPin}); // after a reload
+            // after a reload
+            socket.send({action: 'join', role, gameId: saved.gameId, pin: saved.pin, hostPin: saved.hostPin, hostKey: saved.hostKey});
         }
     },
     onClose() {
@@ -217,18 +230,19 @@ const socket = createSocket<HostMessages>(data.wsUrl, {
     handlers: {
         joinAck: handleJoinAck,
         playerJoined: (msg) => handlePlayerJoined(msg.nick),
-        playerAnswer: (msg) => handlePlayerAnswer(msg)
+        playerAnswer: (msg) => handlePlayerAnswer(msg),
+        remoteJoined: (msg) => setRemotes(msg.remotes),
+        remoteLeft: (msg) => setRemotes(msg.remotes),
+        remote: handleRemote
     }
 });
 
 loadGames();
 
-$('#joinStart').addEventListener('click', (event) => {
-    if (players.length > 0) {
-        (event.currentTarget as HTMLButtonElement).disabled = true;
-        handleQuizBegin();
-    }
-});
+$('#joinStart').addEventListener('click', startQuiz);
+
+$('#remoteButton').addEventListener('click', showRemoteDialog);
+$('#remoteClose').addEventListener('click', () => $<HTMLDialogElement>('#remoteDialog').close());
 
 $('#reload').addEventListener('click', () => {
     forgetGame(); // the game is lost: start over
@@ -281,6 +295,7 @@ function handleJoinAck(msg: JoinAck) {
         }
         if (restoring) {
             forgetGame(); // gone from the server: start over
+            hostKey = restoring.hostKey; // a new game has the key the page sent
             if (msg.error) {
                 return; // pick a game as usual
             }
@@ -300,6 +315,7 @@ function handleJoinAck(msg: JoinAck) {
     } else if (msg.pin === gamePin) {
         // back in the game after a lost connection; players may have joined meanwhile
         inGame = true;
+        setRemotes(msg.remotes);
         joinedPlayers(msg).filter((nick) => !players.includes(nick)).forEach(handlePlayerJoined);
         const pending = unsent;
         unsent = [];
@@ -342,6 +358,7 @@ function handlePlayerJoined(nick: string) {
 
     const li = document.createElement('li');
     li.append(name, remove);
+    playerItems.set(nick, li);
     li.classList.add('fadeIn');
     $('#players').append(li);
     updateLobby();
@@ -349,6 +366,7 @@ function handlePlayerJoined(nick: string) {
 
 function handlePlayerRemoved(nick: string, li: HTMLElement) {
     players = players.filter((p) => p !== nick);
+    playerItems.delete(nick);
     saveGame();
     li.remove();
     updateLobby();
@@ -372,7 +390,17 @@ function updateLobby() {
     }
 }
 
+/** Go!: from the lobby to the first question, once someone has joined. */
+function startQuiz() {
+    if (started || players.length === 0) {
+        return;
+    }
+    $<HTMLButtonElement>('#joinStart').disabled = true;
+    handleQuizBegin();
+}
+
 function handleQuizBegin() {
+    started = true;
     show($('#hostControls'));
     playGameMusic();
     sendQuestBegin();
@@ -497,6 +525,7 @@ function togglePause() {
     }
     paused = !paused;
     pauseButton.setAttribute('aria-pressed', String(paused));
+    sendRemoteState();
     $('#pausedBanner').hidden = !paused;
     if (questionOpen) {
         send({action: paused ? 'pause' : 'resume'});
@@ -534,6 +563,7 @@ function setMuted(muted: boolean) {
     questionAudio.muted = muted;
     gameAudio.muted = muted;
     muteButton.setAttribute('aria-pressed', String(muted));
+    sendRemoteState();
     try {
         localStorage.setItem(MUTED_KEY, muted ? '1' : '');
     } catch {
@@ -561,6 +591,7 @@ function displayJoinPanel(msg: JoinAck) {
     preloadQuestion(0); // while players join
     displayJoinQrCode(msg.pin);
     $('.scoresHeaderText').textContent = t.host.scoreboard;
+    show($('#remoteButton'));
     saveGame();
 }
 
@@ -891,7 +922,8 @@ function send(msg: GameMessage) {
 function sendJoin(gameId: string) {
     hide($('#selectError'));
     hostPin = $<HTMLInputElement>('#hostPin').value.trim();
-    if (!socket.send({action: 'join', role, gameId, hostPin})) {
+    hostKey = newHostKey();
+    if (!socket.send({action: 'join', role, gameId, hostPin, hostKey})) {
         showSelectError(t.host.notConnected);
     }
 }
@@ -994,6 +1026,92 @@ function startActionTimer(duration: number, action: () => void) {
     if (!paused) {
         self.resume();
     }
+    sendRemoteState(); // what the remote controls can do has changed
+}
+
+// REMOTE CONTROL
+
+/** 16 random bytes, base64url: the game's secret, in the remote control link. */
+function newHostKey() {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function showRemoteDialog() {
+    if (!gamePin || !hostKey) {
+        return;
+    }
+    const url = `${data.remoteUrl}#pin=${gamePin}&key=${hostKey}`;
+    const link = $<HTMLAnchorElement>('#remoteLink');
+    link.href = url;
+    link.textContent = url;
+    const qr = new URL(data.qrCodeUrl, location.href);
+    qr.searchParams.set('pin', gamePin);
+    qr.searchParams.set('key', hostKey);
+    qr.searchParams.set('size', '600');
+    $<HTMLImageElement>('#remoteQr').src = qr.href;
+    $<HTMLDialogElement>('#remoteDialog').showModal();
+}
+
+/** How many remote controls are connected: with any, this screen shows no buttons. */
+function setRemotes(count: unknown) {
+    remotes = Number.isInteger(count) && (count as number) > 0 ? count as number : 0;
+    document.body.classList.toggle('remote-controlled', remotes > 0);
+    if (remotes > 0) {
+        const dialog = $<HTMLDialogElement>('#remoteDialog');
+        if (dialog.open) {
+            dialog.close();
+        }
+        sendRemoteState();
+    }
+}
+
+/** A command from a remote control: the same as the buttons and keys here. */
+function handleRemote({command, nick}: HostMessages['remote']) {
+    if (!game || quizOver) {
+        return;
+    }
+    if (command === 'go') {
+        startQuiz();
+    } else if (command === 'pause') {
+        togglePause();
+    } else if (command === 'next') {
+        next();
+    } else if (command === 'mute') {
+        setMuted(!questionAudio.muted);
+    } else if (command === 'remove' && !started && typeof nick === 'string' && playerItems.has(nick)) {
+        send({action: 'removePlayer', nick});
+        handlePlayerRemoved(nick, playerItems.get(nick)!);
+    }
+}
+
+/** Tells the remote controls where the game is, so they show the buttons that make sense. */
+function sendRemoteState() {
+    if (remotes === 0 || !game) {
+        return;
+    }
+    let phase = 'lobby';
+    if (quizOver) {
+        phase = 'over';
+    } else if (questionOpen) {
+        phase = 'question';
+    } else if (started) {
+        phase = $('#scoresPanel').hidden ? 'answers' : 'scores';
+    }
+    send({
+        action: 'remoteState',
+        state: {
+            phase,
+            question: questionNumber ?? 0,
+            questions: game.questions.length,
+            answered: questionOpen ? totalAnswers() : 0,
+            players,
+            paused,
+            muted: questionAudio.muted,
+            canPause: !!timer || paused,
+            canNext: !!timer
+        }
+    });
 }
 
 // AFTER A RELOAD
@@ -1006,7 +1124,9 @@ function startActionTimer(duration: number, action: () => void) {
  */
 function restoreGame(msg: JoinAck, restoring: SavedGame) {
     hostPin = restoring.hostPin;
+    hostKey = restoring.hostKey;
     displayJoinPanel(msg);
+    setRemotes(msg.remotes);
     // the players in the order they joined, also those who joined while the page was away
     const joined = [...restoring.players, ...joinedPlayers(msg).filter((nick) => !restoring.players.includes(nick))];
     playerScores = new Map(restoring.scores);
@@ -1017,6 +1137,7 @@ function restoreGame(msg: JoinAck, restoring: SavedGame) {
         return;
     }
     players = joined;
+    started = true;
     currentQuestNum = Math.min(restoring.questNum, game!.questions.length);
     saveGame();
     show($('#hostControls'));
@@ -1052,6 +1173,7 @@ function joinedPlayers(msg: JoinAck) {
 }
 
 function saveGame() {
+    sendRemoteState();
     if (!game || !gamePin || quizOver) {
         return;
     }
@@ -1059,6 +1181,7 @@ function saveGame() {
         gameId: game.id,
         pin: gamePin,
         hostPin,
+        hostKey,
         players,
         scores: [...playerScores],
         previousScores: [...previousScores],
@@ -1078,7 +1201,7 @@ function loadGame(): SavedGame | null {
     try {
         const state = JSON.parse(sessionStorage.getItem(GAME_KEY) || 'null') as SavedGame | null;
         const valid = state && typeof state === 'object' && data.games.some((g) => g.id === state.gameId)
-            && /^\d{5}$/.test(state.pin) && typeof state.hostPin === 'string'
+            && /^\d{5}$/.test(state.pin) && typeof state.hostPin === 'string' && HOST_KEY_PATTERN.test(state.hostKey)
             && Array.isArray(state.players) && state.players.every((nick) => typeof nick === 'string')
             && [state.scores, state.previousScores, state.answers].every(isEntries)
             && Number.isInteger(state.questNum) && state.questNum >= 0

@@ -35,6 +35,7 @@ const HOST_CONFIG = {
     mediaUrl: '/media',
     songUrl: '/song',
     qrCodeUrl: '/qrcode',
+    remoteUrl: 'http://localhost/remote.html',
     hostPinRequired: false,
     games: [{id: 'g1', name: 'Nerd quiz', musicUrl: ''}]
 };
@@ -116,6 +117,8 @@ const PAGES = {
         {css: 'css/xphoot-host.css', js: 'js/xphoot-host.js'}, HOST_CONFIG, {music: true}),
     '/player.html': page('cms/controllers/player/player.html', ['player', 'shape'],
         {css: 'css/xphoot-player.css', js: 'js/xphoot-player.js'}, {wsUrl: 'ws://localhost/ws'}),
+    '/remote.html': page('cms/controllers/remote/remote.html', ['remote', 'host'],
+        {css: 'css/xphoot-remote.css', js: 'js/xphoot-remote.js'}, {wsUrl: 'ws://localhost/ws', hostPinRequired: false}),
     '/index.html': page('cms/pages/default/default.html', ['front'], {css: 'css/main.css'}),
     // with the sample content of the template
     '/result.html': page('cms/controllers/result/result.html', ['result'], {css: 'css/xphoot-result.css'})

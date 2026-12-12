@@ -6,6 +6,9 @@ mappings:
   - controller: "/cms/controllers/player/player.js"
     order: 50
     pattern: "/player"
+  - controller: "/cms/controllers/remote/remote.js"
+    order: 50
+    pattern: "/remote"
   - controller: "/cms/controllers/pwa/manifest.js"
     order: 50
     pattern: "/manifest.webmanifest"

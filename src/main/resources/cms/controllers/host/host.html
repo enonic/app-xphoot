@@ -133,6 +133,16 @@
 </div>
 <p id="pausedBanner" role="status" hidden data-th-text="${t.host.paused}">Paused</p>
 
+<!-- Drive the game from a phone: while a remote control is connected, this screen shows no buttons -->
+<button type="button" id="remoteButton" aria-haspopup="dialog" hidden data-th-text="${t.host.remote}">Remote control</button>
+<dialog id="remoteDialog" aria-labelledby="remoteDialogTitle">
+    <h2 id="remoteDialogTitle" data-th-text="${t.host.remoteTitle}">Control the game from your phone</h2>
+    <img id="remoteQr" alt="" width="300" height="300"/>
+    <p data-th-text="${t.host.remoteHelp}">Scan the code with your phone, or open the link.</p>
+    <p><a id="remoteLink" target="_blank" rel="noopener"></a></p>
+    <button type="button" id="remoteClose" data-th-text="${t.host.close}">Close</button>
+</dialog>
+
 </main>
 
 
