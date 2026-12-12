@@ -54,7 +54,9 @@ const PAGES = {
     '/player.html': () => render('cms/controllers/player/player.html', {
         config: {wsUrl: 'ws://localhost/ws'}, assets: {...COMMON, css: 'css/xphoot-player.css', js: 'js/xphoot-player.js'}
     }),
-    '/index.html': () => render('cms/pages/default/default.html', {assets: {...COMMON, css: 'css/main.css'}})
+    '/index.html': () => render('cms/pages/default/default.html', {assets: {...COMMON, css: 'css/main.css'}}),
+    // with the sample content of the template
+    '/result.html': () => render('cms/controllers/result/result.html', {assets: {...COMMON, css: 'css/xphoot-result.css'}})
 };
 
 const MANIFEST = {

@@ -9,8 +9,12 @@ const siteLib = require('/lib/xphoot/site');
 
 const view = resolve('host.html');
 
-/** The host screen, shown on the big screen. */
-exports.get = () => {
+/** The host screen, shown on the big screen. ?game=<id> picks a game, ready to start. */
+exports.get = (req) => render(req?.params?.game);
+
+/** The host screen, with the given game picked if there is one by that id. */
+const render = (gameId) => {
+    const games = getGames();
     const config = {
         wsUrl: urls.apiUrl('game-hub', {type: 'websocket'}),
         mediaUrl: urls.apiUrl('media'),
@@ -18,7 +22,8 @@ exports.get = () => {
         songUrl: urls.apiUrl('song'),
         qrCodeUrl: urls.apiUrl('qrcode'),
         hostPinRequired: !!siteLib.getSiteConfig()?.hostPin,
-        games: getGames()
+        games,
+        selectedGame: games.some((g) => g.id === gameId) ? gameId : ''
     };
 
     // never cached: a reload must get the asset URLs of the current build
@@ -39,6 +44,8 @@ exports.get = () => {
         })
     };
 };
+
+exports.render = render;
 
 const getGames = () => contentLib.query({
     start: 0,

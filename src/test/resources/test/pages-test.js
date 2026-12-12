@@ -66,3 +66,35 @@ exports.testSeasonalLogo = () => {
     ok(assets.logo(new Date(2026, 11, 31, 23, 59)) === 'img/logo-christmas.svg', 'Christmas logo until 31 December');
     ok(assets.logo(new Date(2027, 0, 1)) === 'img/logo.svg', 'plain logo from 1 January');
 };
+
+exports.testGamePreview = () => {
+    state.portalSite = fixtures.site;
+    const config = (res) => JSON.parse(JSON.parse(res.body).model.config);
+    const host = require('/cms/controllers/host/host.js');
+    ok(config(host.get({params: {game: 'g1'}})).selectedGame === 'g1', '?game= picks that game');
+    ok(config(host.get({params: {game: 'nope'}})).selectedGame === '', 'an unknown game is not picked');
+    ok(config(host.get({params: {}})).selectedGame === '', 'no game picked by default');
+
+    // the page of a game, e.g. its preview in Content Studio
+    state.portalContent = fixtures.content.g1;
+    const res = require('/cms/controllers/game/game.js').get({});
+    ok(config(res).selectedGame === 'g1' && JSON.parse(res.body).view.includes('host.html'), 'a game shows the host screen with it picked', res);
+    state.portalContent = null;
+    drain();
+};
+
+exports.testSiteMountsEveryApi = () => {
+    const ioLib = require('/lib/xp/io');
+    const read = (path) => {
+        const resource = ioLib.getResource(path);
+        return resource.exists() ? ioLib.readText(resource.getStream()) : null;
+    };
+    const site = read('/cms/site.yaml');
+    // APIs the pages call (see urls.apiUrl): XP only serves them on the site when site.yaml lists them
+    for (const api of ['game-hub', 'media', 'song', 'spotify-track', 'qrcode']) {
+        ok(read(`/apis/${api}/${api}.yaml`) !== null, `API ${api} exists`);
+        ok(site.includes(`  - "${api}"\n`), `site.yaml mounts the ${api} API`, site);
+    }
+    ok(site.includes("match: \"type:'com.enonic.app.xphoot:game'\""), 'games have a page');
+    ok(site.includes("match: \"type:'com.enonic.app.xphoot:gameResult'\""), 'results have a page');
+};

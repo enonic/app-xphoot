@@ -147,6 +147,29 @@ select {
     background-color: lightgoldenrodyellow;
 }
 
+/* A game picked for the page (its preview) waits for this */
+#startSelected {
+    display: block;
+    width: 45vw;
+    min-width: 250px;
+    max-width: 350px;
+    height: 56px;
+    margin-top: 1em;
+    border: 0;
+    border-radius: 8px;
+    background: #1a1a1a;
+    color: #fafad2;
+    font: inherit;
+    font-size: 25px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#startSelected:focus-visible {
+    outline: 3px solid #1a1a1a;
+    outline-offset: 3px;
+}
+
 /* Customizable select where supported: the browser draws the arrow (::picker-icon) and the
    dropdown can match the page. Elsewhere the native select keeps its own arrow. */
 @supports (appearance: base-select) {

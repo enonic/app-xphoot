@@ -12,9 +12,18 @@ mappings:
   - controller: "/cms/controllers/pwa/sw.js"
     order: 50
     pattern: "/sw.js"
+  # Content Studio preview of a game: the host screen with that game picked
+  - controller: "/cms/controllers/game/game.js"
+    order: 50
+    match: "type:'com.enonic.app.xphoot:game'"
+  # a saved game's results
+  - controller: "/cms/controllers/result/result.js"
+    order: 50
+    match: "type:'com.enonic.app.xphoot:gameResult'"
 apis:
   - "asset"
   - "game-hub"
   - "media"
+  - "song"
   - "spotify-track"
   - "qrcode"

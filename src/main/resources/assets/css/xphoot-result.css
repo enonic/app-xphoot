@@ -1,0 +1,105 @@
+/* A saved game's results */
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: #51a8fa;
+    color: #1a1a1a;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Geneva, Verdana, sans-serif;
+    font-size: 1.125rem;
+}
+
+.results {
+    max-width: 36rem;
+    margin: 0 auto;
+    padding: 2rem 1rem 3rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.logo {
+    width: min(50vw, 12rem);
+    height: auto;
+}
+
+h1 {
+    margin: 1.5rem 0 0.25rem;
+    text-align: center;
+    font-size: clamp(1.6rem, 6vw, 2.4rem);
+}
+
+.meta {
+    margin: 0 0 1.5rem;
+}
+
+table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0 0.4rem;
+}
+
+thead th {
+    padding: 0 1rem;
+    font-size: 0.9rem;
+    font-weight: normal;
+    text-align: left;
+}
+
+thead th:last-child,
+.score {
+    text-align: right;
+}
+
+tbody td,
+tbody th {
+    padding: 0.7rem 1rem;
+    background: #fafad2;
+    text-align: left;
+}
+
+tbody td:first-child {
+    border-radius: 0.5rem 0 0 0.5rem;
+}
+
+tbody td:last-child {
+    border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.place {
+    width: 4rem;
+    font-weight: bold;
+}
+
+.nick {
+    font-weight: normal;
+    overflow-wrap: anywhere;
+}
+
+.score {
+    font-variant-numeric: tabular-nums;
+}
+
+.top td,
+.top th {
+    font-size: 1.3rem;
+    font-weight: bold;
+}
+
+.place-1 td, .place-1 th { background: #ffd54f; }
+.place-2 td, .place-2 th { background: #e0e0e0; }
+.place-3 td, .place-3 th { background: #e8b48a; }
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

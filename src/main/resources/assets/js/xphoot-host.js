@@ -139,7 +139,9 @@ function showSelectError(text) {
     const error = $('#selectError');
     error.textContent = text;
     show(error);
-    $('#games').value = '';
+    if ($('#startSelected').hidden) {
+        $('#games').value = ''; // pick again; a game picked for the page stays picked
+    }
 }
 
 function handlePlayerJoined(nick) {
@@ -726,7 +728,11 @@ function loadGames() {
         input.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault(); // else the same Enter also opens the game list
-                $('#games').focus();
+                if ($('#startSelected').hidden) {
+                    $('#games').focus();
+                } else {
+                    sendJoin($('#games').value);
+                }
             }
         });
     }
@@ -740,6 +746,16 @@ function loadGames() {
             sendJoin(select.value);
         }
     });
+
+    // A game picked for this page (its preview, or ?game=): ready, but started only on request, so
+    // a preview that reloads on every save does not open a game each time
+    if (data.selectedGame) {
+        select.value = data.selectedGame;
+        const start = $('#startSelected');
+        show(start);
+        start.addEventListener('click', () => sendJoin(select.value));
+        (data.hostPinRequired ? $('#hostPin') : start).focus();
+    }
 }
 
 function getQuestion(questionNumber) {
