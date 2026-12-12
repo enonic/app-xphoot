@@ -664,17 +664,26 @@ body.hostview {
     font-variant-numeric: tabular-nums; // the total does not jitter while it counts up
 }
 
-// how many places a player climbed on the scoreboard
+// how many places a player went up (green) or down (red) the scoreboard; on white, as the colours are
+// too dark to read on the blue
 .rankChange {
     display: inline-block;
     flex: none;
     padding: 0 0.45em;
     border-radius: 1em;
-    background: @ink;
-    color: @white;
+    background: @white;
     font-size: 0.6em;
+    font-weight: 700;
     vertical-align: middle;
     animation: rank-change-in 0.4s ease-out;
+}
+
+.rankChange.up {
+    color: @green;
+}
+
+.rankChange.down {
+    color: @red;
 }
 
 @keyframes rank-change-in {

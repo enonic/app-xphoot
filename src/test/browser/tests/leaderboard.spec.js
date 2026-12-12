@@ -51,9 +51,13 @@ test('the scoreboard moves from the old standings to the new ones', async ({brow
     expect(carol).toBeLessThan(1825);
 
     await screen.clock.runFor(1500);
-    expect(await rows(screen)).toEqual(['carol ▲ 1 1825', 'bob ▲ 1 975', 'alice 925']);
+    expect(await rows(screen)).toEqual(['carol ▲ 1 1825', 'bob ▲ 1 975', 'alice ▼ 2 925']);
     await expect(screen.locator('#scoresPlayers li').first()).toHaveClass(/scoreWinner/);
     await expect(screen.locator('#scoresPlayers li').nth(1).locator('.visually-hidden')).toHaveText('up 1 place');
+    await expect(screen.locator('#scoresPlayers li').nth(2).locator('.visually-hidden')).toHaveText('down 2 places');
+    // up in green, down in red
+    await expect(screen.locator('.rankChange.up').first()).toHaveCSS('color', 'rgb(46, 125, 50)');
+    await expect(screen.locator('.rankChange.down')).toHaveCSS('color', 'rgb(178, 34, 34)');
     expect(screen.errors).toEqual([]);
 });
 

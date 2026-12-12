@@ -35,6 +35,7 @@ interface HostPhrases {
         scoreboard: string;
         finalScoreboard: string;
         climbed: PluralPhrases;
+        dropped: PluralPhrases;
     };
     shape: Record<Color, string>;
 }
@@ -578,7 +579,7 @@ function displayScoreBoard(state: ScreenState, kind: 'points' | 'standings' | 'o
 
 /**
  * Moves the rows from the standings before the question (shown) to the new ones (sorted): each row
- * slides to its new place while its total counts up, and players who climbed get a badge.
+ * slides to its new place while its total counts up, with a green ▲ for players who went up and a red ▼ for those who went down.
  */
 function changeStandings(list: HTMLElement, items: Map<string, HTMLLIElement>, order: ScoreRow[], sorted: ScoreRow[]) {
     const tops = new Map([...items].map(([nick, li]) => [nick, li.getBoundingClientRect().top]));
@@ -597,15 +598,18 @@ function changeStandings(list: HTMLElement, items: Map<string, HTMLLIElement>, o
         countUp(li.querySelector<HTMLElement>('.scoreValue')!, row.before, row.score, STANDINGS_CHANGE_TIME);
         li.classList.toggle('scoreWinner', i === 0);
 
+        // up the board in green, down in red
         const climbed = order.indexOf(row) - i;
-        if (climbed > 0) {
+        if (climbed !== 0) {
+            const up = climbed > 0;
+            const places = Math.abs(climbed);
             const badge = document.createElement('span');
-            badge.className = 'rankChange';
+            badge.className = `rankChange ${up ? 'up' : 'down'}`;
             badge.setAttribute('aria-hidden', 'true');
-            badge.textContent = `▲ ${climbed}`;
+            badge.textContent = `${up ? '▲' : '▼'} ${places}`;
             const text = document.createElement('span');
             text.className = 'visually-hidden';
-            text.textContent = plural(lang, t.host.climbed, climbed);
+            text.textContent = plural(lang, up ? t.host.climbed : t.host.dropped, places);
             li.querySelector('span')!.after(badge, text);
         }
     });
