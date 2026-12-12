@@ -16,7 +16,7 @@
     <div id="selectGame">
         <div>
             <select name="games" id="games">
-                <option selected="selected">&nbsp;Select a game to start</option>
+                <option value="" selected="selected">&nbsp;Select a game to start</option>
             </select>
         </div>
     </div>
@@ -48,10 +48,8 @@
         <span id="questionText"></span>
         <img id="questionImage" data-th-src="${portal.assetUrl({'_path=img/empty.png'})}" style="display:none;"/>
         <div class="pieContainer" style="display: none;">
-            <div class="pieID pie">
-            </div>
-            <ul class="pieID legend">
-            </ul>
+            <div class="pieID pie"></div>
+            <ul class="pieID legend"></ul>
         </div>
 
         <div id="questionBottom">
@@ -92,8 +90,6 @@
 </div>
 
 <script data-th-src="${portal.serviceUrl({'_service=init', 'r=master'})}" src="#"></script>
-<script data-th-src="${portal.assetUrl({'_path=js/jquery-3.4.1.min.js'})}" src="../../../assets/js/jquery-3.4.1.min.js"></script>
-<script data-th-src="${portal.assetUrl({'_path=js/progressbar.min.js'})}" src="../../../assets/js/progressbar.min.js"></script>
-<script data-th-src="${portal.assetUrl({'_path=js/xphoot-master.js'})}" src="../../../assets/js/xphoot-master.js"></script>
+<script type="module" data-th-src="${portal.assetUrl({'_path=js/xphoot-master.js'})}" src="../../../assets/js/xphoot-master.js"></script>
 </body>
 </html>

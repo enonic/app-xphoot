@@ -1,301 +1,183 @@
-var role = 'player';
-var gamePin;
-var ws, connected, keepAliveIntervalId;
-var playerNick, sessionId;
+import {$, $$, show, showOnly, fadeOpacity, createSocket} from './xphoot-common.js';
 
-var startTime;
+const data = window.xphoot_data;
+const role = 'player';
 
-var currentQuestion;
-var currentAnswer;
+const COLORS = ['red', 'blue', 'green', 'yellow'];
+const answerEls = {
+    red: $('#answerRed'),
+    blue: $('#answerBlue'),
+    green: $('#answerGreen'),
+    yellow: $('#answerYellow')
+};
+const panels = $$('#joinPanel, #readyPanel, #questStartPanel, #correctAnswerPanel, #wrongAnswerPanel, #quizEndPanel');
+const pinInput = $('#pin');
+const nickInput = $('#nick');
 
-$(function () {
-    wsConnect();
+let gamePin, playerNick, sessionId;
+let currentQuestion, currentAnswer, startTime;
+let acceptingAnswers = false;
 
-    setTimeout(function () {
-        $('#pin').focus();
-    });
-
-    $('#pin,#nick').keypress(function (e) {
-        if (e.which == 13) {
-            var nick = $('#nick').val();
-            var pin = $('#pin').val();
-            sendJoin(role, nick, pin);
-            return;
+const socket = createSocket(data.wsUrl, {
+    onOpen() {
+        if (playerNick) {
+            sendJoin(playerNick, gamePin, sessionId); // reconnect
+        } else {
+            show($('#joinPanel'));
+            pinInput.focus();
         }
-        $('#pin').removeClass('invalid');
-    });
+    },
+    handlers: {
+        joinAck: handleJoined,
+        questBegin: (msg) => handleQuestionBegin(msg.question),
+        questEnd: (msg) => handleQuestionEnded(msg.correctAnswer),
+        quizEnd: (msg) => handleQuizEnd(msg.scores)
+    }
 });
 
+const join = () => sendJoin(nickInput.value, pinInput.value);
 
-$('#sendJoin').on('click', function (e) {
+$('#sendJoin').addEventListener('click', (e) => {
     e.preventDefault();
-    var nick = $('#nick').val();
-    var pin = $('#pin').val();
-    sendJoin(role, nick, pin);
+    join();
 });
 
-
-// WS-STUFF
-
-function wsConnect() {
-    ws = new WebSocket(xphoot_data.wsUrl, ['game']);
-    ws.onopen = onWsOpen;
-    ws.onclose = onWsClose;
-    ws.onmessage = onWsMessage;
-}
-
-function onWsOpen() {
-    if (playerNick) {
-        sendJoin(role, playerNick, gamePin, sessionId); // reconnect
-    } else {
-        $('#joinPanel').show();
-    }
-
-    keepAliveIntervalId = setInterval(function () {
-        if (connected) {
-            this.ws.send('{"action":"KeepAlive"}');
+for (const input of [pinInput, nickInput]) {
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            join();
         }
-    }, 30 * 1000);
-    connected = true;
+    });
+    input.addEventListener('input', () => input.classList.remove('invalid'));
 }
 
-function onWsClose() {
-    clearInterval(keepAliveIntervalId);
-    connected = false;
-
-    setTimeout(wsConnect, 2000); // attempt to reconnect
+for (const color of COLORS) {
+    answerEls[color].addEventListener('click', () => handlePlayerAnswered(color));
 }
-
-var wsResponseHandlers = {};
-
-function onWsMessage(event) {
-    //console.log("Yay, a message for me: " + event.data);
-    var data = JSON.parse(event.data);
-    var action = data.action;
-
-    var handler = wsResponseHandlers[action];
-    if (handler) {
-        handler(data);
-    }
-}
-
-// WS END
 
 // HANDLERS
 
-
-function handleJoined(data) {
-    if (data.error) {
-        // $('#message').text('Not able to join the game: ' + data.error);
-        if (data.errorType == 'wrongPin') {
-            $('#pin').focus().addClass('invalid');
-        } else if (data.errorType == 'wrongNick') {
-            $('#nick').focus().addClass('invalid');
+function handleJoined(msg) {
+    if (msg.error) {
+        const input = msg.errorType === 'wrongPin' ? pinInput : msg.errorType === 'wrongNick' ? nickInput : null;
+        if (input) {
+            // restart the shake animation
+            input.classList.remove('invalid');
+            void input.offsetWidth;
+            input.classList.add('invalid');
+            input.focus();
         }
-    } else {
-        var isReconnect = !!sessionId;
-        gamePin = data.pin;
-        sessionId = data.sessionId;
-        playerNick = data.nick;
-        if (isReconnect) {
-            return;
-        }
-        $('#pin').text(data.pin);
-        $('#message').text(data.nick + ' joined the game');
-        $('#readyNick').text(data.nick);
-        $('#joinPanel').hide();
-        $('#readyPanel').show();
+        return;
     }
+
+    const isReconnect = !!sessionId;
+    gamePin = msg.pin;
+    sessionId = msg.sessionId;
+    playerNick = msg.nick;
+    if (isReconnect) {
+        return;
+    }
+    $('#message').textContent = `${msg.nick} joined the game`;
+    $('#readyNick').textContent = msg.nick;
+    showOnly(panels, $('#readyPanel'));
 }
 
-function handleQuestionBegin(data) {
+function handleQuestionBegin(question) {
     currentAnswer = null;
-    currentQuestion = data.question;
+    currentQuestion = question;
 
-    layOutAnswerGrid($('#answer-grid'));
+    layOutAnswerGrid();
+    showOnly(panels, $('#questStartPanel'));
 
-    getAllPanels().not($('#questStartPanel')).hide();
-    $('#questStartPanel').show();
-
-    $('#answerRed,#answerBlue,#answerGreen,#answerYellow').fadeTo('fast', 1);
-
-    $('#answerRed').on("click", {color: 'red', target: $('#answerRed')}, handlePlayerAnswered);
-    $('#answerBlue').on("click", {color: 'blue', target: $('#answerBlue')}, handlePlayerAnswered);
-    $('#answerGreen').on("click", {color: 'green', target: $('#answerGreen')}, handlePlayerAnswered);
-    $('#answerYellow').on("click", {color: 'yellow', target: $('#answerYellow')}, handlePlayerAnswered);
-
-    startTime = new Date().getTime();
-}
-
-function handlePlayerAnswered(e) {
-    var timeUsed = new Date().getTime() - startTime;
-    currentAnswer = e.data.color;
-    sendPlayerAnswer(e.data.color, timeUsed);
-    disableAnswers();
-    highlightPlayerAnswer(e.data.target);
-}
-
-function handleQuestionEnded(data) {
-
-    getAllPanels().hide();
-
-    if (currentAnswer == data.correctAnswer) {
-        $('#correctAnswerPanel').show();
-    } else {
-        $('#wrongAnswerPanel').show();
+    for (const color of COLORS) {
+        fadeOpacity(answerEls[color], 1, 200);
     }
+
+    acceptingAnswers = true;
+    startTime = performance.now();
 }
 
-function handleQuizEnd(answers) {
+function handlePlayerAnswered(color) {
+    if (!acceptingAnswers) {
+        return;
+    }
+    acceptingAnswers = false;
+    currentAnswer = color;
+    sendPlayerAnswer(color, Math.round(performance.now() - startTime));
 
-    var sortedPlayers = [];
-    for (var player in answers) {
-        if (answers.hasOwnProperty(player)) {
-            sortedPlayers.push({player: player, score: answers[player]});
+    for (const other of COLORS) {
+        if (other !== color) {
+            fadeOpacity(answerEls[other], 0.2, 200);
         }
     }
-    sortedPlayers.sort(function (a, b) {
-        return b.score - a.score;
-    });
-
-    var place = 1;
-    sortedPlayers.forEach(function (p) {
-        if (p.player == playerNick) {
-
-            if (place == 1) {
-                $('#playerPos').text("You Won!");
-            } else if (place == 2) {
-                $('#playerPos').text("Second place!");
-            } else if (place == 3) {
-                $('#playerPos').text("Third place!");
-            } else {
-                $('#playerPos').text(place + "th place");
-            }
-        }
-        place++;
-    });
-
-    getAllPanels().hide();
-    $('#quizEndPanel').show();
 }
 
-// HANDLERS END
+function handleQuestionEnded(correctAnswer) {
+    acceptingAnswers = false;
+    showOnly(panels, currentAnswer === correctAnswer ? $('#correctAnswerPanel') : $('#wrongAnswerPanel'));
+}
 
+function handleQuizEnd(scores = {}) {
+    const ranking = Object.entries(scores).sort(([, a], [, b]) => b - a);
+    const place = ranking.findIndex(([nick]) => nick === playerNick) + 1;
+
+    $('#playerPos').textContent = placeText(place);
+    showOnly(panels, $('#quizEndPanel'));
+}
+
+function placeText(place) {
+    switch (place) {
+    case 0:
+        return '';
+    case 1:
+        return 'You Won!';
+    case 2:
+        return 'Second place!';
+    case 3:
+        return 'Third place!';
+    default:
+        return `${place}th place`;
+    }
+}
 
 // SEND
 
-var send = function (data) {
-    if (!data.pin && gamePin) {
-        data.pin = gamePin;
+function send(msg) {
+    if (!msg.pin && gamePin) {
+        msg.pin = gamePin;
     }
-    if (!data.nick && playerNick) {
-        data.nick = playerNick;
+    if (!msg.nick && playerNick) {
+        msg.nick = playerNick;
     }
-    ws.send(JSON.stringify(data));
-};
+    socket.send(msg);
+}
 
-var sendJoin = function (role, nick, pin, sessionId) {
-    nick = nick ? nick.trim() : '';
-    pin = pin ? pin.trim() : '';
+function sendJoin(nick, pin, reconnectId) {
+    nick = nick?.trim() ?? '';
+    pin = pin?.trim() ?? '';
     if (!pin || !nick) {
         return;
     }
-    var req = {
-        action: 'join',
-        role: role,
-        nick: nick,
-        pin: pin,
-        reconnectId: sessionId
-    };
-    send(req);
-};
+    send({action: 'join', role, nick, pin, reconnectId});
+}
 
-var sendPlayerAnswer = function (answer, timeUsed) {
-    var req = {
-        action: 'playerAnswer',
-        answer: answer,
-        timeUsed: timeUsed
-    };
-    send(req);
-};
+function sendPlayerAnswer(answer, timeUsed) {
+    send({action: 'playerAnswer', answer, timeUsed});
+}
 
 // DISPLAY
 
-function highlightPlayerAnswer(target) {
-    $('#answerRed,#answerBlue,#answerGreen,#answerYellow').not(target).fadeTo('fast', 0.2);
-}
-
-function disableAnswers() {
-    $('#answerRed,#answerBlue,#answerGreen,#answerYellow').off("click");
-}
-
-function getLayoutClass() {
-    var layout = 2;
-
+function layOutAnswerGrid() {
+    let layout = 2;
     if (currentQuestion.green) {
-        if (currentQuestion.yellow) {
-            layout = 4;
-        } else {
-            layout = 3;
-        }
-    }
-    return "answer-grid-" + layout;
-}
-
-function layOutAnswerGrid(element) {
-    var answerGrid = element;
-    answerGrid.removeClass("answer-grid-2");
-    answerGrid.removeClass("answer-grid-3");
-    answerGrid.removeClass("answer-grid-4");
-    answerGrid.addClass(getLayoutClass());
-
-    if (!currentQuestion.red) {
-        $('#answerRed').hide();
-    } else {
-        $('#answerRed').show();
+        layout = currentQuestion.yellow ? 4 : 3;
     }
 
-    if (!currentQuestion.blue) {
-        $('#answerBlue').hide();
-    } else {
-        $('#answerBlue').show();
-    }
+    const grid = $('#answer-grid');
+    grid.classList.remove('answer-grid-2', 'answer-grid-3', 'answer-grid-4');
+    grid.classList.add(`answer-grid-${layout}`);
 
-    if (!currentQuestion.green) {
-        $('#answerGreen').hide();
-    } else {
-        $('#answerGreen').show();
-    }
-
-    if (!currentQuestion.yellow) {
-        $('#answerYellow').hide();
-    } else {
-        $('#answerYellow').show();
+    for (const color of COLORS) {
+        answerEls[color].style.display = currentQuestion[color] ? '' : 'none';
     }
 }
-
-// UTILS
-
-
-function getAllPanels() {
-    return $('#joinPanel,#readyPanel,#questStartPanel,#correctAnswerPanel,#wrongAnswerPanel,#quizEndPanel');
-}
-
-// EVENT HANDLER
-
-wsResponseHandlers.joinAck = function (data) {
-    handleJoined(data);
-};
-
-wsResponseHandlers.questBegin = function (data) {
-    handleQuestionBegin(data);
-};
-
-wsResponseHandlers.questEnd = function (data) {
-    handleQuestionEnded(data);
-};
-
-wsResponseHandlers.quizEnd = function (data) {
-    handleQuizEnd(data.scores);
-};
-

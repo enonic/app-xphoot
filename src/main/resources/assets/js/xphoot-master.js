@@ -1,189 +1,145 @@
-var role = 'master';
-var ws, connected, keepAliveIntervalId;
-var mediaService = xphoot_data.mediaServiceUrl;
-var trackUrl = xphoot_data.trackUrl;
-var players = {}, playerCount = 0;
-var game, gamePin, gameAudioElement;
-var questionAudioPlaying = false;
-var QUESTION_TRANSITION_TIME = 20;
-var SHOW_ANSWERS_TIME = 6;
-var SHOW_QUESTION_SCORE_TIME = 5;
-var SHOW_SCORE_TIME = 7;
-var currentQuestNum = 0;
-var playerScores = {};
-var playerAnswered = {};
-var playerQuestionScores = {};
-var currentAnswers = {
-    blue: 0,
-    red: 0,
-    green: 0,
-    yellow: 0
+import {$, $$, show, hide, showOnly, getJson, fadeOpacity, fadeVolume, createSocket} from './xphoot-common.js';
+
+const data = window.xphoot_data;
+const role = 'master';
+
+const QUESTION_TRANSITION_TIME = 20;
+const SHOW_ANSWERS_TIME = 6;
+const SHOW_QUESTION_SCORE_TIME = 5;
+const SHOW_SCORE_TIME = 7;
+const FADE_OUT_TIME = 2000;
+
+const COLORS = ['red', 'blue', 'green', 'yellow'];
+const PIE_COLORS = {red: '#B22222', blue: '#51a8fa', green: '#6fc040', yellow: '#cdd422', none: 'grey'};
+const PIE_LABELS = {red: 'Red', blue: 'Blue', green: 'Green', yellow: 'Yellow', none: 'No answer'};
+
+const answerEls = {
+    red: $('#answerRed'),
+    blue: $('#answerBlue'),
+    green: $('#answerGreen'),
+    yellow: $('#answerYellow')
 };
-var progressBar;
+const panels = $$('#scoresPanel, #questionPanel, #joinPanel, #selectPanel');
+const questionAudio = $('#questionAudio');
+const gameAudio = $('#gameAudio');
 
-var wsResponseHandlers = {};
+let game, gamePin;
+let players = [];
+let currentQuestNum = 0;
+let playerScores = {};
+let playerAnswered = {};
+let playerQuestionScores = {};
+let currentAnswers = emptyAnswers();
+let questionAudioPlaying = false;
+let gameMusicPlaying = false;
 
-$(function () {
-    wsConnect();
-    loadGames();
-    $('#joinStart').on('click', function () {
-        if (playerCount > 0) {
-            handleQuizBegin();
+const progressBar = createProgressBar($('#progressbar'), QUESTION_TRANSITION_TIME * 1000);
+
+const socket = createSocket(data.wsUrl, {
+    onOpen() {
+        if (game) {
+            sendJoin(game.id);
         }
-    });
-    $('#selectPanelLogo img').on('click', function () {
-        if (document.fullscreenEnabled || document.webkitFullscreenEnabled || document.mozFullScreenEnabled ||
-            document.msFullscreenEnabled) {
-            var el = document.body;
-            if (el.requestFullscreen) {
-                el.requestFullscreen();
-            } else if (el.mozRequestFullScreen) {
-                el.mozRequestFullScreen();
-            } else if (el.webkitRequestFullscreen) {
-                el.webkitRequestFullscreen();
-            } else if (el.msRequestFullscreen) {
-                el.msRequestFullscreen();
+    },
+    handlers: {
+        joinAck: (msg) => {
+            if (!game) {
+                displayJoinPanel(msg);
             }
-        }
-    });
-    var answerCount = $('.answerCount');
-    progressBar = new ProgressBar.Line('#progressbar', {
-        strokeWidth: 1.5,
-        easing: 'easeInOut',
-        duration: QUESTION_TRANSITION_TIME * 1000,
-        color: '#b22222',
-        trailColor: 'lightgoldenrodyellow',
-        trailWidth: 0,
-        svgStyle: {width: '100%', height: '100%'},
-        from: {color: '#51a8fa'},
-        to: {color: '#b22222'},
-        step: function (state, bar) {
-            bar.path.setAttribute('stroke', state.color);
-        }
-    });
-
+        },
+        playerJoined: (msg) => handlePlayerJoined(msg.nick),
+        questBegin: (msg) => handleShowQuestion(msg.question),
+        playerAnswer: (msg) => handlePlayerAnswer(msg),
+        questEnd: () => handleQuestEnded(),
+        showScores: () => handleShowScores(),
+        quizEnd: () => handleQuizEnd()
+    }
 });
 
-// WS - EVENTS
+loadGames();
 
-function wsConnect() {
-    ws = new WebSocket(xphoot_data.wsUrl, ['game']);
-    ws.onopen = onWsOpen;
-    ws.onclose = onWsClose;
-    ws.onmessage = onWsMessage;
-}
-
-function onWsOpen() {
-    if (game) {
-        sendJoin(role, game.id);
+$('#joinStart').addEventListener('click', () => {
+    if (players.length > 0) {
+        handleQuizBegin();
     }
+});
 
-    keepAliveIntervalId = setInterval(function () {
-        if (connected) {
-            this.ws.send('{"action":"KeepAlive"}');
-        }
-    }, 30 * 1000);
-    connected = true;
-}
-
-function onWsClose() {
-    clearInterval(keepAliveIntervalId);
-    connected = false;
-
-    setTimeout(wsConnect, 2000); // attempt to reconnect
-}
-
-function onWsMessage(event) {
-    var data = JSON.parse(event.data);
-    var action = data.action;
-
-    var handler = wsResponseHandlers[action];
-    if (handler) {
-        handler(data);
+$('#selectPanelLogo img').addEventListener('click', () => {
+    if (document.fullscreenEnabled && !document.fullscreenElement) {
+        document.body.requestFullscreen().catch(() => {
+            // fullscreen refused, keep going in windowed mode
+        });
     }
-}
-
+});
 
 // HANDLERS
 
-var handleJoined = function (data) {
-    if (!game) {
-        displayJoinPanel(data);
-    }
-};
+function handlePlayerJoined(nick) {
+    players.push(nick);
 
-var handlePlayerJoined = function (nick) {
-    players[nick] = {nick: nick};
-    playerCount++;
-    var newPlayer = $('<li>').text(nick);
-    $('#players').append(newPlayer);
-    newPlayer.addClass('fadeIn');
+    const li = document.createElement('li');
+    li.textContent = nick;
+    li.classList.add('fadeIn');
+    $('#players').append(li);
 
-    $('#joinPlayersTitle').text(playerCount + " player" + (playerCount > 1 ? "s" : "") + " joined");
-    $('#joinPlayersHeader').css('display', 'flex');
+    const count = players.length;
+    $('#joinPlayersTitle').textContent = `${count} player${count > 1 ? 's' : ''} joined`;
+    $('#joinPlayersHeader').style.display = 'flex';
 
-    $('#joinStart').text('Go!').addClass('start-ready');
-};
+    const joinStart = $('#joinStart');
+    joinStart.textContent = 'Go!';
+    joinStart.classList.add('start-ready');
+}
 
-var handleQuizBegin = function () {
+function handleQuizBegin() {
     playGameMusic();
     sendQuestBegin();
-};
+}
 
-var handleShowQuestions = function (question) {
-
+function handleShowQuestion(question) {
     if (question.audio) {
-        if (gameAudioElement) {
-            stopElementAudio(gameAudioElement, 1000);
+        if (gameMusicPlaying) {
+            fadeVolume(gameAudio, 0, 1000);
         }
         playQuestionAudio(question.audio);
     }
 
     displayQuestionPanel(question);
-    currentAnswers.red = 0;
-    currentAnswers.blue = 0;
-    currentAnswers.yellow = 0;
-    currentAnswers.green = 0;
+    currentAnswers = emptyAnswers();
     playerAnswered = {};
     playerQuestionScores = {};
 
-    startActionTimer(QUESTION_TRANSITION_TIME, sendQuestEnd, function (tick, options) {
-        var totalAnswers = currentAnswers.blue + currentAnswers.red + currentAnswers.yellow + currentAnswers.green;
-        if (totalAnswers === playerCount) {
-            options.cancel = true;
-            progressBar.set(1.0);
-            setTimeout(function () {
-                sendQuestEnd();
-            }, 500);
+    startActionTimer(QUESTION_TRANSITION_TIME, sendQuestEnd, () => {
+        if (totalAnswers() === players.length) {
+            progressBar.complete();
+            setTimeout(sendQuestEnd, 500);
+            return true; // cancel timer
         }
+        return false;
     });
-};
+}
 
-var handlePlayerAnswer = function (data) {
-    var player = data.nick;
-
-    if (playerAnswered[player]) {
-        // avoid double answers
-        return;
+function handlePlayerAnswer({nick, answer, timeUsed}) {
+    if (playerAnswered[nick] || !(answer in currentAnswers)) {
+        return; // avoid double or bogus answers
     }
-    if (game.questions[currentQuestNum].answer == data.answer) {
-        playerQuestionScores[player] = calculateScore(data.timeUsed);
-        playerScores[player] = (playerScores[player] || 0) + playerQuestionScores[player];
+    if (getQuestion(currentQuestNum).answer === answer) {
+        playerQuestionScores[nick] = calculateScore(timeUsed);
+        playerScores[nick] = (playerScores[nick] || 0) + playerQuestionScores[nick];
     } else {
-        playerQuestionScores[player] = 0;
+        playerQuestionScores[nick] = 0;
     }
-    currentAnswers[data.answer]++;
-    playerAnswered[player] = true;
-    $('.answerCount span').text(currentAnswers['red'] + currentAnswers['blue'] + currentAnswers['green'] + currentAnswers['yellow']);
-};
+    currentAnswers[answer]++;
+    playerAnswered[nick] = true;
+    $('.answerCount span').textContent = String(totalAnswers());
+}
 
-var handleQuestEnded = function () {
-
+function handleQuestEnded() {
     if (questionAudioPlaying) {
         questionAudioPlaying = false;
-        stopElementAudio($('#questionAudio'), 2000);
-        if (gameAudioElement) {
-            startElementAudio(gameAudioElement, 2000);
+        fadeVolume(questionAudio, 0, 2000);
+        if (gameMusicPlaying) {
+            fadeVolume(gameAudio, 1, 2000);
         }
     }
 
@@ -191,554 +147,351 @@ var handleQuestEnded = function () {
     showAnswersPie();
     currentQuestNum++;
 
-    if (isMoreQuestions()) {
-        startActionTimer(SHOW_ANSWERS_TIME, sendShowScores);
-    } else {
-        startActionTimer(SHOW_ANSWERS_TIME, sendQuizEnd);
-    }
-};
+    startActionTimer(SHOW_ANSWERS_TIME, isMoreQuestions() ? sendShowScores : sendQuizEnd);
+}
 
-var handleShowScores = function () {
+function handleShowScores() {
     displayScoreBoard(false);
-    startActionTimer(SHOW_QUESTION_SCORE_TIME, handleShowTotalScores);
-};
-
-var handleShowTotalScores = function () {
-    $('#scoresPlayers > ul > li')
-        .removeClass('fadeIn')
-        .removeClass('scoreWinner')
-        .addClass('fadeOut')
-        .delay(2000)
-        .promise()
-        .done(function () {
-            $('#scoresPlayers > ul').find('li').remove();
+    startActionTimer(SHOW_QUESTION_SCORE_TIME, () => {
+        fadeOutScores().then(() => {
             displayScoreBoard(true);
             startActionTimer(SHOW_SCORE_TIME, sendQuestBegin);
         });
-};
+    });
+}
 
-var handleQuizEnd = function () {
+function handleQuizEnd() {
     displayScoreBoard(false);
-    setTimeout(function () {
-        $('#scoresPlayers > ul > li')
-            .removeClass('fadeIn')
-            .removeClass('scoreWinner')
-            .addClass('fadeOut')
-            .delay(2000)
-            .promise()
-            .done(function () {
-                $('#scoresPlayers > ul').find('li').remove();
-                displayScoreBoard(true);
-                saveResults();
-                stopGameMusic();
-            });
+    setTimeout(() => {
+        fadeOutScores().then(() => {
+            displayScoreBoard(true);
+            saveResults();
+            stopGameMusic();
+        });
     }, SHOW_QUESTION_SCORE_TIME * 1000);
-};
-
-// END HANDLERS
-
+}
 
 // DISPLAY
 
-function displayJoinPanel(data) {
-    game = data.game;
-    gamePin = data.pin;
+function displayJoinPanel(msg) {
+    game = msg.game;
+    gamePin = msg.pin;
 
-    getAllPanels().hide();
-    $('#joinPanel').show();
-
-    $('#pin').text(data.pin);
-
-    $('.scoresHeaderText').text('Scoreboard');
+    showOnly(panels, $('#joinPanel'));
+    $('#pin').textContent = msg.pin;
+    $('.scoresHeaderText').textContent = 'Scoreboard';
 }
 
 function displayQuestionPanel(question) {
+    showOnly(panels, $('#questionPanel'));
 
-    getAllPanels().hide();
-    $('#questionPanel').show();
+    $('#questionText').textContent = question.question;
 
-    $('#questionText').text(question.question);
-
+    const image = $('#questionImage');
+    hide(image);
     if (question.image) {
-        setImage(question.image, $('#questionImage'));
+        getJson(data.mediaServiceUrl, {imageId: question.image}).then((result) => {
+            image.src = result.url;
+            show(image);
+        }).catch(console.error);
     }
 
     displayAnswerGrid(question);
-
-    progressBar.set(0.0);
-    progressBar.animate(1.0);
+    progressBar.start();
 }
 
 function displayAnswerGrid(question) {
+    const grid = $('#answer-grid');
+    grid.classList.remove('answer-grid-2', 'answer-grid-3', 'answer-grid-4');
+    grid.classList.add(getLayoutClass(question));
 
-    var answerGrid = $('#answer-grid');
-    answerGrid.removeClass("answer-grid-2");
-    answerGrid.removeClass("answer-grid-3");
-    answerGrid.removeClass("answer-grid-4");
-    answerGrid.addClass(getLayoutClass(question));
-
-    if (!question.red) {
-        $('#answerRed').hide();
-    } else {
-        $('#answerRed').show();
+    for (const color of COLORS) {
+        const el = answerEls[color];
+        el.style.display = question[color] ? '' : 'none';
+        el.querySelector('span').textContent = question[color] || '';
+        fadeOpacity(el, 1, 200);
     }
 
-    if (!question.blue) {
-        $('#answerBlue').hide();
-    } else {
-        $('#answerBlue').show();
-    }
-
-    if (!question.green) {
-        $('#answerGreen').hide();
-    } else {
-        $('#answerGreen').show();
-    }
-
-    if (!question.yellow) {
-        $('#answerYellow').hide();
-    } else {
-        $('#answerYellow').show();
-    }
-
-    $('#answerRed span').text(question.red);
-    $('#answerBlue span').text(question.blue);
-    $('#answerGreen span').text(question.green);
-    $('#answerYellow span').text(question.yellow);
-
-    $('#answerRed,#answerBlue,#answerGreen,#answerYellow').fadeTo('fast', 1);
-    $('.pieContainer').hide();
-    $('.answerCount').show().find('span').text('0');
+    hide($('.pieContainer'));
+    show($('.answerCount'));
+    $('.answerCount span').textContent = '0';
 }
 
-function getLayoutClass(question) {
-    var layout = 2;
-
-    if (question.green) {
-        if (question.yellow) {
-            layout = 4;
-        } else {
-            layout = 3;
+function displayCorrectAnswer(question) {
+    for (const color of COLORS) {
+        if (color !== question.answer) {
+            fadeOpacity(answerEls[color], 0.2, 400);
         }
     }
-    return "answer-grid-" + layout;
 }
-
-var setImage = function (imageId, component) {
-
-    jQuery.ajax({
-        url: mediaService,
-        data: {
-            imageId: imageId
-        },
-        success: function (result) {
-            var url = result.url;
-            component.attr('src', url);
-            component.show();
-        }
-    });
-};
-
-var displayCorrectAnswer = function (question) {
-    var answer = question.answer;
-    if (answer === 'red') {
-        $('#answerBlue,#answerGreen,#answerYellow').animate({opacity: 0.2});
-    } else if (answer === 'blue') {
-        $('#answerRed,#answerGreen,#answerYellow').animate({opacity: 0.2});
-    } else if (answer === 'green') {
-        $('#answerRed,#answerBlue,#answerYellow').animate({opacity: 0.2});
-    } else if (answer === 'yellow') {
-        $('#answerRed,#answerBlue,#answerGreen').animate({opacity: 0.2});
-    }
-};
 
 function displayScoreBoard(showTotalScores) {
-    if (!showTotalScores) {
-        $('.scoresHeaderText').text('Question Scores');
-    } else if (!isMoreQuestions()) {
-        $('.scoresHeaderText').text('Final Scoreboard');
-    } else {
-        $('.scoresHeaderText').text('Scoreboard');
-    }
-
-    $('#questionPanel').hide();
-    $('#scoresPanel').show();
-
-    var playersEl = $('#scoresPlayers > ul');
-    playersEl.find('li').remove();
-
-    var sortedPlayers = [];
-    for (var player in players) {
-        var score = playerScores.hasOwnProperty(player) ? playerScores[player] : 0;
-        var answerScore = playerQuestionScores.hasOwnProperty(player) ? playerQuestionScores[player] : 0;
-        sortedPlayers.push({player: player, score: score, answerScore: answerScore});
-    }
-
+    let title = 'Question Scores';
     if (showTotalScores) {
-        sortedPlayers.sort(function (a, b) {
-            return b.score - a.score;
-        });
-    } else {
-        sortedPlayers.sort(function (a, b) {
-            return b.answerScore - a.answerScore;
-        });
+        title = isMoreQuestions() ? 'Scoreboard' : 'Final Scoreboard';
     }
+    $('.scoresHeaderText').textContent = title;
 
-    var first = true, lis = [];
-    sortedPlayers.forEach(function (p) {
-        var playerEl = $('<span>').text(p.player);
-        var playerScoreEl = $('<span>').text(showTotalScores ? p.score : p.answerScore).addClass('scoreValue');
-        var li = $('<li>').append(playerEl).append(playerScoreEl).toggleClass('scoreWinner', first);
-        first = false;
-        lis.push(li);
+    hide($('#questionPanel'));
+    show($('#scoresPanel'));
+
+    const list = $('#scoresPlayers > ul');
+    list.replaceChildren();
+
+    const sorted = players
+        .map((nick) => ({
+            nick,
+            score: playerScores[nick] || 0,
+            answerScore: playerQuestionScores[nick] || 0
+        }))
+        .sort((a, b) => showTotalScores ? b.score - a.score : b.answerScore - a.answerScore);
+
+    sorted.forEach((p, i) => {
+        const name = document.createElement('span');
+        name.textContent = p.nick;
+        const value = document.createElement('span');
+        value.textContent = String(showTotalScores ? p.score : p.answerScore);
+        value.className = 'scoreValue';
+
+        const li = document.createElement('li');
+        li.append(name, value);
+        li.classList.toggle('scoreWinner', i === 0);
+
+        setTimeout(() => {
+            list.append(li);
+            li.classList.add('fadeIn');
+        }, easeInOutCubic(i / sorted.length) * 1000);
     });
-
-    for (var i = 0; i < lis.length; i++) {
-        (function (li) {
-            setTimeout(function () {
-                playersEl.append(li);
-                li.addClass('fadeIn');
-            }, easeInOutCubic(i / lis.length) * 1000);
-
-        })(lis[i]);
-    }
 }
 
-var easeInOutCubic = function (t) {
-    return t < .5 ? 4 * t * t * t : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1
-};
-
-var showAnswersPie = function () {
-    var red = currentAnswers.red;
-    var blue = currentAnswers.blue;
-    var yellow = currentAnswers.yellow;
-    var green = currentAnswers.green;
-
-    var total = playerCount;
-    if (total < (blue + red + yellow + green)) {
-        total = (blue + red + yellow + green);
+function fadeOutScores() {
+    const items = $$('#scoresPlayers > ul > li');
+    for (const li of items) {
+        li.classList.remove('fadeIn', 'scoreWinner');
+        li.classList.add('fadeOut');
     }
+    return new Promise((resolve) => setTimeout(resolve, items.length ? FADE_OUT_TIME : 0))
+        .then(() => $('#scoresPlayers > ul').replaceChildren());
+}
 
-    var noAnswer = total - (blue + red + yellow + green);
+function showAnswersPie() {
+    const answered = totalAnswers();
+    const counts = {...currentAnswers, none: Math.max(players.length, answered) - answered};
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
 
-    var colors = [
-        "#B22222", // red
-        "#51a8fa", // blue
-        "#6fc040", // green
-        "#cdd422",  // yellow
-        "grey"
-    ];
-    var data = [red, blue, green, yellow, noAnswer];
-    var labels = ['Red', 'Blue', 'Green', 'Yellow', 'No answer'];
+    hide($('#questionImage'));
 
-    $('#questionImage').hide();
-    $('.pieID.legend,.pieID.pie').empty();
-    $('.pieContainer').show();
-
-    createPieLegend($('.pieID.legend'), colors, data, labels);
-    createPie($('.pieID.pie'), colors, data);
-};
-
-var sliceSize = function (dataNum, dataTotal) {
-    return (dataNum / dataTotal) * 360;
-};
-
-var addSlice = function (sliceSize, pieElement, offset, sliceID, color) {
-    pieElement.append("<div class='slice " + sliceID + "'><span></span></div>");
-    offset = offset - 1;
-    var sizeRotation = -179 + sliceSize;
-    $("." + sliceID).css({
-        "transform": "rotate(" + offset + "deg) translate3d(0,0,0)"
-    });
-    $("." + sliceID + " span").css({
-        "transform": "rotate(" + sizeRotation + "deg) translate3d(0,0,0)",
-        "background-color": color
-    });
-};
-
-var iterateSlices = function (sliceSize, pieElement, offset, dataCount, sliceCount, color) {
-    var sliceID = "s" + dataCount + "-" + sliceCount;
-    var maxSize = 179;
-    if (sliceSize <= maxSize) {
-        addSlice(sliceSize, pieElement, offset, sliceID, color);
-    } else {
-        addSlice(maxSize, pieElement, offset, sliceID, color);
-        iterateSlices(sliceSize - maxSize, pieElement, offset + maxSize, dataCount, sliceCount + 1, color);
-    }
-};
-
-var createPie = function (pieElement, colors, listData) {
-    var listTotal = 0, i;
-    for (i = 0; i < listData.length; i++) {
-        listTotal += listData[i];
-    }
-    var offset = 0;
-    for (i = 0; i < listData.length; i++) {
-        var size = sliceSize(listData[i], listTotal);
-        iterateSlices(size, pieElement, offset, i, 0, colors[i]);
-        offset += size;
-    }
-};
-
-var createPieLegend = function (dataElement, colors, data, labels) {
-    var i, li, lis = [];
-    dataElement.empty();
-    for (i = 0; i < data.length; i++) {
-        if (data[i] > 0) {
-            li = $('<li/>').css("border-color", colors[i]);
-            li.append($('<em/>').text(labels[i])).append($('<span/>').text(data[i]));
-            lis.push(li);
+    // pie as a conic-gradient
+    let offset = 0;
+    const stops = [];
+    for (const [key, count] of Object.entries(counts)) {
+        if (count > 0) {
+            const end = offset + count / total * 100;
+            stops.push(`${PIE_COLORS[key]} ${offset}% ${end}%`);
+            offset = end;
         }
     }
-    dataElement.append(lis);
-};
+    const pie = $('.pie');
+    pie.style.background = stops.length ? `conic-gradient(${stops.join(', ')})` : PIE_COLORS.none;
+    // restart the "bake" animation
+    pie.classList.remove('baked');
+    void pie.offsetWidth;
+    pie.classList.add('baked');
 
-// DISPLAY END
+    const legend = $('.legend');
+    legend.replaceChildren(...Object.entries(counts)
+        .filter(([, count]) => count > 0)
+        .map(([key, count]) => {
+            const li = document.createElement('li');
+            li.style.borderColor = PIE_COLORS[key];
+            const label = document.createElement('em');
+            label.textContent = PIE_LABELS[key];
+            const value = document.createElement('span');
+            value.textContent = String(count);
+            li.append(label, value);
+            return li;
+        }));
 
+    show($('.pieContainer'));
+}
 
 // AUDIO
 
 function playQuestionAudio(audio) {
+    let request;
     if (audio.trackId) {
-        playSpotifyTrack(audio.trackId);
+        request = getJson(data.trackUrl, {trackId: audio.trackId});
     } else if (audio.audioId) {
-        playLocalAudio(audio.audioId);
+        request = getJson(data.mediaServiceUrl, {audioId: audio.audioId});
+    } else {
+        return;
     }
     questionAudioPlaying = true;
+    request.then((result) => {
+        if (result.url) {
+            questionAudio.src = result.url;
+            startAudio(questionAudio, 1500);
+        }
+    }).catch(console.error);
 }
 
-playGameMusic = function () {
-    var games = xphoot_data.games, l = games.length, i, musicUrl = '';
-    for (i = 0; i < l; i++) {
-        if (games[i].id === game.id) {
-            musicUrl = games[i].musicUrl;
-            break;
-        }
-    }
-
+function playGameMusic() {
+    const musicUrl = data.games.find((g) => g.id === game.id)?.musicUrl;
     if (!musicUrl) {
         return;
     }
-    gameAudioElement = $('#gameAudio');
-    gameAudioElement.attr("src", musicUrl);
-    startElementAudio(gameAudioElement, 1500);
-};
+    gameAudio.src = musicUrl;
+    gameMusicPlaying = true;
+    startAudio(gameAudio, 1500);
+}
 
-stopGameMusic = function () {
-    if (!gameAudioElement) {
-        return;
+function stopGameMusic() {
+    if (gameMusicPlaying) {
+        gameMusicPlaying = false;
+        fadeVolume(gameAudio, 0, 5000).then(() => gameAudio.pause());
     }
-    stopElementAudio(gameAudioElement, 5000);
-};
-
-function playSpotifyTrack(trackId) {
-    jQuery.ajax({
-        url: trackUrl + '?trackId=' + trackId,
-        params: {},
-        success: function (result) {
-            if (result.url) {
-                playAudioUrl(result.url);
-            }
-        }
-    });
 }
 
-function playLocalAudio(audioId) {
-    jQuery.ajax({
-        url: mediaService,
-        data: {
-            audioId: audioId
-        },
-        success: function (result) {
-            playAudioUrl(result.url);
-        }
-    })
+function startAudio(audio, fadeTime) {
+    audio.volume = 0;
+    audio.play().catch(console.error);
+    fadeVolume(audio, 1, fadeTime);
 }
 
-function playAudioUrl(url) {
-    var audioElement = $('#questionAudio');
-    audioElement.attr("src", url);
-    startElementAudio(audioElement, 1500);
-}
+// SEND
 
-function startElementAudio(audioElement, fadeTime) {
-    audioElement[0].volume = 0;
-    audioElement.animate({volume: 1}, fadeTime);
-    audioElement.trigger("play");
-}
-
-function stopElementAudio(audioElement, fadeTime) {
-    audioElement.animate({volume: 0}, fadeTime, function () {
-        audioElement.trigger("pause");
-    });
-}
-
-// SEND EVENTS
-
-var send = function (data) {
-    if (!data.pin && gamePin) {
-        data.pin = gamePin;
+function send(msg) {
+    if (!msg.pin && gamePin) {
+        msg.pin = gamePin;
     }
-    ws.send(JSON.stringify(data));
-};
+    socket.send(msg);
+}
 
-var sendJoin = function (role, gameId) {
-    var req = {
-        action: 'join',
-        role: role,
-        gameId: gameId
-    };
-    send(req);
-};
+function sendJoin(gameId) {
+    send({action: 'join', role, gameId});
+}
 
-var sendQuestBegin = function () {
-    var question = jQuery.extend(true, {}, getQuestion(currentQuestNum));
-    delete question['answer'];
-    var req = {
-        action: 'questBegin',
-        question: question
-    };
-    send(req);
-};
+function sendQuestBegin() {
+    const {answer, ...question} = getQuestion(currentQuestNum);
+    send({action: 'questBegin', question});
+}
 
+function sendQuestEnd() {
+    progressBar.reset();
+    send({action: 'questEnd', correctAnswer: getQuestion(currentQuestNum).answer});
+}
 
-var sendQuestEnd = function () {
-    var question = getQuestion(currentQuestNum);
-    progressBar.set(0.0);
-    var req = {
-        action: 'questEnd',
-        correctAnswer: question.answer
-    };
-    send(req);
-};
-
-var sendShowScores = function () {
-    var data = {
-        action: 'showScores'
-    };
-    send(data);
-};
+function sendShowScores() {
+    send({action: 'showScores'});
+}
 
 function sendQuizEnd() {
-    var req = {
-        action: 'quizEnd',
-        scores: playerScores
-    };
-    send(req);
+    send({action: 'quizEnd', scores: playerScores});
 }
 
 // UTILS
 
-function getAllPanels() {
-    return $('#scoresPanel,#questionPanel,#joinPanel,#selectPanel');
+function emptyAnswers() {
+    return {red: 0, blue: 0, green: 0, yellow: 0};
 }
 
-var saveResults = function () {
-    var finalPlayerScores = [];
-    for (var player in playerScores) {
-        if (playerScores.hasOwnProperty(player)) {
-            finalPlayerScores.push({nick: player, score: playerScores[player]});
-        }
-    }
+function totalAnswers() {
+    return Object.values(currentAnswers).reduce((a, b) => a + b, 0);
+}
 
-    var data = {
+function getLayoutClass(question) {
+    let layout = 2;
+    if (question.green) {
+        layout = question.yellow ? 4 : 3;
+    }
+    return `answer-grid-${layout}`;
+}
+
+function easeInOutCubic(t) {
+    return t < .5 ? 4 * t * t * t : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1;
+}
+
+function saveResults() {
+    const body = {
         description: game.name,
         game: game.id,
-        players: finalPlayerScores
+        players: Object.entries(playerScores).map(([nick, score]) => ({nick, score}))
     };
 
-    $.ajax({
-        url: xphoot_data.saveGameUrl,
-        type: "POST",
-        processData: false,
-        contentType: 'application/json',
-        data: JSON.stringify(data)
-    });
-};
+    fetch(data.saveGameUrl, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)
+    }).catch(console.error);
+}
 
-
-var startActionTimer = function (duration, action, onTick) {
-    var tick = duration;
-
-    var timerId = setInterval(function () {
+/**
+ * Calls action after duration seconds. onTick is called every second before that
+ * and may return true to cancel the timer.
+ */
+function startActionTimer(duration, action, onTick) {
+    let tick = duration;
+    const timerId = setInterval(() => {
         tick--;
-        if (onTick && tick > 0) {
-            var options = {cancel: false};
-            onTick(tick, options);
-            if (options.cancel) {
-                clearInterval(timerId);
-                return;
-            }
+        if (onTick && tick > 0 && onTick(tick)) {
+            clearInterval(timerId);
+            return;
         }
-        if (tick == 0) {
+        if (tick === 0) {
             clearInterval(timerId);
             action();
         }
     }, 1000);
     return timerId;
-};
+}
 
-var loadGames = function () {
-    var games = xphoot_data.games, l = games.length, i;
-    var gameSelect = $('#games');
-
-    for (i = 0; i < l; i++) {
-        gameSelect.append($("<option></option>").attr("value", games[i].id).text(games[i].name));
+function loadGames() {
+    const select = $('#games');
+    for (const g of data.games) {
+        select.add(new Option(g.name, g.id));
     }
-
-    gameSelect.on('change', function (e) {
+    select.addEventListener('change', (e) => {
         e.preventDefault();
-        var gameId = this.value;
-        if (gameId) {
-            sendJoin(role, gameId);
+        if (select.value) {
+            sendJoin(select.value);
         }
     });
-};
+}
 
-var getQuestion = function (questionNumber) {
+function getQuestion(questionNumber) {
     return game.questions[questionNumber];
-};
+}
 
-
-var isMoreQuestions = function () {
+function isMoreQuestions() {
     return game.questions.length > currentQuestNum;
-};
+}
 
-var calculateScore = function (timeUsed) {
-    var questionTime = QUESTION_TRANSITION_TIME * 1000;
-    var timeLeft = questionTime - timeUsed;
+function calculateScore(timeUsed) {
+    const questionTime = QUESTION_TRANSITION_TIME * 1000;
+    const timeLeft = questionTime - timeUsed;
+    return Math.ceil((timeLeft / questionTime) * 500) + 500;
+}
 
-    return Math.ceil(((timeLeft / questionTime) * 500)) + 500;
-};
-// UTILS ENDED
+function createProgressBar(container, duration) {
+    const bar = document.createElement('div');
+    bar.className = 'progressbar-fill';
+    container.append(bar);
 
-
-// EVENT HANDLERS
-
-wsResponseHandlers.joinAck = function (data) {
-    handleJoined(data);
-};
-
-wsResponseHandlers.playerJoined = function (data) {
-    handlePlayerJoined(data.nick);
-};
-
-wsResponseHandlers.questBegin = function (data) {
-    handleShowQuestions(data.question);
-};
-
-wsResponseHandlers.playerAnswer = function (data) {
-    handlePlayerAnswer(data);
-};
-
-wsResponseHandlers.questEnd = function (data) {
-    handleQuestEnded(data);
-};
-
-wsResponseHandlers.showScores = function (data) {
-    handleShowScores();
-};
-
-wsResponseHandlers.quizEnd = function (data) {
-    handleQuizEnd();
-};
+    let animation;
+    return {
+        start() {
+            animation?.cancel();
+            animation = bar.animate([
+                {width: '0%', backgroundColor: '#51a8fa'},
+                {width: '100%', backgroundColor: '#b22222'}
+            ], {duration, easing: 'ease-in-out', fill: 'forwards'});
+        },
+        complete() {
+            animation?.finish();
+        },
+        reset() {
+            animation?.cancel();
+            animation = null;
+        }
+    };
+}
