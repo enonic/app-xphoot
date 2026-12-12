@@ -15,8 +15,8 @@ interface PanelParams {
 const PROJECT_REPOSITORY = 'com.enonic.cms.';
 
 /**
- * A Content Studio context panel for quizzes: the link that opens the host screen with the quiz
- * picked, to open on the big screen or pass on. Quizzes are hosted from the published site, so the
+ * A Content Studio context panel for quizzes: the link that opens the remote control with the quiz
+ * picked, to start it there or pass on. Quizzes are hosted from the published site, so the
  * panel says when the quiz is not published yet.
  */
 export const get = (req: Request): Response => {
@@ -39,7 +39,7 @@ export const get = (req: Request): Response => {
     }
     const published = !!inBranch('master', () => getContent({key: contentId}));
 
-    const url = `${siteUrl(contentId, repository, site._path)}/host?game=${encodeURIComponent(quiz._id)}`;
+    const url = `${siteUrl(contentId, repository, site._path)}/remote?game=${encodeURIComponent(quiz._id)}`;
     return html([
         `<p>${escape(t.intro)}</p>`,
         `<p><a href="${escape(url)}" target="_blank" rel="noopener" style="font-weight: bold">${escape(t.open)}</a></p>`,

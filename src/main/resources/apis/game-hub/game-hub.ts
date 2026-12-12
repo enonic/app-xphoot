@@ -1,31 +1,31 @@
 import type {Content, Request, Response, WebSocketEvent} from '@enonic-types/core';
-import {create, get as getContent, getSite, publish} from '/lib/xp/content';
+import {create, get as getContent, getSite, publish as publishContent} from '/lib/xp/content';
 import {get as getContext, run} from '/lib/xp/context';
 import {
     addPlayer,
     addRemote,
-    createFromRemote,
-    beginQuestion,
+    addScreen,
+    change,
     create as createGame,
-    end,
-    endQuestion,
-    getCurrent,
-    getHost,
-    getNicks,
-    isRemote,
-    isRemoteSession,
-    isHostSession,
+    getGame,
+    getSession,
     leave as leaveGame,
-    openQuestionFor,
-    pauseQuestion,
-    reconnectHost,
-    remoteCount,
-    remoteGroup,
-    removePlayer as removeGamePlayer,
-    resumeQuestion,
-    type Game,
-    type QuestionResult
+    removePlayer as removeGamePlayer
 } from '/lib/xphoot/games';
+import {
+    MAX_QUESTION_SCORE,
+    answer as answerRule,
+    catchUp,
+    next,
+    playerNews,
+    remoteState,
+    screenState,
+    start,
+    tick as tickRule,
+    togglePause,
+    type Game,
+    type Question
+} from '/lib/xphoot/play';
 import {error} from '/lib/xphoot/http';
 import {normalize} from '/lib/xphoot/nick';
 import {leaveGroup, toGroup, toSession} from '/lib/xphoot/relay';
@@ -51,28 +51,13 @@ interface PlayerScore {
 
 /** The game content fields read here; one question comes as an object, more as a list. */
 interface GameData {
-    questions?: Record<string, unknown> | Record<string, unknown>[];
+    questions?: Question | Question[];
 }
 
-// Messages the host sends to drive the game; forwarded to everyone in the game
-const HOST_ACTIONS = ['questBegin', 'questEnd', 'pause', 'resume', 'showScores', 'quizEnd'];
-
-const ANSWERS = ['red', 'blue', 'green', 'yellow'];
-
-// Highest score a player can get for one question (see calculateScore in xphoot-host.js)
-const MAX_QUESTION_SCORE = 1000;
-
-// How much less time than the server measured a player may report for an answer:
-// the question reaches phones a little after it starts on the server
-const LATENCY_ALLOWANCE_MS = 3000;
-
-// The longest message read: a question with its texts fits many times over
-const MAX_MESSAGE_LENGTH = 64 * 1024;
+// The longest message read: a join or an answer fits many times over
+const MAX_MESSAGE_LENGTH = 16 * 1024;
 
 const PIN_PATTERN = /^\d{5}$/;
-
-// The host page's secret for its game: 16 random bytes, base64url
-const HOST_KEY_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
 // The code of a big screen link: 8 letters and digits, in lower case
 const SCREEN_CODE_PATTERN = /^[a-z0-9]{8}$/;
@@ -86,8 +71,12 @@ const REMOTE_ERRORS = {
     locked: 'Too many wrong host PINs'
 };
 
-// What a remote control can ask the host to do
-const REMOTE_COMMANDS = ['go', 'pause', 'next', 'mute', 'remove'];
+// What the remote control can do
+const COMMANDS: Record<string, (game: Game, now: number) => Game | null> = {
+    go: start,
+    pause: togglePause,
+    next
+};
 
 /**
  * Opens the game websocket. The repository and branch of the request (the site's project) are kept
@@ -134,12 +123,12 @@ const handleMessage = (event: GameEvent) => {
 
     switch (message.action) {
     case 'join':
-        if (message.role === 'host') {
-            joinHost(event, message);
+        if (message.role === 'control') {
+            startGame(event, message);
         } else if (message.role === 'remote') {
             joinRemote(event, message);
-        } else if (message.role === 'control') {
-            startFromRemote(event, message);
+        } else if (message.role === 'screen') {
+            joinScreen(event, message);
         } else if (message.role === 'player') {
             joinPlayer(event, message);
         }
@@ -147,74 +136,50 @@ const handleMessage = (event: GameEvent) => {
     case 'playerAnswer':
         playerAnswer(event, message);
         return;
-    case 'removePlayer':
-        removePlayer(event, message);
-        return;
     case 'remote':
-        fromRemote(event, message);
+        command(event, message);
         return;
-    case 'remoteState':
-        toRemotes(event, message);
+    case 'tick':
+        tick(event, message);
         return;
     case 'ping':
         // lets clients find out that a connection silently died, e.g. while a phone slept
         reply(getId(event), {action: 'pong'});
         return;
     default:
-        if (HOST_ACTIONS.includes(message.action as string)) { // includes only compares
-            fromHost(event, message);
-        }
     }
 };
 
-const joinHost = (event: GameEvent, message: ClientMessage) => {
+/**
+ * The remote control starts a game: it picks the quiz and the host PIN, which it needs to control the
+ * game again from another device, and makes the code big screens show the game with.
+ */
+const startGame = (event: GameEvent, message: ClientMessage) => {
     const sessionId = getId(event);
-    const game = fetchGame(event, toId(message.gameId));
-    if (!game) {
-        reply(sessionId, {action: 'joinAck', error: 'Game not found'});
+    const hostPin = toHostPin(message.hostPin);
+    const screen = typeof message.screen === 'string' && SCREEN_CODE_PATTERN.test(message.screen) ? message.screen : null;
+    if (!hostPin || !screen) {
+        reply(sessionId, {action: 'joinAck', error: 'Pick a host PIN', errorType: 'wrongHostPin'});
         return;
     }
-
-    // a pin means the host is reconnecting to its running game, e.g. after a reload; the game's host
-    // key shows it is the same host
-    const hostKey = toHostKey(message.hostKey);
-    let pin = toPin(message.pin);
-    const reconnected = !!pin && reconnectHost(pin, sessionId, game.id, hostKey);
-    if (!reconnected) {
-        // a new game: its host picks a PIN, for controlling it from another device
-        const hostPin = toHostPin(message.hostPin);
-        if (!hostPin) {
-            reply(sessionId, {action: 'joinAck', error: 'Pick a host PIN', errorType: 'wrongHostPin'});
-            return;
-        }
-        pin = createGame(sessionId, game.id, hostKey, hostPin);
+    const game = fetchGame(event, toId(message.gameId));
+    if (!game || !game.questions.length) {
+        reply(sessionId, {action: 'joinAck', error: 'Game not found', errorType: 'wrongGame'});
+        return;
     }
-    addToGroup(pin!, sessionId); // set either way
-    reply(sessionId, reconnected
-        ? {action: 'joinAck', pin, game, players: getNicks(pin!), current: questionState(pin!), remotes: remoteCount(pin!)}
-        : {action: 'joinAck', pin, game});
+    const pin = createGame(sessionId, {gameId: game.id, name: game.name, questions: game.questions, hostPin, screen});
+    if (!pin) {
+        // another game has the screen code: very unlikely, as the code is random; starting again makes another
+        reply(sessionId, {action: 'joinAck', error: 'Try again', errorType: 'notConnected'});
+        return;
+    }
+    reply(sessionId, {action: 'joinAck', pin, name: game.name, gameId: game.id, screen, created: true});
+    reply(sessionId, {action: 'remoteState', pin, state: remoteState(getGame(pin)!, Date.now())});
 };
 
 /**
- * Where the game is, for a host that reconnects: the number of the current question, whether it is
- * still open, and the time gone since it began, and whether it is paused. Null before the first one.
- */
-const questionState = (pin: string) => {
-    const current = getCurrent(pin);
-    if (!current) {
-        return null;
-    }
-    return {
-        number: current.number,
-        open: current.correctAnswer === null,
-        elapsed: Math.max(0, (current.pausedAt || Date.now()) - current.startedAt),
-        paused: !!current.pausedAt
-    };
-};
-
-/**
- * A remote control joins a running game, to drive it from a phone while the big screen shows no
- * buttons. It needs the game PIN and the host PIN its host picked.
+ * A remote control takes over a running game, e.g. after a reload or from another device. It needs the
+ * game PIN and the host PIN its host picked. The one before is told it no longer controls the game.
  */
 const joinRemote = (event: GameEvent, message: ClientMessage) => {
     const sessionId = getId(event);
@@ -224,59 +189,28 @@ const joinRemote = (event: GameEvent, message: ClientMessage) => {
         reply(sessionId, {action: 'joinAck', error: REMOTE_ERRORS[added.error], errorType: added.error});
         return;
     }
-    addToGroup(remoteGroup(pin!), sessionId); // added means a pin
-    reply(sessionId, {action: 'joinAck', pin, name: fetchGame(event, added.game.gameId)?.name ?? '', bigScreen: !!added.game.host});
-    // the host shows its buttons no more, and sends where the game is
-    sendToClient(getHost(pin!), {action: 'remoteJoined', pin, remotes: remoteCount(pin!)});
+    if (added.previous) {
+        sendToClient(added.previous, {action: 'replaced', pin});
+    }
+    const {game} = added;
+    reply(sessionId, {action: 'joinAck', pin, name: game.name, gameId: game.gameId, screen: game.screen});
+    reply(sessionId, {action: 'remoteState', pin, state: remoteState(game, Date.now())});
 };
 
-/**
- * A remote control starts a game, before the big screen: it picks the quiz and the host PIN, and makes
- * the host key that the big screen joins with, from the link the remote control opens.
- */
-const startFromRemote = (event: GameEvent, message: ClientMessage) => {
+/** A big screen shows the game of a screen code: any number of them can. */
+const joinScreen = (event: GameEvent, message: ClientMessage) => {
     const sessionId = getId(event);
-    const hostPin = toHostPin(message.hostPin);
-    const hostKey = toHostKey(message.hostKey);
-    const screen = typeof message.screen === 'string' && SCREEN_CODE_PATTERN.test(message.screen) ? message.screen : null;
-    if (!hostPin || !hostKey || !screen) {
-        reply(sessionId, {action: 'joinAck', error: 'Pick a host PIN', errorType: 'wrongHostPin'});
+    const code = typeof message.screen === 'string' ? message.screen.trim().toLowerCase() : '';
+    const added = SCREEN_CODE_PATTERN.test(code) ? addScreen(code, sessionId) : null;
+    if (!added) {
+        reply(sessionId, {action: 'joinAck', error: 'No game has that screen code', errorType: 'wrongScreen'});
         return;
     }
-    const game = fetchGame(event, toId(message.gameId));
-    if (!game) {
-        reply(sessionId, {action: 'joinAck', error: 'Game not found', errorType: 'wrongGame'});
-        return;
-    }
-    const pin = createFromRemote(sessionId, game.id, hostKey, hostPin, screen);
-    if (!pin) {
-        // another game has the screen code: very unlikely, as the code is random; starting again makes another
-        reply(sessionId, {action: 'joinAck', error: 'Try again', errorType: 'notConnected'});
-        return;
-    }
-    addToGroup(remoteGroup(pin), sessionId);
-    reply(sessionId, {action: 'joinAck', pin, name: game.name, gameId: game.id, created: true});
-};
-
-/** Passes a remote control's command on to the host. */
-const fromRemote = (event: GameEvent, message: ClientMessage) => {
-    const pin = toPin(message.pin);
-    const command = String(message.command);
-    if (!pin || !isRemote(getId(event), pin) || !REMOTE_COMMANDS.includes(command)) {
-        return;
-    }
-    sendToClient(getHost(pin), command === 'remove'
-        ? {action: 'remote', pin, command, nick: String(message.nick).substring(0, 100)}
-        : {action: 'remote', pin, command});
-};
-
-/** Passes where the game is on to its remote controls; only from the host. */
-const toRemotes = (event: GameEvent, message: ClientMessage) => {
-    const pin = toPin(message.pin);
-    if (!pin || getHost(pin) !== getId(event)) {
-        return;
-    }
-    toGroup(remoteGroup(pin), JSON.stringify({action: 'remoteState', pin, state: message.state}));
+    const {pin, game} = added;
+    addToGroup(screenGroup(pin), sessionId);
+    reply(sessionId, {action: 'joinAck', pin, name: game.name, gameId: game.gameId});
+    reply(sessionId, {action: 'state', pin, state: screenState(game, pin, Date.now())});
+    toRemote(pin, game); // with one more big screen
 };
 
 const joinPlayer = (event: GameEvent, message: ClientMessage) => {
@@ -314,170 +248,124 @@ const joinPlayer = (event: GameEvent, message: ClientMessage) => {
     addToGroup(pin, sessionId);
     reply(sessionId, {action: 'joinAck', pin, nick: player.nick, sessionId});
     if (!player.reconnect) {
-        sendToClient(getHost(pin), {action: 'playerJoined', pin, nick: player.nick});
+        publish(pin, player.game);
     }
-    catchUp(sessionId, pin, player);
+    catchUp(player.game, pin, player.reconnect, Date.now()).forEach((msg) => reply(sessionId, msg));
 };
 
-/**
- * Sends a player what it missed while away (phones drop the connection when the screen locks):
- * the open question, with the time already gone and whether it is paused, or the last result or the
- * final scores.
- */
-const catchUp = (sessionId: string, pin: string, {game, reconnect}: {game: Game; reconnect: boolean}) => {
-    const {current} = game;
-    if (game.ended) {
-        reply(sessionId, {action: 'quizEnd', pin, scores: game.scores});
-    } else if (current && current.correctAnswer === null) {
-        reply(sessionId, {
-            action: 'questBegin', pin, number: current.number, question: current.question,
-            elapsed: Math.max(0, (current.pausedAt || Date.now()) - current.startedAt)
-        });
-        if (current.pausedAt) {
-            reply(sessionId, {action: 'pause', pin, number: current.number});
-        }
-    } else if (current && reconnect) {
-        reply(sessionId, {
-            action: 'questEnd', pin, number: current.number, correctAnswer: current.correctAnswer,
-            results: current.results ?? undefined
-        });
-    }
-};
-
-/**
- * Passes an answer on to the host. Who answered and to which question come from the server, not from
- * the message, so a player can only answer for itself. The time the phone reports is kept within what
- * the server measured, so it cannot be faked much.
- */
+/** A player's answer to the open question. Who answered comes from the server, so a player can only answer for itself. */
 const playerAnswer = (event: GameEvent, message: ClientMessage) => {
-    const open = openQuestionFor(getId(event));
-    const answer = String(message.answer);
-    // the question as its host sent it, with the answer texts by color
-    if (!open || !ANSWERS.includes(answer) || !(open.current.question as Record<string, unknown>)[answer]) {
+    const session = getSession(getId(event));
+    if (!session?.nick) {
         return;
     }
-    const elapsed = Math.max(0, Date.now() - open.current.startedAt);
-    const reported = Number(message.timeUsed);
-    const timeUsed = Number.isFinite(reported)
-        ? Math.min(elapsed, Math.max(reported, elapsed - LATENCY_ALLOWANCE_MS))
-        : elapsed;
-
-    sendToClient(open.host, {
-        action: 'playerAnswer', pin: open.pin, nick: open.nick, number: open.current.number,
-        answer, timeUsed: Math.round(timeUsed)
-    });
+    const changed = change(session.pin, (game, now) => answerRule(game, session.nick!, message.answer, message.timeUsed, now));
+    if (changed) {
+        publish(session.pin, changed.after); // how many have answered; maybe everyone
+    }
 };
 
-/** Forwards game-driving messages to everyone in the game, but only when they come from its host. */
-const fromHost = (event: GameEvent, message: ClientMessage) => {
+/** A command from the game's remote control: Go!, Pause, Next, or removing a player from the lobby. */
+const command = (event: GameEvent, message: ClientMessage) => {
     const pin = toPin(message.pin);
-    if (!pin || getHost(pin) !== getId(event)) {
+    const name = String(message.command);
+    if (!pin || !isRemoteOf(getId(event), pin)) {
         return;
     }
-
-    if (message.action === 'questBegin') {
-        message.number = beginQuestion(pin, message.question, toQuestionNumber(message.number))?.number;
-    } else if (message.action === 'questEnd') {
-        const results = validResults(pin, message.results);
-        message.results = results;
-        message.number = endQuestion(pin, toKey(message.correctAnswer), results)?.number;
-    } else if (message.action === 'pause' || message.action === 'resume') {
-        const question = message.action === 'pause' ? pauseQuestion(pin) : resumeQuestion(pin);
-        if (!question) {
-            return; // no open question, or already in that state
+    if (name === 'remove') {
+        const removed = removeGamePlayer(pin, String(message.nick));
+        if (removed?.sessionId) {
+            sendToClient(removed.sessionId, {action: 'removed', pin});
+            leaveGroup(pin, removed.sessionId);
         }
-        message.number = question.number;
-    }
-    if (message.action !== 'quizEnd') {
-        toGroup(pin, JSON.stringify(message));
+        if (removed) {
+            publish(pin, removed.game);
+        }
         return;
     }
-
-    // Validate scores against the joined players, then end the game and save the results
-    const players = validScores(pin, message.scores);
-    const scores = Object.fromEntries(players.map(({nick, score}) => [nick, score]));
-    toGroup(pin, JSON.stringify({action: 'quizEnd', pin, scores}));
-    toGroup(remoteGroup(pin), JSON.stringify({action: 'remoteState', pin, state: {phase: 'over'}}));
-
-    const gameId = end(pin, scores);
-    if (gameId) {
-        saveResults(event, gameId, players);
+    if (Object.hasOwn(COMMANDS, name)) {
+        moveOn(event, pin, change(pin, COMMANDS[name]));
     }
 };
 
-/** The host removes a player from the lobby, e.g. for an unfitting nick. */
-const removePlayer = (event: GameEvent, message: ClientMessage) => {
+/**
+ * A big screen or the remote control finds the step's time up: the game moves on, unless another tick
+ * was first or the clocks differ. Then the sender gets the state again, to wait for the time left.
+ */
+const tick = (event: GameEvent, message: ClientMessage) => {
+    const sessionId = getId(event);
     const pin = toPin(message.pin);
-    if (!pin || getHost(pin) !== getId(event)) {
+    const session = getSession(sessionId);
+    if (!pin || session?.pin !== pin || !(session.screen || session.remote)) {
         return;
     }
-    const removed = removeGamePlayer(pin, String(message.nick));
-    if (removed?.sessionId) {
-        sendToClient(removed.sessionId, {action: 'removed', pin});
-        leaveGroup(pin, removed.sessionId);
+    const changed = change(pin, (game, now) => tickRule(game, message.step, now));
+    if (changed) {
+        moveOn(event, pin, changed);
+        return;
     }
+    const game = getGame(pin);
+    if (game) {
+        reply(sessionId, session.screen
+            ? {action: 'state', pin, state: screenState(game, pin, Date.now())}
+            : {action: 'remoteState', pin, state: remoteState(game, Date.now())});
+    }
+};
+
+/** Passes a change of the game on: to the players what they need, to the big screens and the remote control all of it. */
+const moveOn = (event: GameEvent, pin: string, changed: {before: Game; after: Game} | null) => {
+    if (!changed) {
+        return;
+    }
+    const {before, after} = changed;
+    playerNews(before, after, pin).forEach((msg) => toGroup(pin, JSON.stringify(msg)));
+    publish(pin, after);
+    if (after.ended && !before.ended) {
+        saveResults(event, after.gameId, finalScores(after));
+    }
+};
+
+/** Shows the game as it is now on the big screens and the remote control. */
+const publish = (pin: string, game: Game) => {
+    toGroup(screenGroup(pin), JSON.stringify({action: 'state', pin, state: screenState(game, pin, Date.now())}));
+    toRemote(pin, game);
+};
+
+const toRemote = (pin: string, game: Game) => {
+    sendToClient(game.remote, {action: 'remoteState', pin, state: remoteState(game, Date.now())});
 };
 
 const leave = (event: GameEvent) => {
     const id = getId(event);
-    // before the session is forgotten
-    const remoteLeft = isRemoteSession(id);
-    const hostLeft = isHostSession(id);
-    const pin = leaveGame(id);
-    if (!pin) {
+    const left = leaveGame(id);
+    if (!left) {
         return;
     }
-    if (remoteLeft) {
-        removeFromGroup(remoteGroup(pin), id);
-        // the host shows its buttons again when no remote is left
-        sendToClient(getHost(pin), {action: 'remoteLeft', pin, remotes: remoteCount(pin)});
-    } else {
-        removeFromGroup(pin, id);
+    const {session, game} = left;
+    if (session.screen) {
+        removeFromGroup(screenGroup(session.pin), id);
+        if (game) {
+            toRemote(session.pin, game); // with one big screen less
+        }
+    } else if (!session.remote) {
+        removeFromGroup(session.pin, id);
     }
-    if (hostLeft && getHost(pin) === null) {
-        // the big screen is gone, unless another took the game over: the remote controls say so
-        toGroup(remoteGroup(pin), JSON.stringify({action: 'remoteState', pin, state: {phase: 'noScreen'}}));
-    }
+};
+
+/** The game's big screens, as a websocket group. Players are in the group named by the pin. */
+const screenGroup = (pin: string) => `${pin}/screen`;
+
+const isRemoteOf = (sessionId: string, pin: string) => {
+    const session = getSession(sessionId);
+    return !!session?.remote && session.pin === pin && getGame(pin)?.remote === sessionId;
 };
 
 // RESULTS
 
-/** Scores of players registered in the game, as [{nick, score}], highest first. */
-const validScores = (pin: string, scores: unknown): PlayerScore[] => {
-    if (!scores || typeof scores !== 'object') {
-        return [];
-    }
-    const nicks = getNicks(pin);
-    return Object.entries(scores)
-        .map(([nick, score]: [string, unknown]) => ({nick, score: Number(score)}))
-        .filter(({nick, score}) => nicks.includes(nick) && Number.isFinite(score) && score >= 0)
-        .map(({nick, score}) => ({nick, score: Math.round(score)}))
-        .sort((a, b) => b.score - a.score);
-};
-
-/** How each joined player did on a question, as {nick: {points, total, place}} with whole numbers. */
-const validResults = (pin: string, results: unknown): Record<string, QuestionResult> | undefined => {
-    if (!results || typeof results !== 'object') {
-        return undefined;
-    }
-    const nicks = getNicks(pin);
-    const count = (value: unknown, min: number) => {
-        const number = Math.round(Number(value));
-        return Number.isFinite(number) && number >= min ? number : null;
-    };
-    // fromEntries, so any nick (also "__proto__") is a key of its own
-    return Object.fromEntries(nicks
-        .map((nick) => {
-            // any value: count() checks the fields
-            const result = Object.hasOwn(results, nick) ? (results as Record<string, UntrustedResult>)[nick] : null;
-            const counts = {points: count(result?.points, 0), total: count(result?.total, 0), place: count(result?.place, 1)};
-            return [nick, counts] as const;
-        })
-        .filter(([, {points, total, place}]) => points !== null && total !== null && place !== null)
-    ) as Record<string, QuestionResult>; // only whole results are left
-};
-
-type UntrustedResult = {points?: unknown; total?: unknown; place?: unknown} | null | undefined;
+/** Everyone who played, also those who never scored, as [{nick, score}], highest first. */
+const finalScores = (game: Game): PlayerScore[] => game.nicks
+    .map((nick) => ({nick, score: Object.hasOwn(game.totals, nick) ? game.totals[nick] : 0}))
+    .sort((a, b) => b.score - a.score);
 
 /** Stores the results as a published gameResult in the results folder of the game's site. */
 const saveResults = (event: GameEvent, gameId: string, players: PlayerScore[]) => {
@@ -505,7 +393,7 @@ const saveResults = (event: GameEvent, gameId: string, players: PlayerScore[]) =
                     players: players.map(({nick, score}) => ({nick, score: Math.min(score, maxScore)}))
                 }
             });
-            publish({keys: [result._id], includeDependencies: false});
+            publishContent({keys: [result._id], includeDependencies: false});
         });
     } catch (e) {
         log.error(`Could not save game results: ${(e as Error).message}`);
@@ -525,7 +413,7 @@ const fetchGame = (event: GameEvent, gameId: string | null) => {
     return {
         name: content.displayName,
         id: content._id,
-        questions: ([] as Record<string, unknown>[]).concat(content.data.questions ?? [])
+        questions: ([] as Question[]).concat(content.data.questions ?? [])
     };
 };
 
@@ -558,24 +446,16 @@ const toPin = (value: unknown) => {
     return pin && PIN_PATTERN.test(pin) ? pin : null;
 };
 
-/** A session or content id the client sends back: an ordinary key, or null. */
 /** A host PIN: the pattern, or null. */
 const toHostPin = (value: unknown) => {
     const pin = typeof value === 'string' ? value.trim() : '';
     return HOST_PIN_PATTERN.test(pin) ? pin : null;
 };
 
-/** A host key: the pattern, or null. */
-const toHostKey = (value: unknown) => (typeof value === 'string' && HOST_KEY_PATTERN.test(value) ? value : null);
-
+/** A session or content id the client sends back: an ordinary key, or null. */
 const toId = (value: unknown) => {
     const id = toKey(value);
     return id && id.length <= 100 ? id : null;
-};
-
-const toQuestionNumber = (value: unknown) => {
-    const number = Number(value);
-    return Number.isInteger(number) && number > 0 ? number : null;
 };
 
 const getId = (event: GameEvent) => String(event.session.id);

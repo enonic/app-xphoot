@@ -23,7 +23,8 @@ After only two days of travel, the beast of css stood before them, the last obst
 * Players can change their answer while the question is open. After each question their phone shows the points
   they got and their place so far.
 * The big screen shows how many picked each answer, then the scores for the question and the scoreboard.
-* The host can remove a player from the lobby, and pause, skip ahead or mute during the game.
+* The host runs the game from a phone or laptop: remove a player from the lobby, start, pause and skip ahead.
+* Any number of big screens can show a game, e.g. in more rooms; each has its own mute button.
 * Phones that go to sleep or lose the connection catch up where the game is when they come back.
 * Results are saved, and each result has its own page.
 * English and Norwegian, following the browser's language.
@@ -32,7 +33,7 @@ After only two days of travel, the beast of css stood before them, the last obst
 
 ## Requirements
 
-Enonic XP 8.1 or later, on a single node: running games are kept in memory on the node.
+Enonic XP 8.1 or later, on one node or a cluster (see [Clusters](#clusters)).
 
 ## Getting started
 
@@ -40,50 +41,53 @@ Install the app. The first time it starts, it creates the **xpHoot** project wit
 quizzes, and publishes them. In a local XP, the site is at http://localhost:8080/site/xphoot/master/xphoot.
 
 * The front page lets players join and hosts start a game.
-* **`<site>/remote`** is where a host starts a game, on a laptop or phone (**Host a game** on the front page):
-  pick a quiz and a **host PIN** (4 to 32 letters and digits; upper and lower case are the same), then
-  **Open the big screen**: the lobby opens in a new tab, for the projector, and shows no buttons. Control the
-  game from the first tab. The big screen link is short, `<site>/host/<code>` with an 8-letter code, so it is
-  easy to type on the computer at the projector; the code leaves the address bar once the lobby is open. With the game PIN and the host PIN, the same page controls a running game from
-  another device.
-* **`<site>/host`** is the big screen on its own, with its own buttons: pick a host PIN and a quiz there, and
-  players join with the game PIN or the QR code. Press **Go!** when everyone is in.
+* **`<site>/remote`** is the remote control, where a host starts and runs a game, on a laptop or phone
+  (**Host a game** on the front page): pick a quiz and a **host PIN** (4 to 32 letters and digits; upper and
+  lower case are the same), then **Open the big screen**: the lobby opens in a new tab, for the projector.
+  The big screen link is short, `<site>/host/<code>` with the game's 8-letter **screen code**, so it is easy
+  to type on the computer at the projector; the code leaves the address bar once the lobby is open.
+* **`<site>/host`** is a big screen: it asks for the screen code, which the remote control shows, and then
+  shows that game. Any number of big screens can show one game, and players join with the game PIN or the
+  QR code on any of them.
 * **`<site>/player`** is where players join on their phones.
 
-In Content Studio, the preview of a quiz is the host screen with that quiz picked: press **Start game** to try
-it out, also before it is published.
+In Content Studio, the preview of a quiz is the remote control with that quiz picked: pick a host PIN and
+press **Start** to try it out, also before it is published.
 
 To host a given quiz, select it in Content Studio and open the **Host** panel on the right: it has the link
-that opens the host screen with the quiz picked. The host screen's address also changes to that link when a
-quiz is picked, so it can be bookmarked.
+that opens the remote control with the quiz picked (`<site>/remote?game=<id>`).
 
-A reloaded host screen goes on with its game, and the browser asks before leaving a running game.
+### How a game runs
 
-### During a game
+The server runs the game: it keeps the players, their answers and scores, and moves the game on when a
+step's time is up. The big screens only show the game, and the remote control drives it. So a big screen can
+be reloaded, closed or opened later at any point, and shows the game where it is; a game also goes on with
+no big screen at all.
 
-The host screen has buttons, and keys, to control the game:
+The remote control has the buttons:
 
-| Key | Button | What it does |
-|-----|--------|--------------|
-| P   | Pause  | Stops the clock, the music and answering on phones. Press again to go on. |
-| N   | Next   | Ends the question now, or moves on from the answers or scores. |
-| M   | Mute   | Turns the sound off or on. The choice is remembered. |
+| Button | What it does |
+|--------|--------------|
+| Go!    | Starts the first question, once someone has joined. |
+| Pause  | Stops the clock, the music and answering on phones. Press again to go on. |
+| Next   | Ends the question now, or moves on from the answers or scores. |
 
 In the lobby, the × next to a nickname removes that player, e.g. for an unfitting nickname. They can join
 again with another one.
 
+Sound plays on the big screens. Each has its own **Mute** button in the corner (or the M key), remembered
+on that screen, so e.g. only the screen in the hall plays it. Browsers play sound only after a click on the
+page: if one refuses, the big screen shows **Turn on sound**.
+
 ### Remote control
 
-A game started on `<site>/remote` is controlled from there. For one started on the big screen, drive it
-from your phone to keep buttons off the projector: press **Remote control** in the corner of the host screen
-and scan the code, or open the link, on your phone, then enter the host PIN. Or open
-**Control a running game** under the quiz list, and enter the game PIN and the host PIN. While a remote
-control is connected, the big screen shows no buttons, and the phone has Go!, Pause, Next, Mute and the
-players to remove. The buttons come back on the big screen when the phone leaves.
+A game has one remote control at a time. A reloaded remote control goes on with its game. To control a
+running game from another device, open **Control a running game** on the remote control page and enter the
+game PIN and the host PIN; the other device then no longer controls it. A game whose remote control is gone
+waits until one takes it over.
 
 Only someone with the host PIN can control the game: after 10 wrong host PINs, a game takes no more remote
-controls. A reloaded host screen takes its game back with a secret it keeps for the game, so nobody else can
-take a running game over.
+controls.
 
 ### Scoring
 
@@ -147,7 +151,7 @@ to different nodes:
 
 * **Content Security Policy**: every page sets a strict policy with XP 8.1's CSP API
   (`lib/xphoot/csp.js`). Scripts, styles, images and fonts come only from the site itself, with no inline
-  code, and Trusted Types are enforced. The host page may also play song previews from Apple Music
+  code, and Trusted Types are enforced. The big screen page may also play song previews from Apple Music
   (`audio-ssl.itunes.apple.com`) and Deezer (`*.dzcdn.net`). Live pages can only be framed by the site
   itself; Content Studio may frame previews. To add sources, e.g. for a proxy in front of XP, extend
   `lib/xphoot/csp.js`.

@@ -1,6 +1,6 @@
 // Screens checked with axe, plus keyboard focus, labels and messages screen reader users depend on.
 const {test, expect, devices} = require('@playwright/test');
-const {openPage, game, focused, expectAccessible} = require('../helpers');
+const {openPage, openScreen, createGame, game, focused, expectAccessible} = require('../helpers');
 
 test('player screens on a phone', async ({browser}) => {
     const context = await browser.newContext({...devices['iPhone 13']});
@@ -77,23 +77,21 @@ test('player screens on a phone', async ({browser}) => {
 });
 
 test('joining from the QR code', async ({browser}) => {
-    const host = await openPage(await browser.newContext({viewport: {width: 1280, height: 800}}), '/host.html');
+    const host = await openScreen(await browser.newContext({viewport: {width: 1280, height: 800}}), {clock: false});
     const qrRequests = [];
     host.on('request', (r) => r.url().includes('/qrcode') && qrRequests.push(new URL(r.url()).search));
-    await host.fill('#hostPin', 'Quiz42');
-    await host.selectOption('#games', 'g1');
-    await game(host).receive({action: 'joinAck', game: {id: 'g1', name: 'x', questions: []}, pin: '54321'});
+    await createGame(host).show();
     await expect(host.locator('#joinQr')).toBeVisible();
-    expect(qrRequests).toContain('?pin=54321&size=600');
+    expect(qrRequests).toContain('?pin=12345&size=600');
 
     const context = await browser.newContext({...devices['iPhone 13']});
-    const player = await openPage(context, '/player.html?pin=54321');
+    const player = await openPage(context, '/player.html?pin=12345');
     const server = game(player);
     await expect(player.locator('#pin'), 'the PIN from the link needs no typing').toBeHidden();
     expect(await focused(player)).toBe('nick');
     await player.keyboard.type('alice');
     await player.keyboard.press('Enter');
-    expect(await server.sent()).toEqual([{action: 'join', role: 'player', nick: 'alice', pin: '54321'}]);
+    expect(await server.sent()).toEqual([{action: 'join', role: 'player', nick: 'alice', pin: '12345'}]);
     await server.receive({action: 'joinAck', error: 'nf', errorType: 'wrongPin'});
     await expect(player.locator('#pin'), 'a wrong PIN from an old link can be fixed').toBeVisible();
     expect(await focused(player)).toBe('pin');
@@ -104,20 +102,26 @@ test('joining from the QR code', async ({browser}) => {
     expect(player.errors).toEqual([]);
 });
 
-test('host question screen', async ({browser}) => {
-    const host = await openPage(await browser.newContext({viewport: {width: 1280, height: 800}}), '/host.html');
-    const server = game(host);
-    await host.fill('#hostPin', 'Quiz42');
-    await host.selectOption('#games', 'g1');
-    await server.receive({action: 'joinAck', pin: '12345', game: {id: 'g1', name: 'x', questions: [
+test('big screen', async ({browser}) => {
+    const empty = await openPage(await browser.newContext({viewport: {width: 1280, height: 800}}), '/host.html');
+    await expectAccessible(empty, 'big screen asking for a code');
+
+    const host = await openScreen(await browser.newContext({viewport: {width: 1280, height: 800}}), {clock: false});
+    const quiz = createGame(host, {quiz: {id: 'g1', name: 'x', questions: [
         {question: 'Which planet is known as the Red Planet?', red: 'Venus', blue: 'Mars', green: 'Jupiter', yellow: 'Saturn', answer: 'blue'}]}});
-    await server.receive({action: 'playerJoined', nick: 'a'});
-    await expectAccessible(host, 'host lobby');
-    await host.click('#joinStart', {force: true});
+    await quiz.join('a');
+    await expect(host.locator('#players li')).toHaveText(['a']);
+    await expectAccessible(host, 'big screen lobby');
+    await quiz.start();
     await expect(host.locator('#questionText')).toHaveText('Which planet is known as the Red Planet?');
-    await expectAccessible(host, 'host question');
-    await server.receive({action: 'playerAnswer', nick: 'a', answer: 'red', timeUsed: 1000, number: 1});
-    await expect(host.locator('#answerChart')).toBeVisible({timeout: 4000});
-    await expectAccessible(host, 'host answer chart');
+    await expectAccessible(host, 'big screen question');
+    await quiz.answer('a', 'red');
+    await quiz.next();
+    await expect(host.locator('#answerChart')).toBeVisible();
+    await host.waitForTimeout(500); // the wrong answers fade
+    await expectAccessible(host, 'big screen answer chart');
+    await quiz.pause();
+    await expect(host.locator('#pausedBanner')).toBeVisible();
+    await expectAccessible(host, 'big screen paused');
     expect(host.errors).toEqual([]);
 });

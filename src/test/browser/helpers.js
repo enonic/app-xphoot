@@ -115,7 +115,65 @@ const GAME = {
     ]
 };
 
-module.exports = {fakeWebSocket, openPage, game, focused, expectAccessible, axeSource, GAME};
+/** The code of the big screen link of the game in the tests. */
+const SCREEN = 'k3x9p2m7';
+const PIN = '12345';
+const START = Date.UTC(2026, 11, 24, 18);
+
+/**
+ * A game as the server runs it, by the server's own rules (lib/xphoot/play.ts, compiled), on a clock the
+ * test moves with wait(ms). show() sends the big screen page the state the server would send.
+ */
+const createGame = (page, {quiz = GAME, nicks = []} = {}) => {
+    const play = require('../../../build/compiled/lib/xphoot/play.js');
+    let now = START;
+    let current = {
+        ...play.newGame({gameId: quiz.id, name: quiz.name, questions: quiz.questions, hostPin: 'quiz42', screen: SCREEN, remote: null}, now),
+        nicks: [...nicks]
+    };
+    const change = (next) => {
+        if (!next) {
+            throw new Error('the rules refused the change');
+        }
+        current = next;
+        return api.show();
+    };
+    const api = {
+        get game() {
+            return current;
+        },
+        /** The state the big screens get. */
+        state: () => play.screenState(current, PIN, now),
+        remoteState: () => play.remoteState(current, now),
+        /** Sends the page the state, as the server does after each change. */
+        // as JSON text: handing objects over to the page drops a "__proto__" key
+        show: (target = page) => target.evaluate((json) => window.__ws.receive(JSON.parse(json)),
+            JSON.stringify({action: 'state', pin: PIN, state: api.state()})),
+        wait: (ms) => {
+            now += ms;
+        },
+        join: (...names) => change({...current, nicks: [...current.nicks, ...names]}),
+        start: () => change(play.start(current, now)),
+        answer: (nick, color) => change(play.answer(current, nick, color, undefined, now)),
+        /** The step's time is up, or Next. */
+        next: () => change(play.next(current, now)),
+        pause: () => change(play.togglePause(current, now))
+    };
+    return api;
+};
+
+/** Opens the big screen link of the game, and the server answers its join. */
+const openScreen = async (target, {clock = true, path = `/host.html/${SCREEN.toUpperCase()}`} = {}) => {
+    const page = await openPage(target, path, {clock});
+    if (clock) {
+        await page.clock.runFor(100);
+    }
+    await expect.poll(() => page.evaluate(() => window.__sent)).toContainEqual({action: 'join', role: 'screen', screen: SCREEN});
+    await page.evaluate((m) => window.__ws.receive(m), {action: 'joinAck', pin: PIN, name: GAME.name, gameId: GAME.id});
+    return page;
+};
+
+module.exports = {fakeWebSocket, openPage, game, focused, expectAccessible, axeSource, GAME, SCREEN, PIN, createGame, openScreen};
 
 /** Where the test server runs, for pages opened outside the test's own context. */
 module.exports.BASE = `http://localhost:${Number(process.env.PORT) || 8790}`;

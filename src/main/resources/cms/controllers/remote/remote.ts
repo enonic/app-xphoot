@@ -1,5 +1,5 @@
 import type {Request, Response} from '@enonic-types/core';
-import {render} from '/lib/thymeleaf';
+import {render as renderTemplate} from '/lib/thymeleaf';
 import {apiUrl, getSiteUrl} from '/lib/xphoot/urls';
 import {getGames} from '/cms/controllers/host/host';
 import {assetUrls} from '/lib/xphoot/assets';
@@ -11,18 +11,22 @@ import {page} from '/lib/xphoot/csp';
 const view = resolve('remote.html');
 
 /**
- * Where a host starts and controls a game, on a phone or laptop: pick a quiz and a host PIN, then open
- * the big screen (the lobby) in a new tab, e.g. on the projector, which then shows no buttons. Or
- * control a running game with its game PIN and host PIN; the remote control link from the big screen
- * has the game PIN in its fragment.
+ * The remote control, where the host starts and runs a game, on a phone or laptop: pick a quiz and a
+ * host PIN, then open big screens to show it, e.g. on the projector. Or take over a running game with
+ * its game PIN and host PIN. ?game=<id> picks a quiz, ready to start.
  */
-export const get = (req: Request): Response => {
+export const get = (req: Request): Response => render(req.params?.game, req);
+
+/** The remote control, with the given quiz picked if there is one by that id. */
+export const render = (gameId: string | string[] | undefined, req: Request): Response => {
     const lang = language(req);
     const t = phrases(lang, ['remote', 'host']);
+    const games = getGames().map(({id, name}) => ({id, name}));
     const config = {
         wsUrl: apiUrl('game-hub', {type: 'websocket'}),
         hostUrl: `${getSiteUrl()}/host`,
-        games: getGames().map(({id, name}) => ({id, name})),
+        games,
+        selectedGame: games.some((g) => g.id === gameId) ? gameId : '',
         lang,
         t
     };
@@ -33,7 +37,7 @@ export const get = (req: Request): Response => {
     return {
         contentType: 'text/html',
         headers: PAGE,
-        body: render(view, {
+        body: renderTemplate(view, {
             pwa: pageModel(),
             lang,
             t,

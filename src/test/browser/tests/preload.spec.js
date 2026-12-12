@@ -1,6 +1,6 @@
 // Preloads: scripts fetched once and early; question images fetched ahead of their question.
 const {test, expect, devices} = require('@playwright/test');
-const {fakeWebSocket: mockWs, BASE} = require('../helpers');
+const {fakeWebSocket: mockWs, BASE, SCREEN, createGame} = require('../helpers');
 const ok = (name, cond, detail) => expect.soft(!!cond, detail === undefined ? name : `${name} -> ${JSON.stringify(detail)}`).toBe(true);
 
 test('scripts and question images load early', async ({browser}) => {
@@ -31,29 +31,30 @@ test('scripts and question images load early', async ({browser}) => {
   const media = [];
   const heights = [];
   await m.route('**/media**', route => { { const q = new URL(route.request().url()).searchParams; media.push(q.get('imageId')); heights.push(q.get('height')); } route.fulfill({json: {url: '/sample/a500.jpg?' + media.length}}); });
-  await m.goto(BASE + '/host.html');
+  await m.goto(BASE + '/host.html/' + SCREEN);
   await m.clock.runFor(100);
-  await m.fill('#hostPin', 'Quiz42');
-  await m.selectOption('#games', 'g1');
-  await m.evaluate(() => __ws.receive({action: 'joinAck', pin: '12345', game: {id: 'g1', name: 'x', questions: [
+  await m.evaluate(() => __ws.receive({action: 'joinAck', pin: '12345', name: 'x', gameId: 'g1'}));
+  const quiz = createGame(m, {quiz: {id: 'g1', name: 'x', questions: [
     {question: 'Q1?', red: 'A', blue: 'B', answer: 'red', image: 'img1'},
     {question: 'Q2?', red: 'A', blue: 'B', answer: 'red'},
-    {question: 'Q3?', red: 'A', blue: 'B', answer: 'red', image: 'img3'}]}}));
+    {question: 'Q3?', red: 'A', blue: 'B', answer: 'red', image: 'img3'}]}});
+  await quiz.show();
   await m.waitForTimeout(100);
   ok('first image fetched while players join', media.join() === 'img1', media);
-  await m.evaluate(() => __ws.receive({action: 'playerJoined', nick: 'alice'}));
-  await m.click('#joinStart', {force: true});
+  await quiz.join('alice');
+  await quiz.start();
   await m.waitForTimeout(100);
   ok('question 1 shows its image', await m.locator('#questionImage').isVisible());
   ok('image not fetched again', media.join() === 'img1', media);
-  await m.clock.runFor(21000);
+  for (const step of ['answers', 'points', 'standings']) {
+    await quiz.next();
+    await m.waitForTimeout(50);
+    ok(`no image for question 2, nothing fetched (${step})`, media.join() === 'img1', media);
+  }
+  await quiz.next();
   await m.waitForTimeout(100);
-  ok('no image for question 2, nothing fetched', media.join() === 'img1', media);
-  await m.clock.runFor(6000 + 5000 + 2000 + 7000 + 100);
   ok('question 2 on screen', await m.textContent('#questionText') === 'Q2?');
-  await m.clock.runFor(21000);
-  await m.waitForTimeout(100);
-  ok('question 3 image fetched during question 2 results', media.join() === 'img1,img3', media);
+  ok('question 3 image fetched during question 2', media.join() === 'img1,img3', media);
   ok('no page errors', errors.length === 0, errors);
   ok('images asked at the shown height in device pixels (32vh of 720 at 1x = 230)', heights.length > 0 && heights.every(h => h === '230'), heights);
 });

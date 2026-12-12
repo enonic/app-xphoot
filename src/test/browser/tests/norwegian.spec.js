@@ -1,6 +1,6 @@
 // A browser that asks for Norwegian (nb, nn or no) gets the pages in Norwegian.
 const {test, expect} = require('@playwright/test');
-const {openPage, game, expectAccessible} = require('../helpers');
+const {openPage, openScreen, createGame, game, expectAccessible} = require('../helpers');
 
 const noMissingText = async (page) => {
     const text = await page.evaluate(() => document.documentElement.outerHTML);
@@ -40,30 +40,30 @@ test('player page in Norwegian', async ({browser}) => {
     expect(player.errors).toEqual([]);
 });
 
-test('host page in Norwegian', async ({browser}) => {
+test('big screen in Norwegian', async ({browser}) => {
     const context = await browser.newContext({locale: 'nn', viewport: {width: 1280, height: 800}});
-    const host = await openPage(context, '/host.html');
-    const server = game(host);
-    await expect(host.locator('html')).toHaveAttribute('lang', 'no');
-    await expect(host.locator('#games option').first()).toHaveText('Velg et spill å starte');
-    await host.fill('#hostPin', 'Quiz42');
-    await host.selectOption('#games', 'g1');
-    await server.receive({action: 'joinAck', pin: '12345', game: {id: 'g1', name: 'x', questions: [
+    const empty = await openPage(context, '/host.html');
+    await expect(empty.locator('html')).toHaveAttribute('lang', 'no');
+    await expect(empty.locator('label[for=screenCode]')).toHaveText('Skjermkode');
+    await empty.press('#screenCode', 'Enter');
+    await expect(empty.locator('#codeError')).toHaveText('Skriv inn skjermkoden: 8 bokstaver og tall.');
+    await noMissingText(empty);
+
+    const host = await openScreen(context, {clock: false});
+    const quiz = createGame(host, {quiz: {id: 'g1', name: 'x', questions: [
         {question: 'Hvilken planet er rød?', red: 'Venus', blue: 'Mars', answer: 'blue'}]}});
+    await quiz.show();
     await expect(host.locator('#joinStart')).toContainText('Venter på spillere');
-    await server.receive({action: 'playerJoined', nick: 'kari'});
+    await quiz.join('kari');
     await expect(host.locator('#joinPlayersTitle')).toHaveText('1 spiller er med');
-    await expect(host.locator('button.removePlayer')).toHaveAttribute('aria-label', 'Fjern kari');
-    await host.click('button.removePlayer');
-    await expect(host.locator('#joinStart'), 'the waiting text comes back when the lobby empties').toContainText('Venter på spillere');
-    await server.receive({action: 'playerJoined', nick: 'ola'});
-    await host.click('#joinStart', {force: true});
-    await expect(host.locator('#nextButton')).toHaveText('Neste');
-    await server.receive({action: 'playerAnswer', nick: 'ola', answer: 'blue', timeUsed: 1000, number: 1});
-    await expect(host.locator('#answerChart figcaption')).toHaveText('Alle har svart', {timeout: 4000});
+    await expect(host.locator('#joinStart')).toHaveText('Gjør dere klare!');
+    await quiz.start();
+    await quiz.answer('kari', 'blue');
+    await quiz.next();
+    await expect(host.locator('#answerChart figcaption')).toHaveText('Alle har svart');
     await expect(host.locator('#answerChart')).toContainText('Firkant: Mars, riktig svar');
     await noMissingText(host);
-    await expectAccessible(host, 'Norwegian host answers');
+    await expectAccessible(host, 'Norwegian big screen answers');
     expect(host.errors).toEqual([]);
 });
 

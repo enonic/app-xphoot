@@ -12,20 +12,33 @@ const close = (session) => {
     return drain();
 };
 const sent = (entries, to) => entries.filter((e) => e.ws === 'send' && e.to === to).map((e) => e.msg);
-const grouped = (entries) => entries.filter((e) => e.ws === 'group');
+const grouped = (entries, group) => entries.filter((e) => e.ws === 'group' && (!group || e.group === group)).map((e) => e.msg);
+/** What the big screens of a game were sent: the state of the game. */
+const screens = (entries, pin) => grouped(entries, `${pin}/screen`).map((m) => m.state);
+/** What the remote control was sent: its state. */
+const remoteStates = (entries, remote) => sent(entries, remote).filter((m) => m.action === 'remoteState').map((m) => m.state);
 const gamesMap = () => getMap('com.enonic.app.xphoot.games');
 
-const KEY = 'abcdefghijklmnopqrstuv'; // a host key: 22 base64url characters
 const HOST_PIN = 'Quiz42'; // the PIN a host picks for its game
+let codes = 0;
+/** A new screen code: 8 lower case letters and digits. */
+const newCode = () => `scrn${String(++codes).padStart(4, '0')}`;
 
-/** Starts a game of g1 with a host and returns its pin. */
-const hostGame = (host, hostKey = KEY) =>
-    sent(msg(host, {action: 'join', role: 'host', gameId: 'g1', hostKey, hostPin: HOST_PIN}), host)[0].pin;
+/** A remote control starts a game of g1 (or another quiz) and returns its pin. */
+const startGame = (remote, gameId = 'g1') =>
+    sent(msg(remote, {action: 'join', role: 'control', gameId, hostPin: HOST_PIN, screen: newCode()}), remote)[0].pin;
 
-/** Pretends the open question started some time ago. */
-const questionStartedAgo = (pin, ms) => gamesMap().modify({
-    key: pin, ttlSeconds: 21600, func: (game) => ({...game, current: {...game.current, startedAt: Date.now() - ms}})
+/** Pretends the current step started some time ago. */
+const stepStartedAgo = (pin, ms) => gamesMap().modify({
+    key: pin, ttlSeconds: 21600, func: (game) => ({...game, step: {...game.step, startedAt: game.step.startedAt - ms}})
 });
+
+/** Lets the current step's time run out and ticks, as the big screens do; returns what was sent. */
+const timeUp = (pin, from) => {
+    const {step} = gamesMap().get(pin);
+    stepStartedAgo(pin, step.duration);
+    return msg(from, {action: 'tick', pin, step: step.id});
+};
 
 exports.testHandshake = () => {
     const handshake = hub.get({webSocket: {}});
@@ -35,22 +48,41 @@ exports.testHandshake = () => {
     drain();
 };
 
-exports.testHostingAndJoining = () => {
+exports.testStartingAndJoining = () => {
     drain();
-    let out = msg('m1', {action: 'join', role: 'host', gameId: 'g1', hostPin: HOST_PIN});
-    const ack = sent(out, 'm1')[0];
-    ok(ack && typeof ack.pin === 'string' && /^\d{5}$/.test(ack.pin), 'host gets joinAck with a 5 digit string pin', ack);
-    ok(ack.game.questions.length === 2 && ack.game.name === 'Nerd quiz', 'host gets the game with its questions', ack);
-    const {pin} = ack;
+    const code = newCode();
+    let out = msg('s-remote', {action: 'join', role: 'control', gameId: 'g1', screen: code});
+    ok(sent(out, 's-remote')[0].errorType === 'wrongHostPin', 'starting a game needs a host PIN', out);
+    for (const hostPin of ['abc', 'with space', 'tøys', 'x'.repeat(33), 42424]) {
+        out = msg('s-remote', {action: 'join', role: 'control', gameId: 'g1', hostPin, screen: code});
+        ok(sent(out, 's-remote')[0].errorType === 'wrongHostPin', `letters and digits, 4 to 32: ${hostPin}`, out);
+    }
+    for (const screen of [undefined, 'short', 'K3X9P2M7', 'k3x9p2m7x']) {
+        out = msg('s-remote', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, screen});
+        ok(sent(out, 's-remote')[0].error, 'and a screen code of 8 lower case letters and digits', [screen, out]);
+    }
+    out = msg('s-remote', {action: 'join', role: 'control', gameId: 'notagame', hostPin: HOST_PIN, screen: code});
+    ok(sent(out, 's-remote')[0].errorType === 'wrongGame', 'and a quiz', out);
 
-    out = msg('m2', {action: 'join', role: 'host', gameId: 'notagame', hostPin: HOST_PIN});
-    ok(sent(out, 'm2')[0].error === 'Game not found', 'unknown game is rejected', out);
-    out = msg('m3', {action: 'join', role: 'host', gameId: 'g2', hostPin: HOST_PIN});
-    ok(sent(out, 'm3')[0].game.questions.length === 1, 'single-question game becomes a list', out);
+    out = msg('s-remote', {action: 'join', role: 'control', gameId: 'g1', hostPin: ' S3cRET ', screen: code});
+    const [ack, state] = sent(out, 's-remote');
+    ok(/^\d{5}$/.test(ack.pin) && ack.created === true && ack.name === 'Nerd quiz' && ack.gameId === 'g1' && ack.screen === code,
+        'a remote control starts a game, with a 5 digit pin and its screen code', ack);
+    ok(!ack.game && !ack.questions, 'without the questions', ack);
+    ok(state.action === 'remoteState' && state.state.phase === 'lobby' && state.state.questions === 2
+        && state.state.screens === 0 && state.state.players.length === 0, 'and is told where the game is', state);
+    const {pin} = ack;
+    ok(gamesMap().get(pin).hostPin === 's3cret' && gamesMap().get(pin).remote === 's-remote', 'the host PIN is kept in lower case', gamesMap().get(pin));
+    ok(gamesMap().ttls[pin] === 21600, 'game is in the shared map with a TTL', gamesMap().ttls[pin]);
+
+    out = msg('s-other', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, screen: code});
+    ok(sent(out, 's-other')[0].errorType === 'notConnected', 'a code in use is not given to another game', out);
+    out = msg('s-one', {action: 'join', role: 'control', gameId: 'g2', hostPin: HOST_PIN, screen: newCode()});
+    ok(sent(out, 's-one')[1].state.questions === 1, 'a single question becomes a list', out);
 
     out = msg('p1', {action: 'join', role: 'player', nick: 'alice', pin: Number(pin)});
     ok(sent(out, 'p1')[0].nick === 'alice' && sent(out, 'p1')[0].pin === pin, 'player joins, pin sent as number', out);
-    ok(sent(out, 'm1')[0]?.action === 'playerJoined', 'host is told about the player', out);
+    ok(JSON.stringify(remoteStates(out, 's-remote')[0]?.players) === '["alice"]', 'the remote control is told about the player', out);
     out = msg('p2', {action: 'join', role: 'player', nick: 'alice', pin});
     ok(sent(out, 'p2')[0].errorType === 'wrongNick', 'taken nick is rejected', out);
     out = msg('p2', {action: 'join', role: 'player', nick: 'bob', pin});
@@ -59,221 +91,280 @@ exports.testHostingAndJoining = () => {
     ok(sent(out, 'p3')[0].errorType === 'wrongPin', 'wrong pin is rejected', out);
     out = msg('p3', {action: 'join', role: 'player', nick: '   ', pin});
     ok(sent(out, 'p3')[0].errorType === 'wrongNick', 'empty nick is rejected', out);
+    ok(getMap('com.enonic.app.xphoot.sessions').ttls.p1 === 21600, 'sessions expire too');
     out = msg('p1', {action: 'KeepAlive'});
     ok(out.length === 0, 'unknown actions are ignored', out);
     out = msg('p1', {action: 'ping'});
     ok(out.length === 1 && sent(out, 'p1')[0].action === 'pong', 'ping is answered with pong to the sender only', out);
 };
 
-exports.testAnswers = () => {
+exports.testBigScreens = () => {
     drain();
-    const pin = hostGame('a-host');
-    msg('a-alice', {action: 'join', role: 'player', nick: 'alice', pin});
-    msg('a-bob', {action: 'join', role: 'player', nick: 'bob', pin});
+    const code = newCode();
+    const pin = sent(msg('b-remote', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, screen: code}), 'b-remote')[0].pin;
+    msg('b-alice', {action: 'join', role: 'player', nick: 'alice', pin});
 
-    let out = msg('a-alice', {action: 'questBegin', pin, question: {question: 'fake'}});
-    ok(grouped(out).length === 0, 'player cannot drive the game', out);
-    out = msg('a-alice', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 0});
-    ok(sent(out, 'a-host').length === 0, 'no answers before a question', out);
+    let out = msg('b-screen', {action: 'join', role: 'screen', screen: 'zzzzzzzz'});
+    ok(sent(out, 'b-screen')[0].errorType === 'wrongScreen', 'a code of no game shows nothing', out);
+    out = msg('b-screen', {action: 'join', role: 'screen', screen: code.toUpperCase()});
+    const [ack, state] = sent(out, 'b-screen');
+    ok(ack.pin === pin && ack.name === 'Nerd quiz', 'a big screen shows the game of its code, whatever its case', ack);
+    ok(out.some((e) => e.ws === 'addToGroup' && e.group === `${pin}/screen` && e.id === 'b-screen'), 'in the screen group, not the players', out);
+    ok(state.action === 'state' && state.state.phase === 'lobby' && state.state.pin === pin
+        && JSON.stringify(state.state.players) === '["alice"]' && state.state.remaining === null, 'and is shown the lobby', state);
+    ok(remoteStates(out, 'b-remote')[0]?.screens === 1, 'the remote control is told', out);
+    out = msg('b-screen2', {action: 'join', role: 'screen', screen: code});
+    ok(remoteStates(out, 'b-remote')[0]?.screens === 2, 'any number of big screens can show a game', out);
 
-    out = msg('a-host', {action: 'questBegin', pin, number: 1, question: {question: 'Q1', red: 'A', blue: 'B'}});
-    ok(grouped(out).length === 1 && grouped(out)[0].group === pin, 'host question goes to the group', out);
-    ok(grouped(out)[0].msg.number === 1, "question keeps the host's number", out);
+    out = msg('b-bob', {action: 'join', role: 'player', nick: 'bob', pin});
+    ok(JSON.stringify(screens(out, pin)[0]?.players) === '["alice","bob"]', 'the big screens show who joins', out);
 
-    questionStartedAgo(pin, 10000);
-    out = msg('a-alice', {action: 'playerAnswer', pin, nick: 'alice', answer: 'red', timeUsed: 8200});
-    let fwd = sent(out, 'a-host')[0];
-    ok(fwd?.answer === 'red' && fwd.nick === 'alice' && fwd.number === 1, 'answer is forwarded to the host', out);
-    ok(fwd.timeUsed === 8200, 'reported time within the measured time is kept', fwd);
-    out = msg('a-alice', {action: 'playerAnswer', pin, nick: 'bob', answer: 'blue', timeUsed: 0});
-    fwd = sent(out, 'a-host')[0];
-    ok(fwd?.nick === 'alice', 'a player cannot answer for another', fwd);
-    ok(fwd.timeUsed >= 7000 && fwd.timeUsed <= 7100, 'a faked quick answer counts as at most 3 s less than measured', fwd);
-    out = msg('a-alice', {action: 'playerAnswer', pin, answer: 'blue', timeUsed: 60000});
-    fwd = sent(out, 'a-host')[0];
-    ok(fwd?.timeUsed >= 10000 && fwd.timeUsed < 10100, 'a reported time over the measured time is cut', fwd);
+    out = close('b-screen2');
+    ok(out.some((e) => e.ws === 'removeFromGroup' && e.group === `${pin}/screen` && e.id === 'b-screen2'), 'a big screen leaves its group', out);
+    ok(remoteStates(out, 'b-remote')[0]?.screens === 1, 'and the remote control is told', out);
 
-    out = msg('a-alice', {action: 'playerAnswer', pin, answer: 'question', timeUsed: 1});
-    ok(sent(out, 'a-host').length === 0, 'only colour answers are passed on', out);
-    out = msg('a-alice', {action: 'playerAnswer', pin, answer: 'green', timeUsed: 1});
-    ok(sent(out, 'a-host').length === 0, 'answers the question does not have are dropped', out);
-    out = msg('a-stranger', {action: 'playerAnswer', pin, nick: 'alice', answer: 'red', timeUsed: 1});
-    ok(sent(out, 'a-host').length === 0, 'answers from outside the game are dropped', out);
-    out = msg('a-host', {action: 'playerAnswer', pin, nick: 'alice', answer: 'red', timeUsed: 1});
-    ok(sent(out, 'a-host').length === 0, 'the host cannot answer', out);
-
-    out = msg('a-host', {action: 'questEnd', pin, correctAnswer: 'blue'});
-    ok(grouped(out)[0].msg.number === 1, 'questEnd is numbered', out);
-    out = msg('a-bob', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 1});
-    ok(sent(out, 'a-host').length === 0, 'answers after the question closed are dropped', out);
+    // the big screen page at the link
+    const hostPage = (path) => JSON.parse(JSON.parse(require('/cms/controllers/host/host.js').get({path}).body).model.config);
+    ok(hostPage(`/site/host/${code.toUpperCase()}`).screen === code, 'the big screen link has the code', hostPage(`/site/host/${code}`));
+    ok(hostPage('/site/host').screen === '', 'without one, the page asks for it');
 };
 
-exports.testReconnecting = () => {
+exports.testPlaying = () => {
     drain();
-    const pin = hostGame('r-host');
-    msg('r-alice', {action: 'join', role: 'player', nick: 'alice', pin});
-    msg('r-bob', {action: 'join', role: 'player', nick: 'bob', pin});
-    msg('r-host', {action: 'questBegin', pin, number: 1, question: {question: 'Q1', red: 'A', blue: 'B'}});
+    const pin = startGame('g-remote');
+    msg('g-screen', {action: 'join', role: 'screen', screen: gamesMap().get(pin).screen});
+    let out = msg('g-remote', {action: 'remote', pin, command: 'go'});
+    ok(out.length === 0, 'no starting without players', out);
+    msg('g-alice', {action: 'join', role: 'player', nick: 'alice', pin});
+    msg('g-bob', {action: 'join', role: 'player', nick: 'bob', pin});
 
-    let out = msg('r-alice2', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'r-alice'});
-    ok(sent(out, 'r-alice2')[0].sessionId === 'r-alice2', 'player reconnects with its old session', out);
-    ok(sent(out, 'r-host').length === 0, 'host is not told twice', out);
+    out = msg('g-alice', {action: 'remote', pin, command: 'go'});
+    ok(out.length === 0, 'players cannot drive the game', out);
+    out = msg('g-alice', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 0});
+    ok(out.length === 0, 'no answers before a question', out);
 
-    out = close('r-host');
-    ok(out.some((e) => e.ws === 'removeFromGroup'), 'host leaving keeps the game', out);
-    out = msg('r-bob', {action: 'playerAnswer', pin, answer: 'blue', timeUsed: 1});
-    ok(out.length === 0, 'answers while the host is away are dropped', out);
-    out = msg('r-thief', {action: 'join', role: 'host', gameId: 'g1', pin, hostPin: HOST_PIN});
-    ok(sent(out, 'r-thief')[0].pin !== pin, 'without the host key, nobody takes the game over', out);
-    out = msg('r-thief2', {action: 'join', role: 'host', gameId: 'g1', pin, hostKey: 'ABCDEFGHIJKLMNOPQRSTUV', hostPin: HOST_PIN});
-    ok(sent(out, 'r-thief2')[0].pin !== pin, 'nor with another key', out);
-    out = msg('r-host2', {action: 'join', role: 'host', gameId: 'g1', pin, hostKey: KEY});
-    ok(sent(out, 'r-host2')[0].pin === pin, 'host reconnects to the same pin', out);
-    const rejoined = sent(out, 'r-host2')[0];
-    ok(JSON.stringify(rejoined.players) === '["alice","bob"]', 'the host gets everyone who joined', rejoined);
-    ok(rejoined.current?.number === 1 && rejoined.current.open === true && rejoined.current.paused === false
-        && rejoined.current.elapsed >= 0, 'and where the game is', rejoined);
-    out = msg('r-new-host', {action: 'join', role: 'host', gameId: 'g1', hostPin: HOST_PIN});
-    ok(!('players' in sent(out, 'r-new-host')[0]), 'a new game has nothing to catch up on', out);
-    ok(gamesMap().ttls[pin] === 21600, 'game is in the shared map with a TTL', gamesMap().ttls[pin]);
-    ok(getMap('com.enonic.app.xphoot.sessions').ttls['r-bob'] === 21600, 'sessions expire too');
+    out = msg('g-remote', {action: 'remote', pin, command: 'go'});
+    const begin = grouped(out, pin)[0];
+    ok(begin?.action === 'questBegin' && begin.number === 1 && begin.question.question === 'Q1' && begin.elapsed === 0,
+        'Go! sends the first question to the players', out);
+    ok(!('answer' in begin.question), 'without its answer', begin);
+    let screen = screens(out, pin)[0];
+    ok(screen?.phase === 'question' && screen.number === 1 && screen.question.question === 'Q1' && !('answer' in screen.question)
+        && screen.remaining > 19000 && screen.remaining <= 20000 && screen.questionTime === 20000 && screen.answered === 0, 'the big screens show it, with its time', screen);
+    ok(screen.nextQuestion.question === 'Q2' && !('answer' in screen.nextQuestion), 'and the next one, to fetch its image ahead', screen);
+    ok(remoteStates(out, 'g-remote')[0]?.phase === 'question' && remoteStates(out, 'g-remote')[0].canNext === true, 'the remote control too', out);
 
-    out = msg('r-other', {action: 'join', role: 'host', gameId: 'g2', pin, hostKey: KEY, hostPin: HOST_PIN});
-    ok(sent(out, 'r-other')[0].pin !== pin, 'another quiz cannot take over the pin', out);
+    // answers: the time comes from the server; a phone's report counts if a little less
+    stepStartedAgo(pin, 10000);
+    out = msg('g-alice', {action: 'playerAnswer', pin, nick: 'bob', answer: 'blue', timeUsed: 0});
+    let answer = gamesMap().get(pin).answers.alice;
+    ok(answer?.answer === 'blue' && !gamesMap().get(pin).answers.bob, 'a player answers for itself only', gamesMap().get(pin).answers);
+    ok(answer.timeUsed >= 7000 && answer.timeUsed <= 7100, 'a faked quick answer counts as at most 3 s less than measured', answer);
+    ok(screens(out, pin)[0]?.answered === 1 && !('answers' in screens(out, pin)[0]), 'the big screens show how many answered, not what', out);
+    out = msg('g-alice', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 8200});
+    answer = gamesMap().get(pin).answers.alice;
+    ok(answer.answer === 'red' && answer.timeUsed === 8200, 'a player may change its answer; a time within the measured one is kept', answer);
+    out = msg('g-alice', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 60000});
+    ok(gamesMap().get(pin).answers.alice.timeUsed < 10100, 'a reported time over the measured time is cut', gamesMap().get(pin).answers);
+    for (const bad of ['question', 'green', null]) {
+        out = msg('g-bob', {action: 'playerAnswer', pin, answer: bad, timeUsed: 1});
+        ok(out.length === 0 && !gamesMap().get(pin).answers.bob, `answers the question does not have are dropped: ${bad}`, out);
+    }
+    out = msg('g-stranger', {action: 'playerAnswer', pin, nick: 'bob', answer: 'red', timeUsed: 1});
+    ok(out.length === 0, 'answers from outside the game are dropped', out);
+    out = msg('g-remote', {action: 'playerAnswer', pin, nick: 'bob', answer: 'red', timeUsed: 1});
+    ok(out.length === 0, 'the remote control cannot answer', out);
 
-    out = msg('r-bob2', {action: 'join', role: 'player', nick: 'imposter', pin, reconnectId: 'r-bob'});
-    ok(sent(out, 'r-bob2')[0].nick === 'bob', 'rejoining player keeps its nick', out);
-    const catchUp = sent(out, 'r-bob2')[1];
-    ok(catchUp?.action === 'questBegin' && catchUp.number === 1 && catchUp.question.question === 'Q1' && catchUp.elapsed >= 0,
-        'rejoining player gets the open question again', catchUp);
-    out = msg('r-eve', {action: 'join', role: 'player', nick: 'bob', pin, reconnectId: 'r-alice'});
-    ok(sent(out, 'r-eve')[0].errorType === 'wrongNick', "someone else's session cannot be reused", out);
+    // everyone has answered: a short grace period, then the question closes
+    out = msg('g-bob', {action: 'playerAnswer', pin, answer: 'blue', timeUsed: 10000});
+    screen = screens(out, pin)[0];
+    ok(screen?.closing === true && screen.remaining <= 2000, 'when everyone has answered, the question closes shortly', screen);
 
-    msg('r-host2', {action: 'questEnd', pin, correctAnswer: 'blue'});
-    out = msg('r-alice3', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'r-alice2'});
-    const missed = sent(out, 'r-alice3')[1];
-    ok(missed?.action === 'questEnd' && missed.number === 1 && missed.correctAnswer === 'blue',
-        'player back after the question closed gets its result', sent(out, 'r-alice3'));
-    out = msg('r-dave', {action: 'join', role: 'player', nick: 'dave', pin});
-    ok(sent(out, 'r-dave').length === 1, 'new player gets no old result', out);
+    // ticks: only the step's, once it is due
+    const {step} = gamesMap().get(pin);
+    out = msg('g-screen', {action: 'tick', pin, step: step.id});
+    ok(grouped(out).length === 0 && sent(out, 'g-screen')[0]?.state.step === step.id, 'a tick before the time is up gets the state back', out);
+    out = msg('g-alice', {action: 'tick', pin, step: step.id});
+    ok(out.length === 0, 'players do not tick', out);
+    stepStartedAgo(pin, 2000);
+    out = msg('g-screen', {action: 'tick', pin, step: step.id - 1});
+    ok(grouped(out).length === 0, 'nor does a tick for an old step move the game on', out);
+    out = msg('g-screen', {action: 'tick', pin, step: step.id});
+    const end = grouped(out, pin)[0];
+    ok(end?.action === 'questEnd' && end.number === 1 && end.correctAnswer === 'red', 'time up: the players learn the answer', out);
+    ok(end.results.alice.points > 500 && end.results.alice.place === 1 && end.results.bob.points === 0 && end.results.bob.place === 2,
+        'and how they did', end.results);
+    screen = screens(out, pin)[0];
+    ok(screen?.phase === 'answers' && screen.question.answer === 'red' && screen.counts.red === 1 && screen.counts.blue === 1,
+        'the big screens show the right answer and how many picked each', screen);
+    out = msg('g-remote', {action: 'tick', pin, step: step.id});
+    ok(grouped(out).length === 0 && remoteStates(out, 'g-remote')[0]?.phase === 'answers', 'a second tick does nothing', out);
+    out = msg('g-bob', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 1});
+    ok(out.length === 0, 'answers after the question closed are dropped', out);
 
-    out = msg('r-host2', {action: 'questBegin', pin, question: {question: 'Q2'}});
-    ok(grouped(out)[0].msg.number === 2, 'next question is number 2', out);
-    out = msg('r-erin', {action: 'join', role: 'player', nick: 'erin', pin});
-    ok(sent(out, 'r-erin')[1]?.number === 2, 'player joining mid-question gets it', out);
-};
+    out = timeUp(pin, 'g-remote'); // the remote control ticks too, also with no big screen
+    screen = screens(out, pin)[0];
+    ok(screen?.phase === 'points' && screen.points.alice > 500 && screen.points.bob === 0, 'then the points of the question', screen);
+    ok(remoteStates(out, 'g-remote')[0]?.phase === 'scores', 'the remote control shows scores', out);
+    out = timeUp(pin, 'g-screen');
+    screen = screens(out, pin)[0];
+    ok(screen?.phase === 'standings' && screen.totals.alice === screen.points.alice && screen.previous.alice === undefined,
+        'then the standings, moving from the ones before', screen);
+    out = msg('g-remote', {action: 'remote', pin, command: 'next'});
+    ok(grouped(out, pin)[0]?.action === 'questBegin' && grouped(out, pin)[0].number === 2, 'Next goes on at once: question 2', out);
 
-exports.testQuizEnd = () => {
-    drain();
-    const pin = hostGame('e-host');
-    msg('e-alice', {action: 'join', role: 'player', nick: 'alice', pin});
-    msg('e-bob', {action: 'join', role: 'player', nick: 'bob', pin});
-    drain();
-
-    let out = msg('e-host', {action: 'quizEnd', pin, scores: {alice: 1500, bob: 99999, mallory: 800, eve: 'x'}});
-    const end = grouped(out)[0];
-    ok(end?.msg.action === 'quizEnd', 'quizEnd goes to the group', out);
-    ok(Object.keys(end.msg.scores).sort().join() === 'alice,bob', 'quizEnd keeps only joined players', end);
+    msg('g-alice', {action: 'playerAnswer', pin, answer: 'green', timeUsed: 1000});
+    out = msg('g-remote', {action: 'remote', pin, command: 'next'});
+    ok(grouped(out, pin)[0]?.action === 'questEnd', 'Next closes the question', out);
+    out = msg('g-remote', {action: 'remote', pin, command: 'next'});
+    const quizEnd = grouped(out, pin)[0];
+    ok(quizEnd?.action === 'quizEnd' && quizEnd.scores.alice > 1000 && quizEnd.scores.bob === 0, 'after the last question, the players get the final scores', out);
+    ok(screens(out, pin)[0]?.phase === 'points', 'while the big screens show its points', out);
     const create = out.find((e) => e.content === 'create');
-    ok(create, 'results are created', out);
-    ok(create.params.parentPath === '/xphoot/results', 'results go to the site results folder', create);
-    ok(create.params.contentType === 'com.enonic.app.xphoot:gameResult', 'results are a gameResult', create);
-    ok(create.params.data.players[0].nick === 'bob' && create.params.data.players[0].score === 2000,
-        'scores are capped at 1000 per question', create.params.data);
+    ok(create?.params.parentPath === '/xphoot/results' && create.params.contentType === 'com.enonic.app.xphoot:gameResult',
+        'results are saved in the site results folder', out);
+    ok(create.params.data.players[0].nick === 'alice' && create.params.data.players[1].nick === 'bob'
+        && create.params.data.players[1].score === 0, 'with everyone who played, highest first', create.params.data);
     ok(out.some((e) => e.content === 'publish' && e.params.keys[0] === 'result1'), 'results are published', out);
     ok(out.some((e) => e.context === 'run' && e.ctx.branch === 'draft' && e.ctx.principals[0] === 'role:system.admin'),
         'results are written as system in draft', out);
+    ok(gamesMap().ttls[pin] === 600, 'an ended game is kept briefly for reconnecting players', gamesMap().ttls[pin]);
 
-    out = msg('e-host', {action: 'quizEnd', pin, scores: {alice: 1}});
-    ok(!out.some((e) => e.content === 'create'), 'a game is saved only once', out);
-    ok(gamesMap().ttls[pin] === 600, 'ended game is kept briefly for reconnecting players', gamesMap().ttls[pin]);
-    out = msg('e-alice2', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'e-alice'});
-    const final = sent(out, 'e-alice2')[1];
-    ok(final?.action === 'quizEnd' && final.scores.alice === 1500, 'player back after the end gets the final scores', sent(out, 'e-alice2'));
+    out = timeUp(pin, 'g-screen');
+    ok(screens(out, pin)[0]?.phase === 'over' && screens(out, pin)[0].remaining === null, 'then the final standings, for good', out);
+    ok(remoteStates(out, 'g-remote')[0]?.phase === 'over' && !out.some((e) => e.content === 'create'), 'saved only once', out);
+    out = msg('g-remote', {action: 'remote', pin, command: 'next'});
+    ok(out.length === 0, 'nothing comes after', out);
+    out = msg('g-late', {action: 'join', role: 'player', nick: 'late', pin});
+    ok(sent(out, 'g-late')[0].errorType === 'wrongPin', 'an ended game cannot be joined', out);
+    out = msg('g-alice2', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'g-alice'});
+    ok(sent(out, 'g-alice2')[1]?.action === 'quizEnd', 'but a player back after the end gets the final scores', out);
     ok(gamesMap().ttls[pin] === 600, 'rejoining does not extend an ended game', gamesMap().ttls[pin]);
-    out = msg('e-host', {action: 'questBegin', pin, question: {question: 'Q3'}});
-    ok(grouped(out).length === 0, 'ended game takes no more questions', out);
-    out = msg('e-late', {action: 'join', role: 'player', nick: 'late', pin});
-    ok(sent(out, 'e-late')[0].errorType === 'wrongPin', 'ended game cannot be joined', out);
 };
 
-exports.testHostPin = () => {
+exports.testRemoteControl = () => {
     drain();
-    let out = msg('h1', {action: 'join', role: 'host', gameId: 'g1', hostKey: KEY});
-    ok(sent(out, 'h1')[0].errorType === 'wrongHostPin' && !sent(out, 'h1')[0].game, 'a new game needs a host PIN', out);
-    for (const hostPin of ['abc', 'with space', 'tøys', 'x'.repeat(33), 42424]) {
-        out = msg('h1', {action: 'join', role: 'host', gameId: 'g1', hostKey: KEY, hostPin});
-        ok(sent(out, 'h1')[0].errorType === 'wrongHostPin', `letters and digits, 4 to 32: ${hostPin}`, out);
-    }
-    out = msg('h1', {action: 'join', role: 'host', gameId: 'g1', hostKey: KEY, hostPin: ' S3cRET '});
-    const ack = sent(out, 'h1')[0];
-    ok(ack.pin && ack.game, 'a host PIN starts the game', out);
-    ok(gamesMap().get(ack.pin).hostPin === 's3cret', 'kept in lower case', gamesMap().get(ack.pin));
-    close('h1');
-    out = msg('h2', {action: 'join', role: 'host', gameId: 'g1', pin: ack.pin, hostKey: KEY});
-    ok(sent(out, 'h2')[0].pin === ack.pin, 'a reloaded host page takes its game back with its key alone', out);
+    const pin = startGame('rc-remote');
+    msg('rc-alice', {action: 'join', role: 'player', nick: 'alice', pin});
 
-    out = msg('hr', {action: 'join', role: 'remote', pin: ack.pin});
-    ok(sent(out, 'hr')[0].errorType === 'wrongHostPin', 'a remote control needs the host PIN', out);
-    out = msg('hr', {action: 'join', role: 'remote', pin: ack.pin, hostPin: 's3cret'});
-    ok(sent(out, 'hr')[0].pin === ack.pin, 'and joins with it, in any case', out);
-    out = msg('hp', {action: 'join', role: 'player', nick: 'zed', pin: ack.pin});
-    ok(sent(out, 'hp')[0].nick === 'zed', 'players need no host PIN', out);
+    let out = msg('rc-phone', {action: 'join', role: 'remote', pin});
+    ok(sent(out, 'rc-phone')[0].errorType === 'wrongHostPin', 'taking a game over needs the host PIN', out);
+    out = msg('rc-phone', {action: 'join', role: 'remote', pin: '00000', hostPin: HOST_PIN});
+    ok(sent(out, 'rc-phone')[0].errorType === 'wrongPin', 'and a running game', out);
+    out = msg('rc-phone', {action: 'join', role: 'remote', pin, hostPin: HOST_PIN.toUpperCase()});
+    const [ack, state] = sent(out, 'rc-phone');
+    ok(ack.pin === pin && ack.name === 'Nerd quiz' && ack.screen === gamesMap().get(pin).screen && !ack.created,
+        'a remote control takes the game over with the host PIN, in any case', ack);
+    ok(state.state.phase === 'lobby' && JSON.stringify(state.state.players) === '["alice"]', 'and is told where the game is', state);
+    ok(sent(out, 'rc-remote')[0]?.action === 'replaced', 'the one before no longer controls it: one at a time', out);
+    out = msg('rc-remote', {action: 'remote', pin, command: 'go'});
+    ok(out.length === 0, 'its commands are dropped', out);
+    out = msg('rc-phone', {action: 'remote', pin, command: 'quizEnd'});
+    ok(out.length === 0, 'unknown commands are dropped', out);
+    out = msg('rc-phone', {action: 'remote', pin, command: 'mute'});
+    ok(out.length === 0, 'each big screen mutes itself: no command for it', out);
+
+    out = close('rc-phone');
+    ok(gamesMap().get(pin).remote === null, 'when the remote control goes, the game waits for another', gamesMap().get(pin));
+    out = msg('rc-back', {action: 'join', role: 'remote', pin, hostPin: HOST_PIN});
+    ok(sent(out, 'rc-back')[0].pin === pin && sent(out, 'rc-back').length === 2, 'and takes one back', out);
 
     for (let i = 0; i < 8; i++) { // with the one without a PIN: 9 wrong ones
-        msg('hg', {action: 'join', role: 'remote', pin: ack.pin, hostPin: `guess${i}`});
+        msg('rc-guess', {action: 'join', role: 'remote', pin, hostPin: `guess${i}`});
     }
-    out = msg('hr2', {action: 'join', role: 'remote', pin: ack.pin, hostPin: 'S3CRET'});
-    ok(sent(out, 'hr2')[0].pin === ack.pin, 'the right PIN still works after 9 wrong ones', out);
-    msg('hg', {action: 'join', role: 'remote', pin: ack.pin, hostPin: 'guess9'});
-    out = msg('hr3', {action: 'join', role: 'remote', pin: ack.pin, hostPin: 's3cret'});
-    ok(sent(out, 'hr3')[0].errorType === 'locked', 'after 10 wrong ones, no more remotes', out);
-    out = msg('hr4', {action: 'join', role: 'remote', pin: '00000', hostPin: 's3cret'});
-    ok(sent(out, 'hr4')[0].errorType === 'wrongPin', 'a game that is not there', out);
+    out = msg('rc-back2', {action: 'join', role: 'remote', pin, hostPin: HOST_PIN});
+    ok(sent(out, 'rc-back2')[0].pin === pin, 'the right PIN still works after 9 wrong ones', out);
+    msg('rc-guess', {action: 'join', role: 'remote', pin, hostPin: 'guess9'});
+    out = msg('rc-back3', {action: 'join', role: 'remote', pin, hostPin: HOST_PIN});
+    ok(sent(out, 'rc-back3')[0].errorType === 'locked', 'after 10 wrong ones, no more remote controls', out);
 };
 
 exports.testRemovePlayer = () => {
     drain();
-    const pin = hostGame('r-host');
-    msg('r-alice', {action: 'join', role: 'player', nick: 'alice', pin});
-    msg('r-troll', {action: 'join', role: 'player', nick: 'troll', pin});
+    const pin = startGame('k-remote');
+    msg('k-alice', {action: 'join', role: 'player', nick: 'alice', pin});
+    msg('k-troll', {action: 'join', role: 'player', nick: 'troll', pin});
 
-    let out = msg('r-alice', {action: 'removePlayer', pin, nick: 'troll'});
-    ok(out.length === 0 && gamesMap().get(pin).nicks.includes('troll'), 'only the host can remove a player', out);
+    let out = msg('k-alice', {action: 'remote', pin, command: 'remove', nick: 'troll'});
+    ok(out.length === 0 && gamesMap().get(pin).nicks.includes('troll'), 'only the remote control can remove a player', out);
 
-    out = msg('r-host', {action: 'removePlayer', pin, nick: 'troll'});
-    ok(sent(out, 'r-troll')[0]?.action === 'removed', 'the removed player is told', out);
-    ok(out.some((e) => e.ws === 'removeFromGroup' && e.id === 'r-troll'), 'and leaves the game group', out);
+    out = msg('k-remote', {action: 'remote', pin, command: 'remove', nick: 'troll'});
+    ok(sent(out, 'k-troll')[0]?.action === 'removed', 'the removed player is told', out);
+    ok(out.some((e) => e.ws === 'removeFromGroup' && e.id === 'k-troll' || e.event && e.data.op === 'remove' && e.data.value === 'k-troll'),
+        'and leaves the game group', out);
     ok(!gamesMap().get(pin).nicks.includes('troll'), 'the nick is no longer in the game', gamesMap().get(pin));
+    ok(JSON.stringify(remoteStates(out, 'k-remote')[0]?.players) === '["alice"]', 'nor on the remote control', out);
 
-    out = msg('r-troll', {action: 'playerAnswer', pin, answer: 'red'});
-    ok(sent(out, 'r-host').length === 0, 'a removed session cannot answer', out);
-    out = msg('r-troll2', {action: 'join', role: 'player', nick: 'troll', pin, reconnectId: 'r-troll'});
-    ok(sent(out, 'r-troll2')[0]?.errorType === 'removed', 'nor rejoin with its old session', out);
-    out = msg('r-new', {action: 'join', role: 'player', nick: 'troll', pin});
-    ok(sent(out, 'r-new')[0]?.nick === 'troll', 'the nick is free for someone else', out);
+    out = msg('k-troll2', {action: 'join', role: 'player', nick: 'troll', pin, reconnectId: 'k-troll'});
+    ok(sent(out, 'k-troll2')[0]?.errorType === 'removed', 'it cannot rejoin with its old session', out);
+    out = msg('k-new', {action: 'join', role: 'player', nick: 'troll', pin});
+    ok(sent(out, 'k-new')[0]?.nick === 'troll', 'the nick is free for someone else', out);
 
-    msg('r-host', {action: 'questBegin', pin, number: 1, question: {question: 'Q', red: 'A', blue: 'B'}});
-    out = msg('r-host', {action: 'removePlayer', pin, nick: 'alice'});
-    ok(out.length === 0 && gamesMap().get(pin).nicks.includes('alice'), 'no removing once the game has started', out);
+    msg('k-remote', {action: 'remote', pin, command: 'go'});
+    out = msg('k-remote', {action: 'remote', pin, command: 'remove', nick: 'alice'});
+    ok(gamesMap().get(pin).nicks.includes('alice'), 'no removing once the game has started', out);
 };
 
-exports.testPauseAndResults = () => {
+exports.testReconnecting = () => {
     drain();
-    const pin = hostGame('z-host');
-    msg('z-alice', {action: 'join', role: 'player', nick: 'alice', pin});
-    msg('z-host', {action: 'questBegin', pin, number: 1, question: {question: 'Q', red: 'A', blue: 'B'}});
-    questionStartedAgo(pin, 4000);
+    const pin = startGame('r-remote');
+    msg('r-alice', {action: 'join', role: 'player', nick: 'alice', pin});
+    msg('r-bob', {action: 'join', role: 'player', nick: 'bob', pin});
+    msg('r-remote', {action: 'remote', pin, command: 'go'});
 
-    let out = msg('z-alice', {action: 'pause', pin});
-    ok(out.length === 0, 'only the host pauses', out);
-    out = msg('z-host', {action: 'pause', pin});
-    ok(grouped(out)[0]?.msg.action === 'pause' && grouped(out)[0].msg.number === 1, 'the pause goes to the phones', out);
-    out = msg('z-host', {action: 'pause', pin});
-    ok(out.length === 0, 'pausing twice sends nothing', out);
+    let out = msg('r-alice2', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'r-alice'});
+    ok(sent(out, 'r-alice2')[0].sessionId === 'r-alice2', 'a player reconnects with its old session', out);
+    ok(sent(out, 'r-alice2')[1]?.action === 'questBegin' && sent(out, 'r-alice2')[1].number === 1, 'and gets the open question again', out);
+    ok(grouped(out).length === 0 && remoteStates(out, 'r-remote').length === 0, 'nobody is told twice', out);
+    out = msg('r-bob2', {action: 'join', role: 'player', nick: 'imposter', pin, reconnectId: 'r-bob'});
+    ok(sent(out, 'r-bob2')[0].nick === 'bob', 'a rejoining player keeps its nick', out);
+    out = msg('r-eve', {action: 'join', role: 'player', nick: 'bob', pin, reconnectId: 'r-alice'});
+    ok(sent(out, 'r-eve')[0].errorType === 'wrongNick', "someone else's session cannot be reused", out);
+
+    msg('r-alice2', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 1000});
+    msg('r-remote', {action: 'remote', pin, command: 'next'});
+    out = msg('r-alice3', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'r-alice2'});
+    const missed = sent(out, 'r-alice3')[1];
+    ok(missed?.action === 'questEnd' && missed.number === 1 && missed.correctAnswer === 'red' && missed.results.alice.points > 0,
+        'a player back after the question closed gets its result', sent(out, 'r-alice3'));
+    out = msg('r-dave', {action: 'join', role: 'player', nick: 'dave', pin});
+    ok(sent(out, 'r-dave').length === 1, 'a new player gets no old result', out);
+
+    msg('r-remote', {action: 'remote', pin, command: 'next'});
+    msg('r-remote', {action: 'remote', pin, command: 'next'});
+    out = msg('r-remote', {action: 'remote', pin, command: 'next'});
+    ok(grouped(out, pin)[0]?.number === 2, 'question 2', out);
+    out = msg('r-erin', {action: 'join', role: 'player', nick: 'erin', pin});
+    ok(sent(out, 'r-erin')[1]?.number === 2, 'a player joining mid-question gets it', out);
+
+    // a big screen back after a reload: shown where the game is
+    out = msg('r-screen', {action: 'join', role: 'screen', screen: gamesMap().get(pin).screen});
+    const state = sent(out, 'r-screen')[1].state;
+    ok(state.phase === 'question' && state.number === 2 && state.remaining > 19000 && state.remaining <= 20000,
+        'a big screen joining mid-question shows it, with the time left', state);
+};
+
+exports.testPause = () => {
+    drain();
+    const pin = startGame('z-remote');
+    msg('z-alice', {action: 'join', role: 'player', nick: 'alice', pin});
+    let out = msg('z-remote', {action: 'remote', pin, command: 'pause'});
+    ok(out.length === 0, 'the lobby waits anyway: nothing to pause', out);
+    msg('z-remote', {action: 'remote', pin, command: 'go'});
+    stepStartedAgo(pin, 4000);
+
+    out = msg('z-remote', {action: 'remote', pin, command: 'pause'});
+    ok(grouped(out, pin)[0]?.action === 'pause' && grouped(out, pin)[0].number === 1, 'the pause goes to the phones', out);
+    ok(screens(out, pin).length === 0 || screens(out, pin)[0].paused === true, 'and the big screens', out);
+    ok(remoteStates(out, 'z-remote')[0]?.paused === true, 'and the remote control', out);
 
     out = msg('z-alice', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 100});
-    ok(sent(out, 'z-host').length === 0, 'no answers while paused', out);
+    ok(!gamesMap().get(pin).answers.alice, 'no answers while paused', out);
+    const {step} = gamesMap().get(pin);
+    stepStartedAgo(pin, 60000);
+    out = msg('z-remote', {action: 'tick', pin, step: step.id});
+    ok(grouped(out).length === 0, 'a paused step does not end', out);
+    stepStartedAgo(pin, -60000);
 
     // a phone back while paused gets the question, the time gone before the pause, and the pause
     out = msg('z-alice2', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'z-alice'});
@@ -281,43 +372,33 @@ exports.testPauseAndResults = () => {
     ok(begin && begin.elapsed >= 4000 && begin.elapsed < 4500, 'catch-up counts the time up to the pause', begin);
     ok(sent(out, 'z-alice2').some((m) => m.action === 'pause'), 'and says it is paused', out);
 
-    // 30 s paused: the clock moves on from where it stopped
+    // paused a while: the clock goes on from where it stopped
     gamesMap().modify({key: pin, ttlSeconds: 21600, func: (game) => ({
-        ...game, current: {...game.current, pausedAt: game.current.pausedAt - 30000, startedAt: game.current.startedAt - 30000}
+        ...game, step: {...game.step, pausedAt: game.step.pausedAt - 30000, startedAt: game.step.startedAt - 30000}
     })});
-    out = msg('z-host', {action: 'resume', pin});
-    ok(grouped(out)[0]?.msg.action === 'resume', 'the resume goes to the phones', out);
-    out = msg('z-alice2', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 999999});
-    const answer = sent(out, 'z-host')[0];
+    out = msg('z-remote', {action: 'remote', pin, command: 'pause'});
+    ok(grouped(out, pin)[0]?.action === 'resume', 'the resume goes to the phones', out);
+    msg('z-alice2', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 999999});
+    const answer = gamesMap().get(pin).answers.alice;
     ok(answer && answer.timeUsed >= 4000 && answer.timeUsed < 4500, 'the paused time does not count', answer);
-
-    out = msg('z-host', {action: 'questEnd', pin, correctAnswer: 'red', results: {
-        alice: {points: 799.6, total: 799.6, place: 1}, ghost: {points: 5, total: 5, place: 1}, ['__proto__']: {points: 1}
-    }});
-    const end = grouped(out)[0]?.msg;
-    ok(JSON.stringify(end?.results) === '{"alice":{"points":800,"total":800,"place":1}}',
-        'results go to the phones, for joined players only, rounded', end);
-    out = msg('z-host', {action: 'questEnd', pin, correctAnswer: 'red', results: {alice: {points: -1, total: 'x', place: 0}}});
-    ok(JSON.stringify(grouped(out)[0]?.msg.results) === '{}', 'invalid results are dropped', out);
-
-    out = msg('z-alice3', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'z-alice2'});
-    ok(sent(out, 'z-alice3').find((m) => m.action === 'questEnd')?.results !== undefined, 'a phone back later gets the results', out);
+    out = msg('z-remote', {action: 'remote', pin, command: 'next'});
+    ok(grouped(out, pin)[0]?.action === 'questEnd', 'everyone answered: Next', out);
 };
 
 exports.testUserInput = () => {
     drain();
     const nick = require('/lib/xphoot/nick.js');
     ok(nick.normalize('  al​ice‮  ') === 'alice', 'zero-width and bidi characters are dropped');
-    ok(nick.normalize('a\tb\n c') === 'a b c', 'line breaks and tabs become single spaces');
+    ok(nick.normalize('a\tb\n c') === 'a b c', 'line breaks and tabs become single spaces');
     ok(nick.normalize('Z̵̶̷̸o') === 'Z̵̶o', 'at most two combining marks on a letter');
     ok(nick.normalize('\u{1F469}‍\u{1F680}') === '\u{1F469}‍\u{1F680}', 'joiner inside emoji kept');
     ok(nick.normalize('‍x‍') === 'x', 'joiner at the ends dropped');
     ok(nick.normalize('\u{1F600}'.repeat(30)) === '\u{1F600}'.repeat(20), 'at most 20 characters, emoji count once');
-    ok(nick.normalize('é') === 'é', 'composed form');
+    ok(nick.normalize('é') === 'é', 'composed form');
     ok(nick.normalize(null) === '' && nick.normalize({}) === '[object Object]', 'anything becomes text');
     ok(nick.key('Ａｌｉｃｅ') === nick.key('alice'), 'fullwidth and case are the same nick');
 
-    const pin = hostGame('u-host');
+    const pin = startGame('u-remote');
     let out = msg('u1', {action: 'join', role: 'player', nick: 'alice', pin});
     out = msg('u2', {action: 'join', role: 'player', nick: 'ALICE', pin});
     ok(sent(out, 'u2')[0].errorType === 'wrongNick', 'a nick that looks the same is taken', out);
@@ -335,6 +416,10 @@ exports.testUserInput = () => {
         out = msg('u8', {action: 'join', role: 'player', nick: 'zed', pin: bad});
         ok(sent(out, 'u8')[0].errorType === 'wrongPin', `pin ${JSON.stringify(bad)} is refused`, out);
     }
+    for (const bad of [{}, 'x', null]) {
+        out = msg('u-remote', {action: 'tick', pin, step: bad});
+        ok(grouped(out).length === 0, `tick ${JSON.stringify(bad)} moves nothing`, out);
+    }
 
     const raw = (session, message) => {
         hub.webSocketEvent({type: 'message', session: {id: session}, data: WS_DATA, message});
@@ -345,134 +430,37 @@ exports.testUserInput = () => {
     const huge = JSON.stringify({action: 'join', role: 'player', nick: 'big', pin, pad: 'x'.repeat(70000)});
     ok(raw('u9', huge).length === 0, 'oversized messages are ignored');
 
-    msg('u-host', {action: 'questBegin', pin, number: 1, question: {question: 'Q', red: 'A', blue: 'B'}});
-    out = msg('u-host', {action: 'quizEnd', pin, scores: JSON.parse('{"__proto__": 5, "constructor": 3, "alice": 1, "mallory": 9}')});
-    const end = grouped(out).map((e) => e.msg).find((m) => m.action === 'quizEnd');
-    ok(end && Object.keys(end.scores).join() === '__proto__,constructor,alice', 'odd nicks keep their scores; strangers do not', end);
-};
-
-exports.testRemoteControl = () => {
-    drain();
-    const pin = hostGame('rc-host');
-    msg('rc-alice', {action: 'join', role: 'player', nick: 'alice', pin});
-
-    let out = msg('rc-phone', {action: 'join', role: 'remote', pin, hostKey: KEY});
-    ok(sent(out, 'rc-phone')[0].errorType === 'wrongHostPin' && !out.some((e) => e.ws === 'addToGroup'),
-        'the host key does not let a remote in: the host PIN does', out);
-    out = msg('rc-phone', {action: 'join', role: 'remote', pin: '00000', hostPin: HOST_PIN});
-    ok(sent(out, 'rc-phone')[0].errorType === 'wrongPin', 'and a running game', out);
-    out = msg('rc-phone', {action: 'join', role: 'remote', pin, hostPin: HOST_PIN});
-    ok(sent(out, 'rc-phone')[0].pin === pin && sent(out, 'rc-phone')[0].name === 'Nerd quiz', 'a remote joins with the host PIN', out);
-    ok(sent(out, 'rc-phone')[0].bigScreen === true, 'and learns the big screen is there, to tell where the game is', out);
-    ok(out.some((e) => e.ws === 'addToGroup' && e.group === `${pin}/remote`), 'in the remote group, not the players', out);
-    ok(sent(out, 'rc-host')[0]?.action === 'remoteJoined' && sent(out, 'rc-host')[0].remotes === 1, 'the host is told', out);
-
-    out = msg('rc-phone', {action: 'remote', pin, command: 'pause'});
-    ok(sent(out, 'rc-host')[0]?.command === 'pause', 'a command goes to the host', out);
-    out = msg('rc-phone', {action: 'remote', pin, command: 'remove', nick: 'alice'});
-    ok(sent(out, 'rc-host')[0]?.nick === 'alice', 'removing a player names it', out);
-    out = msg('rc-phone', {action: 'remote', pin, command: 'quizEnd'});
-    ok(out.length === 0, 'unknown commands are dropped', out);
-    out = msg('rc-alice', {action: 'remote', pin, command: 'next'});
-    ok(out.length === 0, 'players cannot send commands', out);
-    out = msg('rc-phone', {action: 'questBegin', pin, question: {question: 'Q'}});
-    ok(out.length === 0, 'a remote does not drive the game itself', out);
-
-    out = msg('rc-host', {action: 'remoteState', pin, state: {phase: 'lobby', players: ['alice']}});
-    ok(grouped(out)[0]?.group === `${pin}/remote` && grouped(out)[0].msg.state.phase === 'lobby', 'the host tells the remotes where the game is', out);
-    out = msg('rc-alice', {action: 'remoteState', pin, state: {phase: 'over'}});
-    ok(out.length === 0, 'only the host does', out);
-
-    out = msg('rc-host', {action: 'quizEnd', pin, scores: {alice: 1}});
-    ok(grouped(out).some((e) => e.group === `${pin}/remote` && e.msg.state.phase === 'over'), 'the remotes learn the game is over', out);
-
-    const pin2 = hostGame('rc-host2');
-    msg('rc-phone2', {action: 'join', role: 'remote', pin: pin2, hostPin: HOST_PIN});
-    out = close('rc-phone2');
-    ok(out.some((e) => e.ws === 'removeFromGroup' && e.group === `${pin2}/remote`), 'a remote leaves its group', out);
-    ok(sent(out, 'rc-host2')[0]?.action === 'remoteLeft' && sent(out, 'rc-host2')[0].remotes === 0, 'the host shows its buttons again', out);
-
-    // the big screen goes away
-    msg('rc-phone3', {action: 'join', role: 'remote', pin: pin2, hostPin: HOST_PIN});
-    out = close('rc-host2');
-    ok(grouped(out).some((e) => e.group === `${pin2}/remote` && e.msg.state.phase === 'noScreen'), 'the remotes learn the big screen is gone', out);
-    out = msg('rc-phone4', {action: 'join', role: 'remote', pin: pin2, hostPin: HOST_PIN});
-    ok(sent(out, 'rc-phone4')[0].bigScreen === false, 'and so do the ones that join while it is', out);
-    out = msg('rc-host2b', {action: 'join', role: 'host', gameId: 'g1', pin: pin2, hostKey: KEY});
-    ok(sent(out, 'rc-host2b')[0].pin === pin2 && sent(out, 'rc-host2b')[0].remotes === 2, 'it comes back, and sends where the game is', out);
-    out = close('rc-phone3');
-    ok(!grouped(out).some((e) => e.msg.state?.phase === 'noScreen'), 'a remote leaving says nothing of the big screen', out);
-
-};
-
-exports.testStartFromRemote = () => {
-    drain();
-    const SCREEN = 'k3x9p2m7';
-    let out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'g1', hostKey: KEY, screen: SCREEN});
-    ok(sent(out, 'sc-phone')[0].errorType === 'wrongHostPin', 'starting needs a host PIN', out);
-    out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, screen: SCREEN});
-    ok(sent(out, 'sc-phone')[0].error, 'and a host key, for the big screen', out);
-    for (const screen of [undefined, 'short', 'K3X9P2M7', 'k3x9p2m7x']) {
-        out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, hostKey: KEY, screen});
-        ok(sent(out, 'sc-phone')[0].error, 'and a screen code of 8 lower case letters and digits', [screen, out]);
+    // odd nicks score like any other
+    msg('u-remote', {action: 'remote', pin, command: 'go'});
+    for (const session of ['u1', 'u5', 'u6', 'u7']) {
+        msg(session, {action: 'playerAnswer', pin, answer: 'red', timeUsed: 0});
     }
-    out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'notagame', hostPin: HOST_PIN, hostKey: KEY, screen: SCREEN});
-    ok(sent(out, 'sc-phone')[0].errorType === 'wrongGame', 'and a quiz', out);
-
-    out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, hostKey: KEY, screen: SCREEN});
-    const ack = sent(out, 'sc-phone')[0];
-    ok(/^\d{5}$/.test(ack.pin) && ack.created === true && ack.name === 'Nerd quiz' && ack.gameId === 'g1', 'a remote control starts a game', ack);
-    ok(!ack.game, 'without the questions: only the big screen gets those', ack);
-    ok(out.some((e) => e.ws === 'addToGroup' && e.group === `${ack.pin}/remote`), 'and controls it', out);
-    const {pin} = ack;
-    ok(gamesMap().get(pin).host === null && gamesMap().get(pin).remotes === 1, 'no big screen yet', gamesMap().get(pin));
-
-    const games = require('/lib/xphoot/games.js');
-    ok(JSON.stringify(games.findScreen(SCREEN)) === JSON.stringify({pin, game: 'g1', key: KEY}),
-        'the big screen link leads to the game', games.findScreen(SCREEN));
-    ok(games.findScreen('zzzzzzzz') === null, 'other codes lead nowhere');
-    const hostPage = (path) => JSON.parse(JSON.parse(require('/cms/controllers/host/host.js').get({path}).body).model.config);
-    ok(JSON.stringify(hostPage('/site/host/K3X9P2M7').screen) === JSON.stringify({pin, game: 'g1', key: KEY}),
-        'the host page at the link joins the game, whatever the case of the code', hostPage('/site/host/K3X9P2M7'));
-    ok(hostPage('/site/host/zzzzzzzz').screen === null && !('screen' in hostPage('/site/host')),
-        'a code that leads nowhere is told; the host page without one has none', hostPage('/site/host/zzzzzzzz'));
-    out = msg('sc-other', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, hostKey: KEY, screen: SCREEN});
-    ok(sent(out, 'sc-other')[0].errorType === 'notConnected', 'a code in use is not given to another game', out);
-
-    out = msg('sc-player', {action: 'join', role: 'player', nick: 'alice', pin});
-    ok(sent(out, 'sc-player')[0].nick === 'alice', 'players can join before the big screen is there', out);
-
-    out = msg('sc-thief', {action: 'join', role: 'host', gameId: 'g1', pin, hostPin: HOST_PIN});
-    ok(sent(out, 'sc-thief')[0].pin !== pin, 'the host PIN does not make a big screen: the key does', out);
-    out = msg('sc-screen', {action: 'join', role: 'host', gameId: 'g1', pin, hostKey: KEY});
-    const screen = sent(out, 'sc-screen')[0];
-    ok(screen.pin === pin && screen.game.questions.length === 2, 'the big screen joins with the key from the link', screen);
-    ok(screen.remotes === 1 && JSON.stringify(screen.players) === '["alice"]' && screen.current === null,
-        'and learns of the remote control and the players', screen);
-
-    out = msg('sc-phone', {action: 'remote', pin, command: 'go'});
-    ok(sent(out, 'sc-screen')[0]?.command === 'go', 'the remote control drives the big screen', out);
+    out = msg('u-remote', {action: 'remote', pin, command: 'next'});
+    const results = grouped(out, pin)[0]?.results;
+    ok(results && Object.keys(results).join() === 'alice,__proto__,constructor,toString'
+        && Object.values(results).every((r) => r.points > 900 && r.place === 1), 'odd nicks keep their scores', results);
 };
 
 exports.testCluster = () => {
     drain();
-    // the host and the players may be connected to different nodes
-    let out = msg('cl-host', {action: 'join', role: 'host', gameId: 'g1', hostKey: KEY, hostPin: HOST_PIN});
-    const {pin} = sent(out, 'cl-host')[0];
-    ok(out.some((e) => e.ws) && !out.some((e) => e.event), 'the answer to the sender, and its group, stay on its node', out);
+    // the remote control, the big screens and the players may be connected to different nodes
+    let out = msg('cl-remote', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, screen: newCode()});
+    const {pin} = sent(out, 'cl-remote')[0];
+    ok(out.some((e) => e.ws) && !out.some((e) => e.event), 'the answer to the sender stays on its node', out);
     out = msg('cl-player', {action: 'join', role: 'player', nick: 'remy', pin});
     const relayed = out.filter((e) => e.event === 'com.enonic.app.xphoot.websocket');
-    ok(relayed.length === 1 && relayed[0].distributed === true && relayed[0].data.op === 'send' && relayed[0].data.target === 'cl-host'
-        && JSON.parse(relayed[0].data.value).action === 'playerJoined', 'a message to the host goes to every node', out);
-    ok(sent(out, 'cl-host')[0].action === 'playerJoined', 'and is sent here too, in case the host is on this node', out);
-    // the host removes a player connected to another node
+    ok(relayed.some((e) => e.distributed === true && e.data.op === 'send' && e.data.target === 'cl-remote'
+        && JSON.parse(e.data.value).action === 'remoteState'), 'a message to the remote control goes to every node', out);
+    ok(relayed.some((e) => e.data.op === 'group' && e.data.target === `${pin}/screen`), 'and to the big screens', out);
+    ok(sent(out, 'cl-remote')[0].action === 'remoteState', 'and is sent here too, in case it is on this node', out);
+    // the remote control removes a player connected to another node
     msg('cl-player2', {action: 'join', role: 'player', nick: 'rita', pin});
-    const removal = msg('cl-host', {action: 'removePlayer', pin, nick: 'rita'});
+    const removal = msg('cl-remote', {action: 'remote', pin, command: 'remove', nick: 'rita'});
     ok(removal.some((e) => e.event && e.data.op === 'remove' && e.data.target === pin && e.data.value === 'cl-player2')
         && removal.some((e) => e.event && e.data.op === 'send' && e.data.target === 'cl-player2'),
         'the node of the player hears of it, and takes the player out of the game group', removal);
 
-    out = msg('cl-host', {action: 'questBegin', pin, number: 1, question: {answer: 'red'}});
+    out = msg('cl-remote', {action: 'remote', pin, command: 'go'});
     ok(out.some((e) => e.event && e.data.op === 'group' && e.data.target === pin), 'a message to all the players goes to every node too', out);
 
     require('/lib/xphoot/relay.js').listen();

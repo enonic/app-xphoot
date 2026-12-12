@@ -1,48 +1,46 @@
-// A whole game on the host screen, and a player's view of one.
+// A whole game on a big screen, and a player's view of one.
 const {test, expect} = require('@playwright/test');
-const {openPage, game, GAME} = require('../helpers');
+const {openPage, openScreen, createGame, game, PIN} = require('../helpers');
 
-test('host runs a game from joining to the final scoreboard', async ({browser}) => {
+test('a big screen shows a game from the lobby to the final scoreboard', async ({browser}) => {
     const context = await browser.newContext({viewport: {width: 1280, height: 800}});
-    const host = await openPage(context, '/host.html', {clock: true});
-    const server = game(host);
-    await host.clock.runFor(100);
+    const screen = await openScreen(context);
+    const server = game(screen);
+    const quiz = createGame(screen);
+    expect(new URL(screen.url()).pathname, 'the code leaves the address: the screen is on show').toBe('/host.html');
 
-    await host.fill('#hostPin', 'Quiz42');
-    await host.selectOption('#games', 'g1');
-    expect(await server.sent()).toEqual([{action: 'join', role: 'host', gameId: 'g1', hostPin: 'Quiz42', hostKey: expect.any(String)}]);
-    await server.receive({action: 'joinAck', game: GAME, pin: '12345'});
-    await server.receive({action: 'playerJoined', nick: 'alice'});
-    await server.receive({action: 'playerJoined', nick: 'bob'});
-    await expect(host.locator('#joinPanel')).toBeVisible();
-    await expect(host.locator('#pin')).toHaveText('12345');
-    await expect(host.locator('#joinPlayersTitle')).toHaveText('2 players joined');
+    await quiz.join('alice', 'bob');
+    await expect(screen.locator('#joinPanel')).toBeVisible();
+    await expect(screen.locator('#pin')).toHaveText(PIN);
+    await expect(screen.locator('#joinPlayersTitle')).toHaveText('2 players joined');
+    await expect(screen.locator('#joinStart')).toHaveText('Get ready!');
+    await expect(screen.locator('#players li')).toHaveText(['alice', 'bob']);
+    await expect(screen.locator('button:visible'), 'no game buttons: the remote control drives the game').toHaveText(['Mute']);
 
-    await host.click('#joinStart', {force: true});
-    const begin = await server.last();
-    expect(begin).toMatchObject({action: 'questBegin', number: 1, pin: '12345', question: {question: 'Q1?', image: 'img1'}});
-    expect(begin.question.answer, 'the right answer stays on the host').toBeUndefined();
-    await host.clock.runFor(500);
-    await expect(host.locator('#questionText')).toHaveText('Q1?');
-    await expect(host.locator('#answer-grid')).toHaveClass(/answer-grid-4/);
+    await quiz.start();
+    await expect(screen.locator('#questionText')).toHaveText('Q1?');
+    await expect(screen.locator('#answer-grid')).toHaveClass(/answer-grid-4/);
+    await expect(screen.locator('#countdown .countdownValue')).toHaveText('20');
+    await expect(screen.locator('#questionImage')).toBeVisible();
 
-    await server.receive({action: 'playerAnswer', nick: 'alice', answer: 'blue', timeUsed: 3000, number: 1});
-    await server.receive({action: 'playerAnswer', nick: 'alice', answer: 'blue', timeUsed: 3000, number: 1});
-    await server.receive({action: 'playerAnswer', nick: 'bob', answer: 'red', timeUsed: 5000, number: 1});
-    await expect(host.locator('.answerCountValue')).toHaveText('2');
+    quiz.wait(3000);
+    await quiz.answer('alice', 'blue');
+    await expect(screen.locator('.answerCountValue')).toHaveText('1');
+    quiz.wait(2000);
+    await quiz.answer('bob', 'red');
+    await expect(screen.locator('.answerCountValue')).toHaveText('2');
     // the countdown font (woff2) loads
-    expect(await host.evaluate(() => document.fonts.load('16px "Digital-7 Mono"').then((faces) => faces.map((f) => f.status)))).toEqual(['loaded']);
+    expect(await screen.evaluate(() => document.fonts.load('16px "Digital-7 Mono"').then((faces) => faces.map((f) => f.status)))).toEqual(['loaded']);
 
-    // everyone answered: a 2 s grace period to change answers
-    await host.clock.runFor(1900);
-    expect((await server.last()).action).toBe('questBegin');
-    await host.clock.runFor(200);
-    expect(await server.last()).toMatchObject({
-        action: 'questEnd', correctAnswer: 'blue',
-        results: {alice: {points: 925, total: 925, place: 1}, bob: {points: 0, total: 0, place: 2}}
-    });
-    await host.clock.runFor(1200);
-    const bars = host.locator('#answerChart li');
+    // everyone answered: a 2 s grace period to change answers, then the screen tells the server the time is up
+    const ticks = async () => (await server.sent()).filter((m) => m.action === 'tick');
+    await screen.clock.runFor(1900);
+    expect(await ticks()).toEqual([]);
+    await screen.clock.runFor(200);
+    expect(await ticks()).toEqual([{action: 'tick', pin: PIN, step: 2}]);
+    quiz.wait(2000);
+    await quiz.next();
+    const bars = screen.locator('#answerChart li');
     await expect(bars).toHaveCount(4);
     await expect(bars.nth(0)).toHaveClass('bar-red');
     await expect(bars.nth(0).locator('.barCount')).toHaveText('1');
@@ -50,32 +48,39 @@ test('host runs a game from joining to the final scoreboard', async ({browser}) 
     await expect(bars.nth(1).locator('.barCount')).toHaveText('1');
     await expect(bars.nth(1)).toContainText('the right answer');
     await expect(bars.nth(2).locator('.barCount')).toHaveText('0');
-    await expect(host.locator('#answerChart figcaption')).toHaveText('Everyone answered');
+    await expect(screen.locator('#answerChart figcaption')).toHaveText('Everyone answered');
+    await expect(screen.locator('#answerBlue')).not.toHaveClass(/dimmed/);
+    await expect(screen.locator('#answerRed')).toHaveClass(/dimmed/);
 
-    await host.clock.runFor(6100);
-    expect(await server.last()).toMatchObject({action: 'showScores'});
-    await host.clock.runFor(1100);
-    await expect(host.locator('.scoresHeaderText')).toHaveText(/Question Scores/);
-    await expect(host.locator('#scoresPlayers')).toContainText('alice');
-    await expect(host.locator('#scoresPlayers')).toContainText('925');
+    await screen.clock.runFor(6100);
+    expect((await ticks()).at(-1)).toEqual({action: 'tick', pin: PIN, step: 3});
+    await quiz.next();
+    await expect(screen.locator('.scoresHeaderText')).toHaveText('Question Scores');
+    await expect(screen.locator('#scoresPlayers li')).toHaveText(['alice925', 'bob0']);
 
-    await host.clock.runFor(5000 + 2100);
-    await expect(host.locator('.scoresHeaderText')).toHaveText(/Scoreboard/);
-    await host.clock.runFor(7100);
-    expect(await server.last()).toMatchObject({action: 'questBegin', number: 2});
-    await expect(host.locator('#answer-grid')).toHaveClass(/answer-grid-2/);
-    await expect(host.locator('#answerGreen')).toBeHidden();
+    await quiz.next();
+    await screen.clock.runFor(2100); // the points fade out first
+    await expect(screen.locator('.scoresHeaderText')).toHaveText('Scoreboard');
+    await expect(screen.locator('#scoresPlayers li').first()).toContainText('alice');
+    await quiz.next();
+    await expect(screen.locator('#answer-grid')).toHaveClass(/answer-grid-2/);
+    await expect(screen.locator('#answerGreen')).toBeHidden();
+    await expect(screen.locator('.answerCountValue')).toHaveText('0');
 
     // nobody answers: the question ends when its time is up
-    await host.clock.runFor(20100);
-    expect(await server.last()).toMatchObject({action: 'questEnd', correctAnswer: 'red'});
-    await host.clock.runFor(6100);
-    const end = await server.last();
-    expect(end).toMatchObject({action: 'quizEnd', scores: {alice: 925, bob: 0}});
-    await host.clock.runFor(5000 + 2100 + 1100);
-    await expect(host.locator('.scoresHeaderText')).toHaveText(/Final Scoreboard/);
-    await expect(host.locator('#scoresPlayers')).toContainText('alice925');
-    expect(host.errors).toEqual([]);
+    await screen.clock.runFor(20100);
+    expect((await ticks()).at(-1)).toEqual({action: 'tick', pin: PIN, step: 6});
+    await quiz.next();
+    await expect(screen.locator('#answerChart figcaption')).toHaveText('0 of 2 answered');
+    await quiz.next();
+    expect(quiz.game.ended).toBe(true);
+    await quiz.next();
+    await screen.clock.runFor(2100);
+    await expect(screen.locator('.scoresHeaderText')).toHaveText('Final Scoreboard');
+    await expect(screen.locator('#scoresPlayers li').first()).toHaveText('alice925');
+    await screen.clock.runFor(60000);
+    expect((await ticks()).map((tick) => tick.step), 'the game is over: no more ticks').toEqual([2, 3, 6]);
+    expect(screen.errors).toEqual([]);
 });
 
 test('player joins, answers and sees the result', async ({browser}) => {

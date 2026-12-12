@@ -1,26 +1,22 @@
-import {$, show, hide, createSocket, format, plural, newHostKey, newScreenCode} from './xphoot-common.js';
+import {$, show, hide, createSocket, format, plural, newScreenCode} from './xphoot-common.js';
 import type {PluralPhrases} from './xphoot-common.js';
 import './xphoot-pwa.js';
 
 /** The page config, from the remote controller. */
 interface RemoteConfig {
     wsUrl: string;
-    /** The big screen: a game started here opens it at hostUrl/<screen code>. */
+    /** The big screen page: it shows a game at hostUrl/<screen code>. */
     hostUrl: string;
     games: {id: string; name: string}[];
+    /** The quiz picked by the link, ?game=<id>, or ''. */
+    selectedGame: string;
     lang: string;
     t: {
-        remote: Record<'connect' | 'noScreen' | 'noGame' | 'locked' | 'gamePinMissing' | 'hostPinMissing'
-            | 'notConnected' | 'quizMissing' | 'lobby' | 'question' | 'answers' | 'scores' | 'over'
-            | 'resume' | 'unmute' | 'connectionLost' | 'reconnected' | 'leave' | 'newGame', string> & {answered: string};
-        host: {
-            hostPinWrong: string;
-            hostPinMissing: string;
-            joined: PluralPhrases;
-            remove: string;
-            pause: string;
-            mute: string;
-        };
+        remote: Record<'connect' | 'noGame' | 'locked' | 'gamePinMissing' | 'hostPinMissing' | 'newHostPinMissing'
+            | 'hostPinWrong' | 'notConnected' | 'quizMissing' | 'lobby' | 'question' | 'answers' | 'scores' | 'over'
+            | 'resume' | 'pause' | 'remove' | 'connectionLost' | 'reconnected' | 'leave'
+            | 'newGame' | 'replaced', string> & {answered: string; screens: PluralPhrases};
+        host: {joined: PluralPhrases};
     };
 }
 
@@ -28,19 +24,19 @@ interface RemoteConfig {
 interface Controlled {
     pin: string;
     hostPin: string;
-    /** Only when this page started the game: the code of the big screen link. */
-    screen?: string;
 }
 
-/** Where the game is, as the host screen sends it. From the network: checked before use. */
+/** Where the game is, as the server sends it. From the network: checked before use. */
 interface RemoteState {
     phase?: unknown;
+    step?: unknown;
+    remaining?: unknown;
+    screens?: unknown;
     question?: unknown;
     questions?: unknown;
     answered?: unknown;
     players?: unknown;
     paused?: unknown;
-    muted?: unknown;
     canPause?: unknown;
     canNext?: unknown;
 }
@@ -48,10 +44,12 @@ interface RemoteState {
 interface RemoteMessages {
     joinAck: {
         error?: unknown; errorType?: unknown; pin?: unknown; name?: unknown; gameId?: unknown; created?: unknown;
-        // whether the big screen is connected: if it is, it sends where the game is
-        bigScreen?: unknown;
+        /** The code big screens show the game with. */
+        screen?: unknown;
     };
     remoteState: {state?: RemoteState};
+    /** Another device controls the game now. */
+    replaced: {pin?: unknown};
 }
 
 const data: RemoteConfig = JSON.parse(document.body.dataset.config!);
@@ -71,7 +69,7 @@ let controlled: Controlled | null = loadControlled(); // after a reload, the gam
 let joined = !!controlled; // a reload or a reconnect joins again
 let wasConnected = false;
 let pendingStart: {hostPin: string; gameId: string} | null = null; // a game this page asked to start
-let lastScreen = ''; // the big screen code of that game
+let tickTimer: ReturnType<typeof setTimeout> | undefined;
 
 const socket = createSocket<RemoteMessages>(data.wsUrl, {
     onOpen() {
@@ -84,16 +82,18 @@ const socket = createSocket<RemoteMessages>(data.wsUrl, {
         }
     },
     onClose() {
+        clearTimeout(tickTimer);
         connection.textContent = t.remote.connectionLost;
     },
     handlers: {
         joinAck: handleJoinAck,
-        remoteState: (msg) => showState(msg.state ?? {})
+        remoteState: (msg) => showState(msg.state ?? {}),
+        replaced: handleReplaced
     }
 });
 
 for (const game of data.games) {
-    quizSelect.add(new Option(game.name, game.id));
+    quizSelect.add(new Option(game.name, game.id, false, game.id === data.selectedGame));
 }
 
 // The remote control link from the big screen has the game PIN: #pin=12345. Only the host PIN is left.
@@ -103,7 +103,7 @@ if (PIN_PATTERN.test(linked)) {
     hide($('#startForm'));
     hostPinInput.focus();
 } else {
-    quizSelect.focus();
+    (data.selectedGame ? newHostPinInput : quizSelect).focus();
 }
 
 $('#startForm').addEventListener('submit', (event) => {
@@ -113,10 +113,8 @@ $('#startForm').addEventListener('submit', (event) => {
     if (!quizSelect.value) {
         invalid(quizSelect, t.remote.quizMissing);
     } else if (!HOST_PIN_PATTERN.test(hostPin)) {
-        invalid(newHostPinInput, t.host.hostPinMissing);
-    } else if (!socket.send({
-        action: 'join', role: 'control', gameId: quizSelect.value, hostPin, hostKey: newHostKey(), screen: (lastScreen = newScreenCode())
-    })) {
+        invalid(newHostPinInput, t.remote.newHostPinMissing);
+    } else if (!socket.send({action: 'join', role: 'control', gameId: quizSelect.value, hostPin, screen: newScreenCode()})) {
         showError(t.remote.notConnected);
     } else {
         pendingStart = {hostPin, gameId: quizSelect.value};
@@ -131,7 +129,7 @@ $('#connectForm').addEventListener('submit', (event) => {
     if (!PIN_PATTERN.test(pin)) {
         invalid(gamePinInput, t.remote.gamePinMissing);
     } else if (!HOST_PIN_PATTERN.test(hostPin)) {
-        invalid(hostPinInput, hostPin ? t.host.hostPinWrong : t.remote.hostPinMissing);
+        invalid(hostPinInput, hostPin ? t.remote.hostPinWrong : t.remote.hostPinMissing);
     } else {
         controlled = {pin, hostPin};
         if (!join()) {
@@ -143,7 +141,6 @@ $('#connectForm').addEventListener('submit', (event) => {
 $('#goButton').addEventListener('click', () => command('go'));
 $('#pauseButton').addEventListener('click', () => command('pause'));
 $('#nextButton').addEventListener('click', () => command('next'));
-$('#muteButton').addEventListener('click', () => command('mute'));
 $('#leaveButton').addEventListener('click', leave);
 
 
@@ -152,9 +149,8 @@ function join() {
 }
 
 /**
- * Stops controlling the game, which goes on with its big screen, and shows the forms again: to host
- * another game, or control another one. Loading the page again closes the connection, so the server lets
- * the big screen know, and it shows its own buttons again.
+ * Stops controlling the game and shows the forms again: to host another game, or control another one.
+ * The game waits for a remote control to take it over with its game PIN and host PIN.
  */
 function leave() {
     forgetControlled();
@@ -180,23 +176,36 @@ function clearInvalid() {
     }
 }
 
+/** Back to the forms, e.g. when the game ended while the phone slept. */
+function showForms() {
+    joined = false;
+    controlled = null;
+    clearTimeout(tickTimer);
+    forgetControlled();
+    hide($('#controlPanel'));
+    show($('#connectPanel'));
+}
+
+/** Another device took the game over: this page no longer controls it. */
+function handleReplaced(msg: RemoteMessages['replaced']) {
+    if (controlled && String(msg.pin) === controlled.pin) {
+        showForms();
+        showError(t.remote.replaced);
+    }
+}
+
 function handleJoinAck(msg: RemoteMessages['joinAck']) {
     const starting = pendingStart;
     pendingStart = null;
     if (msg.error) {
-        // e.g. the game ended while the phone slept: back to the forms
-        joined = false;
-        controlled = null;
-        forgetControlled();
-        hide($('#controlPanel'));
-        show($('#connectPanel'));
+        showForms();
         if (starting && msg.errorType === 'notConnected') {
             showError(t.remote.notConnected); // the start did not take: start again
         } else if (starting) {
             invalid(msg.errorType === 'wrongGame' ? quizSelect : newHostPinInput,
-                msg.errorType === 'wrongGame' ? t.remote.quizMissing : t.host.hostPinMissing);
+                msg.errorType === 'wrongGame' ? t.remote.quizMissing : t.remote.newHostPinMissing);
         } else if (msg.errorType === 'wrongHostPin') {
-            invalid(hostPinInput, t.host.hostPinWrong);
+            invalid(hostPinInput, t.remote.hostPinWrong);
         } else if (msg.errorType === 'locked') {
             showError(t.remote.locked);
         } else {
@@ -206,8 +215,7 @@ function handleJoinAck(msg: RemoteMessages['joinAck']) {
     }
     const pin = String(msg.pin);
     if (starting && msg.created === true) {
-        // this page started the game: the big screen joins it with the screen code
-        controlled = {pin, hostPin: starting.hostPin, screen: lastScreen};
+        controlled = {pin, hostPin: starting.hostPin};
     }
     if (!controlled || controlled.pin !== pin) {
         return; // not the game asked for
@@ -220,14 +228,11 @@ function handleJoinAck(msg: RemoteMessages['joinAck']) {
     $('#gameName').textContent = typeof msg.name === 'string' ? msg.name : '';
     $('#pin').textContent = pin;
 
-    const screen = $('#screen');
-    if (controlled.screen) {
-        $<HTMLAnchorElement>('#screenLink').href = `${data.hostUrl}/${controlled.screen}`;
-        show(screen);
-    }
-    if (msg.bigScreen === false) {
-        showState({phase: 'noScreen'});
-    }
+    // big screens show the game with its screen code: any number of them
+    const screen = typeof msg.screen === 'string' && /^[a-z0-9]{8}$/.test(msg.screen) ? msg.screen : '';
+    $<HTMLAnchorElement>('#screenLink').href = `${data.hostUrl}/${screen}`;
+    $('#screenCode').textContent = screen;
+    $('#screen').hidden = !screen;
 }
 
 function showError(text: string) {
@@ -246,8 +251,7 @@ function showState(state: RemoteState) {
             + (count(state.answered) ? ` · ${format(t.remote.answered, count(state.answered), players.length)}` : ''),
         answers: t.remote.answers,
         scores: t.remote.scores,
-        over: t.remote.over,
-        noScreen: t.remote.noScreen
+        over: t.remote.over
     }[phase] ?? '';
     $('#status').textContent = status;
 
@@ -257,14 +261,11 @@ function showState(state: RemoteState) {
     goButton.disabled = players.length === 0;
 
     const pauseButton = $<HTMLButtonElement>('#pauseButton');
-    pauseButton.textContent = state.paused === true ? t.remote.resume : t.host.pause;
+    pauseButton.textContent = state.paused === true ? t.remote.resume : t.remote.pause;
     pauseButton.setAttribute('aria-pressed', String(state.paused === true));
     pauseButton.disabled = state.canPause !== true;
     $<HTMLButtonElement>('#nextButton').disabled = state.canNext !== true;
-    const muteButton = $<HTMLButtonElement>('#muteButton');
-    muteButton.textContent = state.muted === true ? t.remote.unmute : t.host.mute;
-    muteButton.setAttribute('aria-pressed', String(state.muted === true));
-    // only during the questions, when the big screen is there to take them
+    // only during the questions
     $('.controls').hidden = !['question', 'answers', 'scores'].includes(phase);
     const leaveButton = $('#leaveButton');
     leaveButton.textContent = phase === 'over' ? t.remote.newGame : t.remote.leave;
@@ -280,12 +281,21 @@ function showState(state: RemoteState) {
             remove.type = 'button';
             remove.className = 'remove';
             remove.textContent = '×';
-            remove.setAttribute('aria-label', format(t.host.remove, nick));
+            remove.setAttribute('aria-label', format(t.remote.remove, nick));
             remove.addEventListener('click', () => command('remove', nick));
             const li = document.createElement('li');
             li.append(name, remove);
             return li;
         }));
+    }
+    $('#screens').textContent = plural(lang, t.remote.screens, count(state.screens));
+
+    // when the step's time is up, the server moves the game on, also with no big screen to tell it
+    clearTimeout(tickTimer);
+    if (typeof state.remaining === 'number' && state.paused !== true && controlled) {
+        const {pin} = controlled;
+        const step = state.step;
+        tickTimer = setTimeout(() => socket.send({action: 'tick', pin, step}), Math.max(0, state.remaining));
     }
 }
 

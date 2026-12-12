@@ -1,7 +1,7 @@
-// The host's game controls (remove from the lobby, pause, next, mute), time per question, and what
-// phones see of them.
+// The game controls (pause, next) as the big screen shows them, its own mute button, time per question, and what
+// phones see of them. The remote control's buttons are in remote.spec.js.
 const {test, expect} = require('@playwright/test');
-const {openPage, game} = require('../helpers');
+const {openPage, openScreen, createGame, game, PIN} = require('../helpers');
 
 const TIMED_GAME = {
     id: 'g1', name: 'Timed quiz', questions: [
@@ -10,107 +10,82 @@ const TIMED_GAME = {
     ]
 };
 
-const actions = async (server) => (await server.sent()).map((m) => m.action);
+const ticks = async (server) => (await server.sent()).filter((m) => m.action === 'tick');
 
-test('host removes a player, pauses, skips and mutes', async ({browser}) => {
+test('the big screen follows the remote control: pause and the time left; it mutes itself', async ({browser}) => {
     const context = await browser.newContext({viewport: {width: 1280, height: 800}});
-    const host = await openPage(context, '/host.html', {clock: true});
-    const server = game(host);
-    await host.clock.runFor(100);
+    const screen = await openScreen(context);
+    const server = game(screen);
+    const quiz = createGame(screen, {quiz: TIMED_GAME});
+    await quiz.join('alice', 'bob');
+    await expect(screen.locator('#joinPlayersTitle')).toHaveText('2 players joined');
+    await expect(screen.locator('#players button'), 'players are removed on the remote control').toHaveCount(0);
 
-    await host.fill('#hostPin', 'Quiz42');
-    await host.selectOption('#games', 'g1');
-    await server.receive({action: 'joinAck', game: TIMED_GAME, pin: '12345'});
-    for (const nick of ['alice', 'bob', 'troll']) {
-        await server.receive({action: 'playerJoined', nick});
-    }
-    await expect(host.locator('#joinPlayersTitle')).toHaveText('3 players joined');
-    await expect(host.locator('#hostControls'), 'no game controls in the lobby').toBeHidden();
-
-    await host.click('button[aria-label="Remove troll"]');
-    expect(await server.last()).toEqual({action: 'removePlayer', nick: 'troll', pin: '12345'});
-    await expect(host.locator('#players li')).toHaveText(['alice×', 'bob×']);
-    await expect(host.locator('#joinPlayersTitle')).toHaveText('2 players joined');
-
-    await host.click('#joinStart', {force: true});
-    await expect(host.locator('#hostControls')).toBeVisible();
-    expect(await server.last()).toMatchObject({action: 'questBegin', number: 1, question: {time: 10}});
-
+    await quiz.start();
     // the question has 10 s: the countdown shows the seconds left
-    const countdown = host.locator('#countdown');
+    const countdown = screen.locator('#countdown');
     await expect(countdown).toBeVisible();
     await expect(countdown.locator('.countdownValue')).toHaveText('10');
     await expect(countdown).toHaveAttribute('role', 'timer');
-    await server.receive({action: 'playerAnswer', nick: 'alice', answer: 'blue', timeUsed: 2500, number: 1});
-    await expect(host.locator('.answerCount')).toHaveText(/^\s*1\s*answer\s*$/);
+    quiz.wait(2500);
+    await quiz.answer('alice', 'blue');
+    await expect(screen.locator('.answerCount')).toHaveText(/^\s*1\s*answer\s*$/);
 
     // 3 s in, the host pauses for a while
-    await host.clock.runFor(3000);
+    await screen.clock.runFor(3000);
     await expect(countdown.locator('.countdownValue')).toHaveText('7');
-    await host.keyboard.press('p');
-    expect(await server.last()).toMatchObject({action: 'pause', pin: '12345'});
-    await expect(host.locator('#pausedBanner')).toBeVisible();
-    await expect(host.locator('#pauseButton')).toHaveAttribute('aria-pressed', 'true');
-    await host.clock.runFor(30000);
-    expect(await server.last(), 'the question waits while paused').toMatchObject({action: 'pause'});
+    quiz.wait(500);
+    await quiz.pause();
+    await expect(screen.locator('#pausedBanner')).toBeVisible();
+    await screen.clock.runFor(30000);
+    expect(await ticks(server), 'the question waits while paused').toEqual([]);
     await expect(countdown.locator('.countdownValue'), 'the countdown waits too').toHaveText('7');
 
-    await host.click('#pauseButton');
-    expect(await server.last()).toMatchObject({action: 'resume'});
-    await expect(host.locator('#pausedBanner')).toBeHidden();
-    await host.clock.runFor(2500);
+    quiz.wait(30000);
+    await quiz.pause();
+    await expect(screen.locator('#pausedBanner')).toBeHidden();
+    await screen.clock.runFor(2500);
     await expect(countdown.locator('.countdownValue')).toHaveText('5');
     await expect(countdown, 'the last seconds stand out').toHaveClass(/ending/);
-    await host.clock.runFor(4300);
-    expect((await server.last()).action, 'the paused time does not count').toBe('resume');
-    await host.clock.runFor(300);
-    expect(await server.last()).toMatchObject({
-        action: 'questEnd', correctAnswer: 'blue',
-        // 2.5 s of 10 s used: 1000 - 2.5 / 10 * 500
-        results: {alice: {points: 875, total: 875, place: 1}, bob: {points: 0, total: 0, place: 2}}
-    });
+    await screen.clock.runFor(4300);
+    expect(await ticks(server), 'the paused time does not count').toEqual([]);
+    await screen.clock.runFor(300);
+    expect(await ticks(server)).toEqual([{action: 'tick', pin: PIN, step: 2}]);
+    quiz.wait(7000);
+    await quiz.next();
     await expect(countdown, 'no countdown once the question is over').toBeHidden();
+    await quiz.next();
+    // 2.5 s of 10 s used: 1000 - 2.5 / 10 * 500
+    await expect(screen.locator('#scoresPlayers li')).toHaveText(['alice875', 'bob0']);
 
-    // Next leaves the answers at once, and the question scores after them
-    await host.keyboard.press('n');
-    expect(await server.last()).toMatchObject({action: 'showScores'});
-    await host.click('#nextButton');
-    await host.clock.runFor(2100); // the scores fade out
-    await expect(host.locator('.scoresHeaderText')).toHaveText('Scoreboard');
-    await host.keyboard.press('n');
-    expect(await server.last()).toMatchObject({action: 'questBegin', number: 2});
-
-    // Next while paused: the phones hear of the resume before the question ends
-    await host.keyboard.press('p');
-    await host.keyboard.press('n');
-    expect((await actions(server)).slice(-3)).toEqual(['pause', 'resume', 'questEnd']);
-    await expect(host.locator('#pausedBanner')).toBeHidden();
-
-    await host.keyboard.press('m');
-    await expect(host.locator('#muteButton')).toHaveAttribute('aria-pressed', 'true');
-    expect(await host.evaluate(() => [questionAudio.muted, gameAudio.muted])).toEqual([true, true]);
-    expect(await host.evaluate(() => localStorage.getItem('xphoot-muted'))).toBe('1');
-
-    // the last question ends the quiz
-    await host.keyboard.press('n');
-    expect(await server.last()).toMatchObject({action: 'quizEnd', scores: {alice: 875, bob: 0}});
-    expect(host.errors).toEqual([]);
+    // sound is the big screen's own: e.g. only the one in the hall plays it
+    const mute = screen.locator('#muteButton');
+    await expect(mute).toHaveAttribute('aria-pressed', 'false');
+    await mute.click();
+    await expect(mute).toHaveAttribute('aria-pressed', 'true');
+    await expect(mute, 'the label stays: the pressed state says it is muted').toHaveText('Mute');
+    expect(await screen.evaluate(() => [questionAudio.muted, gameAudio.muted])).toEqual([true, true]);
+    expect((await server.sent()).filter((m) => m.action === 'remote'), 'the server is not told').toEqual([]);
+    await screen.reload();
+    await expect(screen.locator('#muteButton'), 'muted also after a reload').toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.evaluate(() => gameAudio.muted)).toBe(true);
+    await screen.keyboard.press('m');
+    await expect(screen.locator('#muteButton'), 'M toggles it').toHaveAttribute('aria-pressed', 'false');
+    expect(await screen.evaluate(() => [questionAudio.muted, gameAudio.muted])).toEqual([false, false]);
+    expect(screen.errors).toEqual([]);
 });
 
 test('a question without its own time has 20 seconds', async ({browser}) => {
-    const host = await openPage(await browser.newContext(), '/host.html', {clock: true});
-    const server = game(host);
-    await host.clock.runFor(100);
-    await host.fill('#hostPin', 'Quiz42');
-    await host.selectOption('#games', 'g1');
-    await server.receive({action: 'joinAck', game: {...TIMED_GAME, questions: TIMED_GAME.questions.slice(1)}, pin: '12345'});
-    await server.receive({action: 'playerJoined', nick: 'alice'});
-    await host.click('#joinStart', {force: true});
-    await host.clock.runFor(19900);
-    expect((await server.last()).action).toBe('questBegin');
-    await host.clock.runFor(200);
-    expect((await server.last()).action).toBe('questEnd');
-    expect(host.errors).toEqual([]);
+    const screen = await openScreen(await browser.newContext());
+    const server = game(screen);
+    const quiz = createGame(screen, {quiz: {...TIMED_GAME, questions: TIMED_GAME.questions.slice(1)}, nicks: ['alice']});
+    await quiz.start();
+    await expect(screen.locator('#countdown .countdownValue')).toHaveText('20');
+    await screen.clock.runFor(19900);
+    expect(await ticks(server)).toEqual([]);
+    await screen.clock.runFor(200);
+    expect(await ticks(server)).toEqual([{action: 'tick', pin: PIN, step: 2}]);
+    expect(screen.errors).toEqual([]);
 });
 
 test('a phone shows its points and place, waits while paused, and leaves when removed', async ({browser}) => {

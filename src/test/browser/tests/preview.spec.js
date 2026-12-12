@@ -1,31 +1,21 @@
-// Content Studio: a game's preview is the host screen with that game picked; results have a page.
+// Content Studio: a quiz's preview is the remote control with that quiz picked; results have a page.
 const {test, expect} = require('@playwright/test');
 const {openPage, game, expectAccessible} = require('../helpers');
 
-/** The host page with a game picked for it, as the game's page or ?game= renders it. */
-const pickGame = (page) => page.route('**/host.html', async (route) => {
-    const response = await route.fetch();
-    const body = (await response.text()).replace('&quot;games&quot;:', '&quot;selectedGame&quot;:&quot;g1&quot;,&quot;games&quot;:');
-    await route.fulfill({response, body});
-});
-
-test('a picked game waits for Start', async ({browser}) => {
+test('a picked quiz waits for Start', async ({browser}) => {
     const context = await browser.newContext({viewport: {width: 1280, height: 800}});
-    const page = await context.newPage();
-    await pickGame(page);
-    const host = await openPage({newPage: async () => page}, '/host.html');
-    const server = game(host);
-    await expect(host.locator('#hostPin'), 'the host PIN comes first').toBeFocused();
-    await expect(host.locator('#startSelected')).toBeVisible();
-    await expect(host.locator('#games')).toHaveValue('g1');
-    await host.waitForTimeout(100);
+    const remote = await openPage(context, '/remote.html?game=g1');
+    const server = game(remote);
+    await expect(remote.locator('#quiz')).toHaveValue('g1');
+    await expect(remote.locator('#newHostPin'), 'the host PIN comes next').toBeFocused();
+    await remote.waitForTimeout(100);
     expect(await server.sent(), 'nothing is started by just opening the page').toEqual([]);
-    await expectAccessible(host, 'host with a picked game');
+    await expectAccessible(remote, 'remote control with a picked quiz');
 
-    await host.keyboard.type('Quiz42');
-    await host.keyboard.press('Enter');
-    expect(await server.last()).toEqual({action: 'join', role: 'host', gameId: 'g1', hostPin: 'Quiz42', hostKey: expect.any(String)});
-    expect(host.errors).toEqual([]);
+    await remote.keyboard.type('Quiz42');
+    await remote.keyboard.press('Enter');
+    expect(await server.last()).toEqual({action: 'join', role: 'control', gameId: 'g1', hostPin: 'Quiz42', screen: expect.stringMatching(/^[a-hjkmnp-z2-9]{8}$/)});
+    expect(remote.errors).toEqual([]);
 });
 
 test('results page', async ({browser}) => {

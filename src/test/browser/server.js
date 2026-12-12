@@ -30,17 +30,15 @@ const PWA = {
     themeColor: '#51a8fa'
 };
 
-// the host key of the game every big screen link leads to
-const SCREEN_KEY = 'screenkeyscreenkey1234';
-
 const HOST_CONFIG = {
     wsUrl: 'ws://localhost/ws',
     mediaUrl: '/media',
     songUrl: '/song',
     qrCodeUrl: '/qrcode',
-    remoteUrl: 'http://localhost/remote.html',
-    games: [{id: 'g1', name: 'Nerd quiz', musicUrl: ''}]
+    music: {},
+    screen: ''
 };
+const REMOTE_URL = 'http://localhost/remote.html';
 
 /** The app's phrases (src/main/resources/i18n), nested by key like the controllers send them. */
 const phrases = (lang, sections) => {
@@ -96,9 +94,7 @@ const render = (template, {config, assets, lang, t}) => {
     html = html.replace(/ data-th-text="(\|[^"|]*\$\{t\.[^"|]*\||\$\{t\.[\w.]+\})"([^>]*)>[^<]*</g, (m, expr, rest) => `${rest}>${escapeText(value(expr))}<`);
     html = html.replace(/([\w-]+)="[^"]*" data-th-\1="\$\{t\.([\w.]+)\}"/g, (m, attr, key) => `${attr}="${escapeAttr(phrase(key))}"`);
     html = html.replace(/lang="en" data-th-lang="\$\{lang\}"/, `lang="${lang}"`);
-    if (config?.remoteUrl) {
-        html = html.replace(/href="[^"]*" data-th-href="\$\{remoteUrl\}"/, `href="${escapeAttr(config.remoteUrl)}"`);
-    }
+    html = html.replace(/href="[^"]*" data-th-href="\$\{remoteUrl\}"/, `href="${REMOTE_URL}"`);
     if (config) {
         html = html.replace('data-th-data-config="${config}"', `data-config="${escapeAttr(JSON.stringify(config))}"`);
     }
@@ -112,9 +108,11 @@ const render = (template, {config, assets, lang, t}) => {
 const LOGO = process.env.LOGO || 'img/logo.svg';
 const COMMON = {logo: LOGO, pwa: 'js/xphoot-pwa.js', common: 'js/xphoot-common.js'};
 
-const page = (template, sections, assets, config, csp = {}) => Object.assign((lang) => {
+/** A page; its config may depend on the request's URL. */
+const page = (template, sections, assets, config, csp = {}) => Object.assign((lang, url) => {
     const t = phrases(lang, sections);
-    return render(template, {lang, t, assets: {...COMMON, ...assets}, config: config && {...config, lang, t}});
+    const pageConfig = typeof config === 'function' ? config(url) : config;
+    return render(template, {lang, t, assets: {...COMMON, ...assets}, config: pageConfig && {...pageConfig, lang, t}});
 }, {csp: cspHeader('page', {mode: 'live'}, csp)});
 
 const PAGES = {
@@ -124,7 +122,12 @@ const PAGES = {
         {css: 'css/xphoot-player.css', js: 'js/xphoot-player.js'}, {wsUrl: 'ws://localhost/ws'}),
     '/remote.html': page('cms/controllers/remote/remote.html', ['remote', 'host'],
         {css: 'css/xphoot-remote.css', js: 'js/xphoot-remote.js'},
-        {wsUrl: 'ws://localhost/ws', hostUrl: `http://localhost:${PORT}/host.html`, games: [{id: 'g1', name: 'Nerd quiz'}]}),
+        (url) => ({
+            wsUrl: 'ws://localhost/ws',
+            hostUrl: `http://localhost:${PORT}/host.html`,
+            games: [{id: 'g1', name: 'Nerd quiz'}, {id: 'g2', name: 'Music quiz'}],
+            selectedGame: ['g1', 'g2'].includes(url.searchParams.get('game')) ? url.searchParams.get('game') : ''
+        })),
     '/index.html': page('cms/pages/default/default.html', ['front'], {css: 'css/main.css'}),
     // with the sample content of the template
     '/result.html': page('cms/controllers/result/result.html', ['result'], {css: 'css/xphoot-result.css'})
@@ -161,16 +164,15 @@ const send = (res, status, type, body, csp) => {
 const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const route = url.pathname === '/' ? '/index.html' : url.pathname;
-    // a big screen link, /host.html/<screen code>: the host controller finds the game of the code; here,
-    // the codes zzzzzzzz leads to none and every other to game 12345 of quiz g1, with the host key SCREEN_KEY
+    // a big screen link, /host.html/<screen code>: the page shows the game of the code
     const screen = /^\/host\.html\/([A-Za-z0-9]{8})$/.exec(route)?.[1]?.toLowerCase();
     if (screen) {
         const host = page('cms/controllers/host/host.html', ['host', 'shape'], {css: 'css/xphoot-host.css', js: 'js/xphoot-host.js'},
-            {...HOST_CONFIG, screen: screen === 'zzzzzzzz' ? null : {pin: '12345', key: SCREEN_KEY, game: 'g1'}}, {music: true});
-        return send(res, 200, 'text/html', host(language(req)), host.csp);
+            {...HOST_CONFIG, screen}, {music: true});
+        return send(res, 200, 'text/html', host(language(req), url), host.csp);
     }
     if (PAGES[route]) {
-        return send(res, 200, 'text/html', PAGES[route](language(req)), PAGES[route].csp);
+        return send(res, 200, 'text/html', PAGES[route](language(req), url), PAGES[route].csp);
     }
     if (route === '/manifest.webmanifest') {
         return send(res, 200, TYPES['.webmanifest'], JSON.stringify(manifest()));

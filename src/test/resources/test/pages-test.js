@@ -10,7 +10,8 @@ exports.testHostPage = () => {
     ok(res.headers['Cache-Control'] === 'private, no-cache', 'host page is revalidated', res.headers);
     ok(config.wsUrl === 'ws://quiz.example.com/site/xphoot/_/com.enonic.app.xphoot:game-hub', 'host config has the websocket url', config);
     ok(config.songUrl === '/site/xphoot/_/com.enonic.app.xphoot:song', 'host config has the song url', config);
-    ok(config.games.length === 2 && config.games[0].musicUrl === '/att/snd1' && config.games[1].musicUrl === '', 'host config has the games', config.games);
+    ok(JSON.stringify(config.music) === '{"g1":"/att/snd1"}', 'host config has the music of the quizzes that have some', config.music);
+    ok(config.screen === '' && !('games' in config), 'and asks for the screen code of the game to show', config);
     ok(model.joinUrl === 'quiz.example.com/site', 'host join url without protocol', model.joinUrl);
     ok(model.assets.js === '/_/asset/fp/js/xphoot-host.js', 'host assets via lib-asset', model.assets);
     ok(model.remoteUrl === 'https://quiz.example.com/site/remote', 'the host page links to the remote control', model.remoteUrl);
@@ -42,7 +43,7 @@ exports.testInstallableApp = () => {
         'icon-512.png 512x512 maskable', 'icon-monochrome.svg any monochrome', 'apple-touch-icon.png 180x180 any'
     ].join(), 'manifest icons come from lib-asset, for every use', manifest.icons);
     ok(manifest.shortcuts.every((s) => s.icons[0].src === '/_/asset/fp/img/icon-192.png'), 'shortcuts have the icon too', manifest.shortcuts);
-    ok(manifest.shortcuts.map((s) => s.url).join() === '/xphoot/player,/xphoot/host', 'manifest shortcuts to join and host', manifest.shortcuts);
+    ok(manifest.shortcuts.map((s) => s.url).join() === '/xphoot/player,/xphoot/remote', 'manifest shortcuts to join and host', manifest.shortcuts);
 
     const sw = require('/cms/controllers/pwa/sw.js').get({});
     ok(sw.contentType === 'text/javascript' && sw.headers['Cache-Control'] === 'private, no-cache', 'service worker is javascript, revalidated', sw.headers);
@@ -69,15 +70,15 @@ exports.testSeasonalLogo = () => {
 exports.testGamePreview = () => {
     state.portalSite = fixtures.site;
     const config = (res) => JSON.parse(JSON.parse(res.body).model.config);
-    const host = require('/cms/controllers/host/host.js');
-    ok(config(host.get({params: {game: 'g1'}})).selectedGame === 'g1', '?game= picks that game');
-    ok(config(host.get({params: {game: 'nope'}})).selectedGame === '', 'an unknown game is not picked');
-    ok(config(host.get({params: {}})).selectedGame === '', 'no game picked by default');
+    const remote = require('/cms/controllers/remote/remote.js');
+    ok(config(remote.get({params: {game: 'g1'}})).selectedGame === 'g1', '?game= picks that quiz on the remote control');
+    ok(config(remote.get({params: {game: 'nope'}})).selectedGame === '', 'an unknown quiz is not picked');
+    ok(config(remote.get({params: {}})).selectedGame === '', 'no quiz picked by default');
 
     // the page of a game, e.g. its preview in Content Studio
     state.portalContent = fixtures.content.g1;
     const res = require('/cms/controllers/game/game.js').get({});
-    ok(config(res).selectedGame === 'g1' && JSON.parse(res.body).view.includes('host.html'), 'a game shows the host screen with it picked', res);
+    ok(config(res).selectedGame === 'g1' && JSON.parse(res.body).view.includes('remote.html'), 'a game shows the remote control with it picked', res);
     state.portalContent = null;
     drain();
 };
@@ -125,7 +126,7 @@ exports.testLanguages = () => {
     const config = JSON.parse(player.config);
     ok(config.lang === 'no' && config.t.player.score.other === '{0} poeng', "the page's script gets the phrases too", config.t.player.score);
     const res = require('/cms/controllers/host/host.js').get({headers: {}});
-    ok(JSON.parse(res.body).model.t.host.go === 'Go!' && res.headers.Vary === 'Accept-Language', 'host page in English, varying by language', res.headers);
+    ok(JSON.parse(res.body).model.t.host.getReady === 'Get ready!' && res.headers.Vary === 'Accept-Language', 'host page in English, varying by language', res.headers);
     drain();
 };
 
@@ -165,7 +166,7 @@ exports.testContentSecurityPolicy = () => {
 exports.testHostLinkPanel = () => {
     const panel = (params, headers = {}) => require('/admin/extensions/host/host.js').get({params, headers});
     const res = panel({contentId: 'g1', repository: 'com.enonic.cms.xphoot', branch: 'draft'});
-    ok(res.contentType === 'text/html' && res.body.includes('href="https://quiz.example.com/site/host?game=g1"')
+    ok(res.contentType === 'text/html' && res.body.includes('href="https://quiz.example.com/site/remote?game=g1"')
         && res.body.includes('Host this quiz'), 'a quiz gets the link that hosts it, on the public site address', res.body);
     ok(!res.body.includes('Publish the quiz first'), 'a published quiz needs nothing more', res.body);
 
@@ -173,7 +174,7 @@ exports.testHostLinkPanel = () => {
     fixtures.siteConfig = {};
     try {
         const local = panel({contentId: 'g1', repository: 'com.enonic.cms.xphoot'}, {'Accept-Language': 'nb'});
-        ok(local.body.includes('href="/site/xphoot/master/xphoot/host?game=g1"') && local.body.includes('Start denne quizen'),
+        ok(local.body.includes('href="/site/xphoot/master/xphoot/remote?game=g1"') && local.body.includes('Start denne quizen'),
             'without a public address, the link is on this server; in Norwegian', local.body);
     } finally {
         fixtures.siteConfig = saved;
@@ -191,14 +192,14 @@ exports.testRemotePage = () => {
     const res = require('/cms/controllers/remote/remote.js').get({});
     ok(res.headers['Cache-Control'] === 'private, no-cache', 'remote page is revalidated', res.headers);
     const config = JSON.parse(JSON.parse(res.body).model.config);
-    ok(config.wsUrl.startsWith('ws://') && config.t.remote.title === 'Host a game' && config.t.host.pause === 'Pause',
+    ok(config.wsUrl.startsWith('ws://') && config.t.remote.title === 'Host a game' && config.t.remote.pause === 'Pause',
         'remote config: the websocket, and the remote and host text', config);
     ok(config.hostUrl === 'https://quiz.example.com/site/host' && JSON.stringify(config.games) === '[{"id":"g1","name":"Nerd quiz"},{"id":"g2","name":"One question"}]',
         'and the big screen and the quizzes to start', config);
     const site = require('/lib/xp/io').readText(require('/lib/xp/io').getResource('/cms/site.yaml').getStream());
     ok(site.includes('pattern: "/remote"'), 'the site serves it at /remote');
 
-    const host = JSON.parse(JSON.parse(require('/cms/controllers/host/host.js').get({}).body).model.config);
+    const host = JSON.parse(require('/cms/controllers/host/host.js').get({}).body).model;
     ok(host.remoteUrl === 'https://quiz.example.com/site/remote', 'the host links to it on the public address', host.remoteUrl);
     drain();
 };

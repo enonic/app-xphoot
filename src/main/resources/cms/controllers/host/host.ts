@@ -8,7 +8,6 @@ import {PAGE} from '/lib/xphoot/http';
 import {pageModel} from '/lib/xphoot/pwa';
 import {language, phrases} from '/lib/xphoot/i18n';
 import {page} from '/lib/xphoot/csp';
-import {findScreen} from '/lib/xphoot/games';
 
 /** The game content fields read here. */
 interface GameData {
@@ -18,29 +17,21 @@ interface GameData {
 const view = resolve('host.html');
 
 /**
- * The host screen, shown on the big screen. ?game=<id> picks a game, ready to start. At
- * <host page>/<screen code>, the big screen link of a game started on a remote control, the page joins
- * that game.
+ * A big screen, e.g. on the projector: it shows a game, which the remote control runs. At
+ * <host page>/<screen code> it shows the game of that code; without one it asks for the code. Any
+ * number of big screens can show a game.
  */
-export const get = (req?: Request): Response => render(req?.params?.game, req, screenCode(req));
-
-/** The code of a big screen link in the request's path, in lower case; undefined without one. */
-const screenCode = (req?: Request) => /\/host\/([A-Za-z0-9]{8})$/.exec(req?.path ?? '')?.[1]?.toLowerCase();
-
-/** The host screen, with the given game picked if there is one by that id, or joining the game of a big screen code. */
-const render = (gameId: string | string[] | undefined, req?: Request, code?: string): Response => {
+export const get = (req?: Request): Response => {
     const lang = language(req);
     const t = phrases(lang, ['host', 'shape']);
-    const games = getGames();
     const config = {
         wsUrl: apiUrl('game-hub', {type: 'websocket'}),
         mediaUrl: apiUrl('media'),
         songUrl: apiUrl('song'),
         qrCodeUrl: apiUrl('qrcode'),
-        remoteUrl: `${getSiteUrl()}/remote`,
-        games,
-        selectedGame: games.some((g) => g.id === gameId) ? gameId : '',
-        ...(code ? {screen: findScreen(code)} : {}),
+        // each quiz's music, by id
+        music: Object.fromEntries(getGames().filter((g) => g.musicUrl).map((g) => [g.id, g.musicUrl])),
+        screen: screenCode(req) ?? '',
         lang,
         t
     };
@@ -57,7 +48,7 @@ const render = (gameId: string | string[] | undefined, req?: Request, code?: str
             t,
             config: JSON.stringify(config),
             joinUrl: getSiteUrl().replace(/^[a-z]+:\/\//i, ''),
-            remoteUrl: config.remoteUrl,
+            remoteUrl: `${getSiteUrl()}/remote`,
             assets: assetUrls({
                 css: 'css/xphoot-host.css',
                 logo: logo(),
@@ -69,7 +60,10 @@ const render = (gameId: string | string[] | undefined, req?: Request, code?: str
     };
 };
 
-export {render, getGames};
+/** The code of a big screen link in the request's path, in lower case; undefined without one. */
+const screenCode = (req?: Request) => /\/host\/([A-Za-z0-9]{8})$/.exec(req?.path ?? '')?.[1]?.toLowerCase();
+
+export {getGames};
 
 const getGames = () => query<Content<GameData>>({
     start: 0,
