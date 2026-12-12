@@ -140,14 +140,33 @@ select {
     min-width: 250px;
     max-width: 350px;
     height: 50px;
-    padding: 5px 35px 5px 5px;
+    padding: 5px;
     font-size: 25px;
     border: 1px solid #333;
-    -webkit-appearance: none;
-    -moz-appearance: none;
-    appearance: none;
     color: #333333;
-    background: url(../img/downArray.svg) 98% / 10% no-repeat lightgoldenrodyellow;
+    background-color: lightgoldenrodyellow;
+}
+
+/* Customizable select where supported: the browser draws the arrow (::picker-icon) and the
+   dropdown can match the page. Elsewhere the native select keeps its own arrow. */
+@supports (appearance: base-select) {
+    select,
+    select::picker(select) {
+        appearance: base-select;
+    }
+
+    select::picker-icon {
+        color: #333333;
+    }
+
+    select::picker(select) {
+        border: 1px solid #333;
+        background-color: lightgoldenrodyellow;
+    }
+
+    select option {
+        padding: 6px 10px;
+    }
 }
 
 #joinPanel {

@@ -554,6 +554,7 @@ function loadGames() {
         input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
         input.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
+                e.preventDefault(); // else the same Enter also opens the game list
                 $('#games').focus();
             }
         });
