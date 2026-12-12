@@ -244,13 +244,30 @@ button {
     overflow-wrap: anywhere;
 }
 
-.answer-status {
-    margin-top: 0.25rem;
-    font-size: 0.95rem;
+.answer-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    margin-top: 0.5rem;
 }
 
-.answer-status:empty {
-    display: none;
+.answer-status {
+    flex: 1;
+    font-size: 0.95rem;
+    line-height: 1.3;
+    /* two short lines at most, so the bar never grows */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+}
+
+/* A hidden "Change answer" only turns invisible: it keeps its place, so nothing below moves */
+.answer-bar > .change-answer[hidden] {
+    display: block !important;
+    visibility: hidden;
 }
 
 .answer-grid {
@@ -354,7 +371,7 @@ button {
 
 /* Deliberately low-key, so an answer is not changed by accident */
 .change-answer {
-    margin-top: 0.5rem;
+    flex: none;
     min-height: 2.75rem;
     padding: 0.5rem 1rem;
     border: 2px solid var(--ink);

@@ -215,7 +215,7 @@ function handlePlayerAnswered(color) {
         navigator.vibrate?.(30);
     }
     lockAnswers();
-    answerStatus.textContent = `You answered ${describeAnswer(color)}. Waiting for the others…`;
+    setStatus('Answer sent. Waiting for the others…', `You answered ${describeAnswer(color)}.`);
 }
 
 function lockAnswers() {
@@ -244,7 +244,7 @@ function reopenAnswers() {
     for (const color of COLORS) {
         answerEls[color].removeAttribute('aria-disabled');
     }
-    answerStatus.textContent = `Pick a new answer. Until you do, your answer is ${describeAnswer(currentAnswer)}.`;
+    setStatus('Pick a new answer. Yours stays until you do.', `Your answer is ${describeAnswer(currentAnswer)}.`);
     answerEls[currentAnswer].focus();
 }
 
@@ -329,6 +329,17 @@ function layOutAnswerGrid() {
     for (const color of COLORS) {
         answerEls[color].hidden = !currentQuestion[color];
     }
+}
+
+/**
+ * Short visible text, which always fits the answer bar, and details only screen readers announce
+ * (sighted players see the chosen answer marked).
+ */
+function setStatus(text, detail = '') {
+    const hidden = document.createElement('span');
+    hidden.className = 'visually-hidden';
+    hidden.textContent = detail ? ` ${detail}` : '';
+    answerStatus.replaceChildren(text, hidden);
 }
 
 function describeAnswer(color) {

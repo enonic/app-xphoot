@@ -59,8 +59,11 @@
     <section id="questStartPanel" class="panel question" aria-labelledby="questionText" hidden>
         <header class="question-header">
             <h1 id="questionText" tabindex="-1"></h1>
-            <p id="answerStatus" class="answer-status" aria-live="polite"></p>
-            <button type="button" id="changeAnswer" class="change-answer" hidden>Change answer</button>
+            <!-- keeps its height whatever it shows, so the answers below never move under a finger -->
+            <div class="answer-bar">
+                <p id="answerStatus" class="answer-status" aria-live="polite"></p>
+                <button type="button" id="changeAnswer" class="change-answer" hidden>Change answer</button>
+            </div>
         </header>
         <div id="answer-grid" class="answer-grid answer-grid-4" role="group" aria-labelledby="questionText">
             <button type="button" id="answerRed" class="answer answerRed" data-color="red">
