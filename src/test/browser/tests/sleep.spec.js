@@ -90,9 +90,10 @@ test('a lost connection is back within moments', async ({browser}) => {
   expect(await sockets(), 'reconnected within 300 ms').toBe(2);
   await q.clock.runFor(100);
 
-  // Died silently while the player holds the phone: noticed by the next ping, in under 8 seconds
+  // Died silently while the player holds the phone: in a game the page pings every second, so it is
+  // noticed in under 3.5 seconds
   await q.evaluate(() => { __ws.dead = true; });
-  await q.clock.runFor(8100);
+  await q.clock.runFor(3500);
   expect(await sockets(), 'silent death noticed by the pings').toBe(3);
   await q.clock.runFor(100);
 
@@ -104,6 +105,15 @@ test('a lost connection is back within moments', async ({browser}) => {
   expect(await sockets(), 'replaced right after unlocking').toBe(4);
   const rejoin = await q.evaluate(() => __sent.filter(m => m.action === 'join').at(-1));
   expect(rejoin).toMatchObject({nick: 'alice', reconnectId: 's1'});
+
+  // The game is over: back to a ping every 5 seconds, so a silent death takes longer to show
+  await rx({action: 'joinAck', pin: '12345', nick: 'alice', sessionId: 's2'});
+  await rx({action: 'quizEnd', scores: {alice: 100}});
+  await q.evaluate(() => { __ws.dead = true; });
+  await q.clock.runFor(3500);
+  expect(await sockets(), 'no hurry after the game').toBe(4);
+  await q.clock.runFor(5000);
+  expect(await sockets(), 'but still noticed').toBe(5);
 
   expect(errors).toEqual([]);
 });

@@ -270,6 +270,7 @@ function showJoinPanel() {
 
 function handleJoined(msg: JoinAck) {
     if (msg.error) {
+        socket.keepAlive(false);
         if (sessionId) {
             // our game is gone; start over
             clearSession();
@@ -288,6 +289,7 @@ function handleJoined(msg: JoinAck) {
     }
 
     const isReconnect = !!sessionId;
+    socket.keepAlive(true); // in the game: nothing may get lost on the way
     gamePin = msg.pin;
     sessionId = msg.sessionId;
     playerNick = msg.nick;
@@ -307,6 +309,7 @@ function handleJoined(msg: JoinAck) {
 
 /** The host took this player out of the game, e.g. for its nick. Joining again is up to them. */
 function handleRemoved() {
+    socket.keepAlive(false);
     clearSession();
     nickInput.value = '';
     setAvatar(null); // the host may have removed the player for the photo
@@ -488,6 +491,7 @@ function showStanding(panel: HTMLElement, result: Result | undefined, players: n
 }
 
 function handleQuizEnd(scores: Record<string, number> = {}) {
+    socket.keepAlive(false);
     const ranking = Object.entries(scores).sort(([, a], [, b]) => b - a);
     const index = ranking.findIndex(([nick]) => nick === playerNick);
     const score = index >= 0 ? ranking[index][1] : 0;

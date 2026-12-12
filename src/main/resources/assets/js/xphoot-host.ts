@@ -221,6 +221,7 @@ function showState(state: ScreenState) {
     }
     const before = shown;
     shown = state;
+    socket.keepAlive(state.phase !== 'over'); // the big screen moves the game on: its connection must not die unnoticed
     if (state.step !== before?.step) {
         showStep(state, before);
     } else {

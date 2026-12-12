@@ -113,6 +113,8 @@ export interface SocketOptions<M> {
 export interface GameSocket {
     /** Returns false if the message could not be sent because the socket is not open. */
     send(msg: object): boolean;
+    /** In a game, the server is pinged every second, so a dead connection is replaced before anything is missed. */
+    keepAlive(inGame: boolean): void;
 }
 
 /**
@@ -123,6 +125,10 @@ export interface GameSocket {
 // a pong takes well under a second, and a needless reconnect costs only a moment.
 const PING_INTERVAL = 5_000;
 const PONG_TIMEOUT = 3_000;
+// During a game, chatty: a ping a second, and a connection without an answer for 2.5 s is replaced. The server
+// only answers a ping, so this costs it next to nothing, even with a hundred phones.
+const GAME_PING_INTERVAL = 1_000;
+const GAME_PONG_TIMEOUT = 2_500;
 /** For the check when the page is visible again, as the player is looking at it now. */
 const CHECK_TIMEOUT = 1_500;
 /** Hidden this long, the page was most likely frozen (a locked phone): its socket is replaced without asking. */
@@ -140,6 +146,9 @@ export const createSocket = <M>(url: string, {onOpen, onClose, handlers}: Socket
     let pingId: number | undefined, pongTimeoutId: number | undefined, reconnectId: number | undefined;
     let closed = true;
     let attempts = 0;
+    let inGame = false;
+    /** When the oldest ping still unanswered times out: a later ping does not put that off. */
+    let pongDeadline: number | null = null;
     let hiddenAt: number | null = document.visibilityState === 'hidden' ? performance.now() : null;
 
     const connect = () => {
@@ -153,7 +162,7 @@ export const createSocket = <M>(url: string, {onOpen, onClose, handlers}: Socket
             }
             closed = false;
             attempts = 0;
-            pingId = setInterval(ping, PING_INTERVAL);
+            pingId = setInterval(ping, inGame ? GAME_PING_INTERVAL : PING_INTERVAL);
             onOpen?.();
         });
 
@@ -167,7 +176,8 @@ export const createSocket = <M>(url: string, {onOpen, onClose, handlers}: Socket
             if (socket !== ws) {
                 return;
             }
-            clearTimeout(pongTimeoutId);
+            clearTimeout(pongTimeoutId); // any message shows the connection is alive
+            pongDeadline = null;
             const msg: {action?: unknown} = JSON.parse(event.data);
             (handlers as Partial<Record<string, (msg: unknown) => void>>)[msg.action as string]?.(msg);
         });
@@ -177,6 +187,7 @@ export const createSocket = <M>(url: string, {onOpen, onClose, handlers}: Socket
     const lost = (delay: number) => {
         clearInterval(pingId);
         clearTimeout(pongTimeoutId);
+        pongDeadline = null;
         const old = ws;
         ws = null;
         try {
@@ -192,13 +203,17 @@ export const createSocket = <M>(url: string, {onOpen, onClose, handlers}: Socket
         reconnectId = setTimeout(connect, delay);
     };
 
-    const ping = (timeout = PONG_TIMEOUT) => {
+    const ping = (timeout = inGame ? GAME_PONG_TIMEOUT : PONG_TIMEOUT) => {
         if (ws?.readyState !== WebSocket.OPEN) {
             return;
         }
         ws.send('{"action":"ping"}');
-        clearTimeout(pongTimeoutId);
-        pongTimeoutId = setTimeout(() => lost(0), timeout);
+        const deadline = performance.now() + timeout;
+        if (pongDeadline === null || deadline < pongDeadline) {
+            pongDeadline = deadline;
+            clearTimeout(pongTimeoutId);
+            pongTimeoutId = setTimeout(() => lost(0), timeout);
+        }
     };
 
     // Coming back from a locked screen or a background tab: check the connection right away
@@ -235,6 +250,16 @@ export const createSocket = <M>(url: string, {onOpen, onClose, handlers}: Socket
             }
             ws.send(JSON.stringify(msg));
             return true;
+        },
+        keepAlive(playing) {
+            if (playing === inGame) {
+                return;
+            }
+            inGame = playing;
+            if (ws?.readyState === WebSocket.OPEN) {
+                clearInterval(pingId);
+                pingId = setInterval(ping, inGame ? GAME_PING_INTERVAL : PING_INTERVAL);
+            }
         }
     };
 };

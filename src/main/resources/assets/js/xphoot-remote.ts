@@ -199,6 +199,7 @@ function clearInvalid() {
 /** Back to the forms, e.g. when the game ended while the phone slept. */
 function showForms() {
     joined = false;
+    socket.keepAlive(false);
     controlled = null;
     clearTimeout(tickTimer);
     forgetControlled();
@@ -243,6 +244,7 @@ function handleJoinAck(msg: RemoteMessages['joinAck']) {
         return; // not the game asked for
     }
     joined = true;
+    socket.keepAlive(true); // controlling a game: a dead connection is replaced within seconds
     saveControlled(controlled);
     showError('');
     hide($('#connectPanel'));
