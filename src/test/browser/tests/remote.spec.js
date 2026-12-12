@@ -185,3 +185,39 @@ test('a big screen link to a game that is gone says so', async ({browser}) => {
     await expect(screen.locator('#selectError')).toContainText('no longer leads to a game');
     await expect(screen.locator('#selectPanel')).toBeVisible();
 });
+
+test('a link to the remote control shows the forms; Leave lets the game go', async ({browser}) => {
+    const phone = await openPage(await browser.newContext(devices['iPhone 13']), '/remote.html');
+    let remote = game(phone);
+    await phone.fill('#gamePin', '12345');
+    await phone.fill('#hostPin', 'Quiz42');
+    await phone.click('#connectForm button[type=submit]');
+    await remote.receive({action: 'joinAck', pin: '12345', name: 'Nerd quiz'});
+    await expect(phone.locator('#controlPanel')).toBeVisible();
+
+    // e.g. Host a game on the front page, in the same tab: no stuck in the old game
+    await phone.goto('/index.html');
+    await phone.goto('/remote.html');
+    remote = game(phone);
+    await expect(phone.locator('#startForm')).toBeVisible();
+    await expect(phone.locator('#controlPanel')).toBeHidden();
+    await expect.poll(() => remote.count()).toBe(0);
+
+    // back in the game, then out of it with the button
+    await phone.fill('#gamePin', '12345');
+    await phone.fill('#hostPin', 'Quiz42');
+    await phone.click('#connectForm button[type=submit]');
+    await remote.receive({action: 'joinAck', pin: '12345', name: 'Nerd quiz'});
+    await remote.receive({action: 'remoteState', pin: '12345', state: {phase: 'lobby', players: []}});
+    await expect(phone.locator('#leaveButton')).toHaveText('Leave this game');
+    await remote.receive({action: 'remoteState', pin: '12345', state: {phase: 'over'}});
+    await expect(phone.locator('#leaveButton')).toHaveText('Host another game');
+    await expectAccessible(phone, 'the remote control when the game is over');
+    await phone.click('#leaveButton');
+    await expect(phone.locator('#startForm')).toBeVisible();
+    await expect(phone.locator('#controlPanel')).toBeHidden();
+    await phone.reload();
+    await expect(phone.locator('#startForm'), 'and a reload does not go back to it').toBeVisible();
+    await expect.poll(() => game(phone).count()).toBe(0);
+    expect(phone.errors).toEqual([]);
+});

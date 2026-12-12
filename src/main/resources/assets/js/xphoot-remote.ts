@@ -12,7 +12,7 @@ interface RemoteConfig {
     t: {
         remote: Record<'connect' | 'waitingForHost' | 'noGame' | 'locked' | 'gamePinMissing' | 'hostPinMissing'
             | 'notConnected' | 'quizMissing' | 'lobby' | 'question' | 'answers' | 'scores' | 'over'
-            | 'resume' | 'unmute' | 'connectionLost' | 'reconnected', string> & {answered: string};
+            | 'resume' | 'unmute' | 'connectionLost' | 'reconnected' | 'leave' | 'newGame', string> & {answered: string};
         host: {
             hostPinWrong: string;
             hostPinMissing: string;
@@ -140,10 +140,21 @@ $('#goButton').addEventListener('click', () => command('go'));
 $('#pauseButton').addEventListener('click', () => command('pause'));
 $('#nextButton').addEventListener('click', () => command('next'));
 $('#muteButton').addEventListener('click', () => command('mute'));
+$('#leaveButton').addEventListener('click', leave);
 
 
 function join() {
     return !!controlled && socket.send({action: 'join', role: 'remote', pin: controlled.pin, hostPin: controlled.hostPin});
+}
+
+/**
+ * Stops controlling the game, which goes on with its big screen, and shows the forms again: to host
+ * another game, or control another one. Loading the page again closes the connection, so the server lets
+ * the big screen know, and it shows its own buttons again.
+ */
+function leave() {
+    forgetControlled();
+    location.replace(location.pathname);
 }
 
 function command(name: string, nick?: string) {
@@ -250,6 +261,9 @@ function showState(state: RemoteState) {
     muteButton.textContent = state.muted === true ? t.remote.unmute : t.host.mute;
     muteButton.setAttribute('aria-pressed', String(state.muted === true));
     $('.controls').hidden = lobby || phase === 'over';
+    const leaveButton = $('#leaveButton');
+    leaveButton.textContent = phase === 'over' ? t.remote.newGame : t.remote.leave;
+    leaveButton.classList.toggle('primary', phase === 'over');
 
     $('#lobby').hidden = !lobby;
     if (lobby) {
@@ -278,7 +292,16 @@ function saveControlled(game: Controlled) {
     }
 }
 
+/**
+ * The game this page controlled, after a reload or when going back to the page; a link to the page, e.g.
+ * Host a game on the front page, always shows the forms.
+ */
 function loadControlled(): Controlled | null {
+    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    if (navigation?.type !== 'reload' && navigation?.type !== 'back_forward') {
+        forgetControlled();
+        return null;
+    }
     try {
         const game = JSON.parse(sessionStorage.getItem(CONTROLLED_KEY) || 'null') as Controlled | null;
         return game && PIN_PATTERN.test(game.pin) && HOST_PIN_PATTERN.test(game.hostPin) ? game : null;

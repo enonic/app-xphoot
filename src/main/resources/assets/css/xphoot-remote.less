@@ -194,6 +194,13 @@ button {
     box-shadow: inset 0 0 0 3px @ink;
 }
 
+// not a game control: below them, and quieter until the game is over
+.leave:not(.primary) {
+    background: transparent;
+    color: @ink;
+    text-decoration: underline;
+}
+
 .go {
     min-height: 5rem;
     font-size: 2rem;
