@@ -4,7 +4,7 @@
     <meta charset="utf-8"/>
     <title>XPHoot - Master</title>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <link rel="stylesheet" data-th-href="${portal.assetUrl({'_path=css/xphoot-master.css'})}" href="../../../assets/css/xphoot-master.css"
+    <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/xphoot-master.css"
           type="text/css"/>
 </head>
 <body class="masterview">
@@ -19,7 +19,7 @@
 
 <div id="selectPanel">
     <div id="selectPanelLogo">
-        <img alt="xpHoot (click for full screen)" data-th-src="${portal.assetUrl({'_path=img/logo.svg'})}"/>
+        <img alt="xpHoot (click for full screen)" data-th-src="${assets.logo}"/>
     </div>
     <div id="selectGame">
         <div>
@@ -58,7 +58,7 @@
 
     <div id="questionHeader">
         <span id="questionText"></span>
-        <img id="questionImage" alt="" data-th-src="${portal.assetUrl({'_path=img/empty.png'})}" style="display:none;"/>
+        <img id="questionImage" alt="" style="display:none;"/>
         <div class="pieContainer" style="display: none;">
             <div class="pieID pie"></div>
             <ul class="pieID legend"></ul>
@@ -101,6 +101,6 @@
 </div>
 
 <script data-th-src="${portal.serviceUrl({'_service=init', 'r=master'})}" src="#"></script>
-<script type="module" data-th-src="${portal.assetUrl({'_path=js/xphoot-master.js'})}" src="../../../assets/js/xphoot-master.js"></script>
+<script type="module" data-th-src="${assets.js}" src="../../../assets/js/xphoot-master.js"></script>
 </body>
 </html>

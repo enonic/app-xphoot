@@ -5,7 +5,7 @@
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
     <meta name="theme-color" content="#51a8fa"/>
-    <link rel="stylesheet" data-th-href="${portal.assetUrl({'_path=css/main.css'})}" href="../../../assets/css/main.css"
+    <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/main.css"
           type="text/css"/>
 </head>
 <body data-portal-component-type="page">
@@ -13,7 +13,7 @@
 <main class="siteContent">
     <div data-portal-region="main" class="main-container">
         <h1 class="logo-container">
-            <img alt="xpHoot" data-th-src="${portal.assetUrl({'_path=img/logo.svg'})}"/>
+            <img alt="xpHoot" data-th-src="${assets.logo}"/>
         </h1>
         <a class="button" href="#" data-th-href="${playerUrl}">Join a game</a>
     </div>

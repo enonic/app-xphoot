@@ -1,14 +1,19 @@
 var thymeleafLib = require('/lib/thymeleaf');
+var assets = require('/lib/xphoot/assets');
 
 var view = resolve('player.html');
 
 exports.get = function (req) {
-    var params = {};
-
-    var body = thymeleafLib.render(view, params);
+    var params = {
+        assets: assets.assetUrls({
+            css: 'css/xphoot-player.css',
+            logo: 'img/logo.svg',
+            js: 'js/xphoot-player.js'
+        })
+    };
 
     return {
         contentType: 'text/html',
-        body: body
+        body: thymeleafLib.render(view, params)
     };
 };

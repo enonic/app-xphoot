@@ -1,5 +1,6 @@
 var portalLib = require('/lib/xp/portal'); // Import the portal functions
 var thymeleaf = require('/lib/thymeleaf'); // Import the Thymeleaf rendering function
+var assets = require('/lib/xphoot/assets');
 
 // Handle the GET request
 exports.get = function (req) {
@@ -18,7 +19,11 @@ exports.get = function (req) {
     // Prepare the model that will be passed to the view
     var model = {
         masterUrl: masterUrl,
-        playerUrl: playerUrl
+        playerUrl: playerUrl,
+        assets: assets.assetUrls({
+            css: 'css/main.css',
+            logo: 'img/logo.svg'
+        })
     };
 
     // Specify the view file to use

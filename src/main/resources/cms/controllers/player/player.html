@@ -5,7 +5,7 @@
     <title>Join game – xpHoot</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
     <meta name="theme-color" content="#51a8fa"/>
-    <link rel="stylesheet" data-th-href="${portal.assetUrl({'_path=css/xphoot-player.css'})}" href="../../../assets/css/xphoot-player.css"
+    <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/xphoot-player.css"
           type="text/css"/>
 </head>
 <body class="playerview">
@@ -22,7 +22,7 @@
 
 <main>
     <section id="joinPanel" class="panel join" aria-labelledby="joinTitle" style="display: none;">
-        <img class="logo" alt="" data-th-src="${portal.assetUrl({'_path=img/logo.svg'})}"/>
+        <img class="logo" alt="" data-th-src="${assets.logo}"/>
         <h1 id="joinTitle" class="visually-hidden" tabindex="-1">Join an xpHoot game</h1>
 
         <form id="joinForm" class="join-form" novalidate="novalidate">
@@ -97,6 +97,6 @@
 </main>
 
 <script data-th-src="${portal.serviceUrl({'_service=init', 'r=player'})}" src="#"></script>
-<script type="module" data-th-src="${portal.assetUrl({'_path=js/xphoot-player.js'})}" src="../../../assets/js/xphoot-player.js"></script>
+<script type="module" data-th-src="${assets.js}" src="../../../assets/js/xphoot-player.js"></script>
 </body>
 </html>
