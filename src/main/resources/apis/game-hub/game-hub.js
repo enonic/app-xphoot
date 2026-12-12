@@ -238,9 +238,10 @@ function validScores(pin, scores) {
     if (!scores || typeof scores !== 'object') {
         return players;
     }
+    var nicks = games.getNicks(pin);
     Object.keys(scores).forEach(function (nick) {
         var score = Number(scores[nick]);
-        if (games.hasPlayer(pin, nick) && isFinite(score) && score >= 0) {
+        if (nicks.indexOf(nick) !== -1 && isFinite(score) && score >= 0) {
             players.push({nick: nick, score: Math.round(score)});
         }
     });

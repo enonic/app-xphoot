@@ -92,9 +92,10 @@ exports.getHost = function (pin) {
     return game && !game.ended && game.host || null;
 };
 
-exports.hasPlayer = function (pin, nick) {
+/** Nicks of everyone who joined the game, also players who left. */
+exports.getNicks = function (pin) {
     var game = games.get(pin);
-    return !!game && game.nicks.indexOf(nick) !== -1;
+    return game ? game.nicks : [];
 };
 
 /**

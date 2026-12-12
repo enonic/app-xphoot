@@ -32,7 +32,9 @@ exports.get = function () {
             assets: assets.assetUrls({
                 css: 'css/xphoot-host.css',
                 logo: 'img/logo.svg',
-                js: 'js/xphoot-host.js'
+                js: 'js/xphoot-host.js',
+                common: 'js/xphoot-common.js',
+                pwa: 'js/xphoot-pwa.js'
             })
         })
     };

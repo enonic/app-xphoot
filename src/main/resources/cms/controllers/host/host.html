@@ -9,6 +9,10 @@
     <link rel="icon" type="image/svg+xml" data-th-href="${pwa.icon}" href="../../../assets/img/icon.svg"/>
     <link rel="apple-touch-icon" data-th-href="${pwa.touchIcon}" href="../../../assets/img/apple-touch-icon.png"/>
     <meta name="apple-mobile-web-app-title" content="xpHoot"/>
+    <!-- fetch the script's imports right away instead of after the script -->
+    <link rel="modulepreload" data-th-href="${assets.js}" href="../../../assets/js/xphoot-host.js"/>
+    <link rel="modulepreload" data-th-href="${assets.common}" href="../../../assets/js/xphoot-common.js"/>
+    <link rel="modulepreload" data-th-href="${assets.pwa}" href="../../../assets/js/xphoot-pwa.js"/>
     <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/xphoot-host.css"
           type="text/css"/>
 </head>

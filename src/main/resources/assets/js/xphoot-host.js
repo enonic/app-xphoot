@@ -35,6 +35,7 @@ let questionOpen = false;
 let questionNumber; // number of the question on screen, from 1
 let quizOver = false;
 let imageRequest = 0; // the latest question image request; older ones are ignored
+const imageUrls = new Map(); // image id -> promise of its URL; fetched ahead of its question
 // Game messages wait while the connection is down, and are sent once the server has the host back
 let inGame = false;
 let unsent = [];
@@ -205,6 +206,7 @@ function handleQuestEnded() {
     displayCorrectAnswer(getQuestion(currentQuestNum));
     showAnswersPie();
     currentQuestNum++;
+    preloadQuestion(currentQuestNum); // while the answers and scores are shown
 
     startActionTimer(SHOW_ANSWERS_TIME, isMoreQuestions() ? sendShowScores : sendQuizEnd);
 }
@@ -239,6 +241,7 @@ function displayJoinPanel(msg) {
 
     showOnly(panels, $('#joinPanel'));
     $('#pin').textContent = msg.pin;
+    preloadQuestion(0); // while players join
     displayJoinQrCode(msg.pin);
     $('.scoresHeaderText').textContent = 'Scoreboard';
 }
@@ -263,9 +266,9 @@ function displayQuestionPanel(question) {
     hide(image);
     const request = ++imageRequest;
     if (question.image) {
-        getJson(data.mediaUrl, {imageId: question.image}).then((result) => {
+        loadImage(question.image).then((url) => {
             if (request === imageRequest && questionOpen) {
-                image.src = result.url;
+                image.src = url;
                 show(image);
             }
         }).catch(console.error);
@@ -389,6 +392,26 @@ function showAnswersPie() {
         }));
 
     show($('.pieContainer'));
+}
+
+/** Fetches a question image's URL and the image itself, once. */
+function loadImage(imageId) {
+    if (!imageUrls.has(imageId)) {
+        const request = getJson(data.mediaUrl, {imageId}).then(({url}) => {
+            new Image().src = url; // into the browser cache
+            return url;
+        });
+        request.catch(() => imageUrls.delete(imageId)); // try again next time
+        imageUrls.set(imageId, request);
+    }
+    return imageUrls.get(imageId);
+}
+
+function preloadQuestion(index) {
+    const question = game.questions[index];
+    if (question?.image) {
+        loadImage(question.image).catch(() => undefined);
+    }
 }
 
 // AUDIO

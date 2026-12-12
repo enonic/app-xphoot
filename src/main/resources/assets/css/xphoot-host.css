@@ -150,11 +150,6 @@ select {
     background: url(../img/downArray.svg) 98% / 10% no-repeat lightgoldenrodyellow;
 }
 
-.title {
-    font-size: 3vw;
-    text-transform: uppercase;
-}
-
 #joinPanel {
     flex: 1;
 

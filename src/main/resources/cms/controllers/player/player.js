@@ -22,7 +22,9 @@ exports.get = function () {
             assets: assets.assetUrls({
                 css: 'css/xphoot-player.css',
                 logo: 'img/logo.svg',
-                js: 'js/xphoot-player.js'
+                js: 'js/xphoot-player.js',
+                common: 'js/xphoot-common.js',
+                pwa: 'js/xphoot-pwa.js'
             })
         })
     };
