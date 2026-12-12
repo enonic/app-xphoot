@@ -165,17 +165,34 @@ body.hostview {
     justify-content: safe center;
 }
 
+// The band at the top: the address and the PIN on the left, the QR code as tall as the band on the right
+@join-gap: ~"clamp(1rem, 4vw, 50px)";
+@join-edge: ~"clamp(3px, 0.6vh, 8px)"; // the code has a white margin of its own
+
 #joinPin {
     background-color: #6fc040;
     width: 100%;
     flex: 2;
+    min-height: 28vh; // its share of the screen, also when the players need more: the code is sized to the band
+    box-sizing: border-box;
+    padding: 0 @join-gap;
+    container-type: size;
 
     display: flex;
     flex-direction: row;
     align-items: center;
     justify-content: center;
+    gap: @join-gap;
 
     .fluid-text(1.25rem; 3vw);
+}
+
+#joinText {
+    flex: 0 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3em;
 }
 
 #joinPinPin {
@@ -190,11 +207,8 @@ body.hostview {
     .fluid-text(1.75rem; 3.6vw);
 }
 
-// the address may be long, e.g. on a preview server: it wraps rather than pushing the PIN off the screen
+// the address may be long, e.g. on a preview server: it wraps rather than pushing the code off the screen
 #joinPinUrl {
-    flex: 0 1 auto;
-    min-width: 0;
-    margin: ~"clamp(1rem, 4vw, 50px)";
     overflow-wrap: anywhere;
 }
 
@@ -202,17 +216,19 @@ body.hostview {
     .fluid-text(1rem; 2vw);
 }
 
+// "Scan to join" beside the code, not under it: the code gets the band's whole height
 #joinQr {
     flex: none;
-    margin: 0 ~"clamp(1rem, 4vw, 50px)";
+    margin: 0;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
-    .fluid-text(0.875rem; 1.2vw);
+    gap: 0.75em;
+    .fluid-text(1rem; 1.8vw);
 }
 
 #joinQr img {
-    height: 24vh;
+    height: ~"min(calc(100cqh - 2 * @{join-edge}), 45cqw)";
     aspect-ratio: 1;
     background: white;
     border-radius: 8px;
@@ -220,7 +236,9 @@ body.hostview {
 }
 
 #joinQr figcaption {
-    margin-top: 0.4em;
+    order: -1;
+    max-width: 6em;
+    text-align: right;
 }
 
 #joinPlayers {
@@ -1075,16 +1093,27 @@ body.hostview {
 
     #joinPin {
         flex: none;
+        min-height: 0;
+        container-type: normal;
         flex-direction: column;
         gap: 0.75rem;
-        box-sizing: border-box;
         padding: 1rem;
         text-align: center;
     }
 
-    #joinPinUrl,
     #joinQr {
-        margin: 0;
+        flex-direction: column;
+        gap: 0.4em;
+    }
+
+    #joinQr img {
+        height: ~"min(70vw, 45vh)";
+    }
+
+    #joinQr figcaption {
+        order: 0;
+        max-width: none;
+        text-align: center;
     }
 
     #joinStartContainer {

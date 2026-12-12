@@ -41,3 +41,19 @@ for (const [width, height] of [[1280, 720], [700, 434]]) {
         expect(screen.errors).toEqual([]);
     });
 }
+
+for (const [width, height] of [[1920, 1080], [1280, 720], [700, 434]]) {
+    test(`lobby QR code at ${width}×${height}: as tall as the band at the top`, async ({browser}) => {
+        const screen = await openScreen(await browser.newContext({viewport: {width, height}}));
+        const quiz = createGame(screen);
+        await quiz.join('sergey', 'Alexandra the Great');
+        await expect(screen.locator('#joinQr img')).toBeVisible();
+        const band = await screen.locator('#joinPin').boundingBox();
+        const code = await screen.locator('#joinQr img').boundingBox();
+        expect(code.height, 'the code takes the band\'s height, but for a thin edge').toBeGreaterThan(band.height * 0.9);
+        expect(code.y).toBeGreaterThanOrEqual(band.y);
+        expect(code.y + code.height).toBeLessThanOrEqual(band.y + band.height);
+        expect(code.x + code.width, 'on the screen').toBeLessThanOrEqual(width);
+        expect(screen.errors).toEqual([]);
+    });
+}
