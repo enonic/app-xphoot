@@ -453,3 +453,23 @@ button {
         outline: 4px solid Highlight;
     }
 }
+
+.result-points {
+    margin: 0.5rem 0 0;
+    font-size: clamp(1.5rem, 7vw, 2.25rem);
+    font-weight: 700;
+}
+
+.result-place {
+    margin: 0.25rem 0 0;
+}
+
+.result-points:empty,
+.result-place:empty {
+    display: none;
+}
+
+/* the host paused the question */
+.answer-grid.paused .answer {
+    opacity: 0.5;
+}

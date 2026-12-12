@@ -95,6 +95,16 @@ form:
         occurrences:
           min: 0
           max: 1
+      - type: "Long"
+        name: "time"
+        label: "Time to answer (seconds)"
+        helpText: "From 5 to 240 seconds. 20 seconds if empty."
+        occurrences:
+          min: 0
+          max: 1
+        config:
+          min: 5
+          max: 240
       - type: "ComboBox"
         name: "answer"
         label: "Correct answer"

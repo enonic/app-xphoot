@@ -86,7 +86,8 @@ test('changing an answer', async ({browser}) => {
   await mx({action: 'quizEnd'});
   const end = await p.evaluate(() => __sent.find(m => m.action === 'quizEnd'));
   ok('scored on latest answer and its time; late answer ignored', end && end.scores.alice === 750 && !end.scores.bob, end);
-  ok('legend counts the latest answers', /Blue\D*1/.test(await p.textContent('.legend')) && /Red\D*1/.test(await p.textContent('.legend')), await p.textContent('.legend'));
+  const counts = await p.$$eval('#answerChart li', (bars) => bars.map((b) => b.className + ':' + b.querySelector('.barCount').textContent).join(' '));
+  ok('chart counts the latest answers', /bar-red[^:]*:1/.test(counts) && /bar-blue[^:]*:1/.test(counts), counts);
 
   ok('no page errors', errors.length === 0, errors);
 });

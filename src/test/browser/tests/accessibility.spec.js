@@ -109,10 +109,13 @@ test('host question screen', async ({browser}) => {
     await host.selectOption('#games', 'g1');
     await server.receive({action: 'joinAck', pin: '12345', game: {id: 'g1', name: 'x', questions: [
         {question: 'Which planet is known as the Red Planet?', red: 'Venus', blue: 'Mars', green: 'Jupiter', yellow: 'Saturn', answer: 'blue'}]}});
-    await expectAccessible(host, 'host lobby');
     await server.receive({action: 'playerJoined', nick: 'a'});
+    await expectAccessible(host, 'host lobby');
     await host.click('#joinStart', {force: true});
     await expect(host.locator('#questionText')).toHaveText('Which planet is known as the Red Planet?');
     await expectAccessible(host, 'host question');
+    await server.receive({action: 'playerAnswer', nick: 'a', answer: 'red', timeUsed: 1000, number: 1});
+    await expect(host.locator('#answerChart')).toBeVisible({timeout: 4000});
+    await expectAccessible(host, 'host answer chart');
     expect(host.errors).toEqual([]);
 });

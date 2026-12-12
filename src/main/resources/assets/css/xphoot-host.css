@@ -551,6 +551,29 @@ select {
     fill: #1a1a1a;
 }
 
+/* Wrong answers once the question is over: a pale tint with dark text, still readable */
+#answer-grid > div {
+    transition: background-color 0.4s ease-in-out, color 0.4s ease-in-out;
+}
+
+#answer-grid > .dimmed {
+    color: #1a1a1a;
+}
+
+#answer-grid > .dimmed .answerText {
+    color: #1a1a1a;
+}
+
+#answer-grid > .dimmed .answerImage {
+    fill: #1a1a1a;
+    opacity: 0.5;
+}
+
+#answer-grid > .answerRed.dimmed { background: #e4b99d; }
+#answer-grid > .answerBlue.dimmed { background: #b8d0cc; }
+#answer-grid > .answerGreen.dimmed { background: #bdd5a2; }
+#answer-grid > .answerYellow.dimmed { background: #edef9d; }
+
 #scoresPanel {
     height: 100vh;
 
@@ -711,20 +734,8 @@ select {
     background-color: #51a8fa;
 }
 
-.pieContainer {
-    float: left;
-    padding-left: 15px;
-    margin-bottom: 10px;
-    margin-top: 10px;
-
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-}
-
 .answerCount {
-    float: right;
+    text-align: right;
     padding-right: 15px;
 
     font-family: "Digital-7 Mono", monospace;
@@ -732,83 +743,193 @@ select {
     color: #08006D;
 }
 
-/* Answer distribution pie, drawn with a conic-gradient set from script */
+/* Answers per colour, shown where the question image was */
 
-@keyframes bake-pie {
+#answerChart {
+    margin: 1vh 0 0;
+    height: 32vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+#answerChart ul {
+    flex: 1;
+    display: flex;
+    align-items: flex-end;
+    gap: 2vw;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#answerChart li {
+    width: 9vw;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: stretch;
+    text-align: center;
+}
+
+.barCount {
+    font-size: 3.5vh;
+    font-weight: bold;
+}
+
+.bar {
+    /* a sliver even for no answers, so every colour shows */
+    height: calc(0.4vh + var(--share) * 18vh);
+    border-radius: 4px 4px 0 0;
+    transform-origin: bottom;
+}
+
+#answerChart.grown .bar {
+    animation: grow-bar 0.8s ease-out;
+}
+
+@keyframes grow-bar {
     from {
-        transform: rotate(-90deg) scale(0.6);
-        opacity: 0;
+        transform: scaleY(0);
     }
 }
 
-.pieID {
-    display: inline-block;
-    vertical-align: top;
-}
-
-.pie {
-    height: 200px;
-    width: 200px;
+.barLabel {
     position: relative;
-    margin: 0 30px 30px 0;
-    border-radius: 50%;
-    background: grey;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 5vh;
+    color: #fff;
 }
 
-.pie.baked {
-    animation: bake-pie 1s ease-out;
+.barLabel svg {
+    width: 3vh;
+    height: 3vh;
+    fill: currentColor;
 }
 
-.pie::before {
-    content: "";
-    display: block;
+.barTick {
+    margin-left: 0.6vh;
+    font-size: 3.5vh;
+    font-weight: bold;
+    line-height: 1;
+}
+
+.bar-red .bar, .bar-red .barLabel { background: #b22222; }
+.bar-blue .bar, .bar-blue .barLabel { background: #1f6fbf; }
+.bar-green .bar, .bar-green .barLabel { background: #2e7d32; }
+.bar-yellow .bar, .bar-yellow .barLabel { background: #cdd422; color: #1a1a1a; }
+
+#answerChart li:not(.correct) .bar,
+#answerChart li:not(.correct) .barLabel {
+    opacity: 0.45;
+}
+
+#answerChart figcaption {
+    margin-top: 0.8vh;
+    font-size: 2.2vh;
+}
+
+.visually-hidden {
     position: absolute;
-    z-index: 1;
-    width: 100px;
-    height: 100px;
-    background: #EEE;
-    border-radius: 50%;
-    top: 50px;
-    left: 50px;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
 }
 
-.pie::after {
-    content: "";
-    display: block;
-    width: 120px;
-    height: 2px;
-    background: rgba(0, 0, 0, 0.1);
+/* Lobby: the host can remove a player, e.g. for an unfitting nick */
+
+.removePlayer {
+    margin-left: 0.3em;
+    width: 1.3em;
+    height: 1.3em;
+    padding: 0;
+    border: 0;
     border-radius: 50%;
-    box-shadow: 0 0 3px 4px rgba(0, 0, 0, 0.1);
-    position: absolute;
-    top: 220px;
-    left: 40px;
+    background: rgba(0, 0, 0, 0.12);
+    color: #1a1a1a;
+    font: inherit;
+    font-size: 0.7em;
+    line-height: 1;
+    vertical-align: middle;
+    cursor: pointer;
 }
 
-.legend {
-    list-style-type: none;
+.removePlayer:hover {
+    background: #b22222;
+    color: #fff;
+}
+
+.removePlayer:focus-visible {
+    outline: 3px solid #1a1a1a;
+    outline-offset: 2px;
+}
+
+/* Game controls bottom left of the question area (the answers take the lower half), clear of the
+   question, the chart and the answer count */
+
+#hostControls {
+    position: fixed;
+    top: calc(50vh - 44px - 1.5vh);
+    left: 1vw;
+    z-index: 5;
+    display: flex;
+    gap: 6px;
+    opacity: 0.55;
+    transition: opacity 0.2s;
+}
+
+#hostControls:hover,
+#hostControls:focus-within {
+    opacity: 1;
+}
+
+#hostControls button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 22px;
+    background: #1a1a1a;
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+#hostControls button[aria-pressed="true"] {
+    background: #fafad2;
+    color: #1a1a1a;
+    box-shadow: inset 0 0 0 2px #1a1a1a;
+}
+
+#hostControls button:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 6px #1a1a1a;
+}
+
+#pausedBanner {
+    position: fixed;
+    top: 40%;
+    left: 50%;
+    z-index: 4;
+    transform: translate(-50%, -50%);
     margin: 0;
-    background: #EEE;
-    padding: 15px;
-    font-size: 1.8vh;
-    box-shadow: 1px 1px 0 #DDD,
-    2px 2px 0 #BBB;
-}
-
-.legend li {
-    height: 1.25em;
-    margin-bottom: 0.7em;
-    padding-left: 0.5em;
-    border-left: 1.25em solid black;
-}
-
-.legend em {
-    font-style: normal;
-}
-
-.legend span {
-    float: right;
-    padding-left: 10px;
+    padding: 0.3em 1.2em;
+    border-radius: 12px;
+    background: rgba(26, 26, 26, 0.85);
+    color: #fff;
+    font-size: 6vw;
+    font-weight: bold;
+    letter-spacing: 0.1em;
 }
 
 @media (prefers-reduced-motion: reduce) {

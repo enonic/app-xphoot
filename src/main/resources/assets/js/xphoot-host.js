@@ -1,10 +1,12 @@
-import {$, $$, show, hide, showOnly, getJson, fadeOpacity, fadeVolume, createSocket} from './xphoot-common.js';
+import {$, $$, show, hide, showOnly, getJson, fadeVolume, createSocket} from './xphoot-common.js';
 import './xphoot-pwa.js';
 
 const data = JSON.parse(document.body.dataset.config);
 const role = 'host';
 
-const QUESTION_TRANSITION_TIME = 20;
+const QUESTION_TIME = 20; // seconds to answer, unless the question sets its own
+const MIN_QUESTION_TIME = 5;
+const MAX_QUESTION_TIME = 240;
 const SHOW_ANSWERS_TIME = 6;
 const SHOW_QUESTION_SCORE_TIME = 5;
 const SHOW_SCORE_TIME = 7;
@@ -12,8 +14,8 @@ const FADE_OUT_TIME = 2000;
 const ALL_ANSWERED_GRACE_TIME = 2000; // ms to change an answer after everyone has answered
 
 const COLORS = ['red', 'blue', 'green', 'yellow'];
-const PIE_COLORS = {red: '#b22222', blue: '#1f6fbf', green: '#2e7d32', yellow: '#cdd422', none: 'grey'};
-const PIE_LABELS = {red: 'Red', blue: 'Blue', green: 'Green', yellow: 'Yellow', none: 'No answer'};
+const SHAPES = {red: 'Circle', blue: 'Square', green: 'Triangle', yellow: 'Cross'};
+const MUTED_KEY = 'xphoot-muted';
 
 const answerEls = {
     red: $('#answerRed'),
@@ -42,8 +44,14 @@ let unsent = [];
 let hostPin = ''; // kept for rejoining after a lost connection
 let questionAudioPlaying = false;
 let gameMusicPlaying = false;
+let timer = null; // counts down to the next step of the game; pausing stops it
+let closing = false; // everyone has answered; the question closes after a grace period
+let paused = false;
+let questionTime = QUESTION_TIME;
 
-const progressBar = createProgressBar($('#progressbar'), QUESTION_TRANSITION_TIME * 1000);
+const progressBar = createProgressBar($('#progressbar'));
+const pauseButton = $('#pauseButton');
+const muteButton = $('#muteButton');
 
 // The host runs the game: it moves on by itself and tells the server, which passes it on to the
 // players. It does not wait for its own messages to come back, so a lost one cannot stop the game.
@@ -73,6 +81,22 @@ $('#joinStart').addEventListener('click', (event) => {
 });
 
 $('#reload').addEventListener('click', () => location.reload());
+
+pauseButton.addEventListener('click', togglePause);
+$('#nextButton').addEventListener('click', next);
+muteButton.addEventListener('click', () => setMuted(!questionAudio.muted));
+setMuted(loadMuted());
+
+document.addEventListener('keydown', (e) => {
+    if ($('#hostControls').hidden || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea')) {
+        return;
+    }
+    const action = {p: togglePause, n: next, m: () => setMuted(!questionAudio.muted)}[e.key.toLowerCase()];
+    if (action) {
+        e.preventDefault();
+        action();
+    }
+});
 
 $('#selectPanelLogo img').addEventListener('click', () => {
     if (document.fullscreenEnabled && !document.fullscreenElement) {
@@ -121,22 +145,54 @@ function showSelectError(text) {
 function handlePlayerJoined(nick) {
     players.push(nick);
 
+    if (currentQuestNum > 0 || questionOpen) {
+        return; // joined after the start: counted, but the lobby is gone
+    }
+    const name = document.createElement('span');
+    name.textContent = nick;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'removePlayer';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', `Remove ${nick}`);
+    remove.title = 'Remove from the game';
+    remove.addEventListener('click', () => {
+        send({action: 'removePlayer', nick});
+        handlePlayerRemoved(nick, li);
+    });
+
     const li = document.createElement('li');
-    li.textContent = nick;
+    li.append(name, remove);
     li.classList.add('fadeIn');
     $('#players').append(li);
+    updateLobby();
+}
 
+function handlePlayerRemoved(nick, li) {
+    players = players.filter((p) => p !== nick);
+    li.remove();
+    updateLobby();
+    $('#joinStart').focus();
+}
+
+function updateLobby() {
     const count = players.length;
-    $('#joinPlayersTitle').textContent = `${count} player${count > 1 ? 's' : ''} joined`;
-    show($('#joinPlayersHeader'));
+    $('#joinPlayersTitle').textContent = `${count} player${count === 1 ? '' : 's'} joined`;
+    $('#joinPlayersHeader').hidden = count === 0;
 
     const joinStart = $('#joinStart');
-    joinStart.textContent = 'Go!';
-    joinStart.classList.add('start-ready');
-    joinStart.disabled = false;
+    if (count > 0) {
+        joinStart.textContent = 'Go!';
+        joinStart.classList.add('start-ready');
+        joinStart.disabled = false;
+    } else {
+        joinStart.classList.remove('start-ready');
+        joinStart.disabled = true;
+    }
 }
 
 function handleQuizBegin() {
+    show($('#hostControls'));
     playGameMusic();
     sendQuestBegin();
 }
@@ -150,20 +206,14 @@ function handleShowQuestion(question, number) {
         playQuestionAudio(question.audio);
     }
 
+    questionTime = timeToAnswer(question);
     displayQuestionPanel(question);
     playerAnswers = {};
     playerQuestionScores = {};
     questionOpen = true;
+    closing = false;
 
-    startActionTimer(QUESTION_TRANSITION_TIME, sendQuestEnd, () => {
-        if (totalAnswers() === players.length) {
-            // short grace period, so the last player to answer can still change it
-            progressBar.complete();
-            setTimeout(sendQuestEnd, ALL_ANSWERED_GRACE_TIME);
-            return true; // cancel timer
-        }
-        return false;
-    });
+    startActionTimer(questionTime, sendQuestEnd);
 }
 
 function handlePlayerAnswer({nick, answer, timeUsed, number}) {
@@ -176,6 +226,13 @@ function handlePlayerAnswer({nick, answer, timeUsed, number}) {
     // A changed answer replaces the previous one, and its time counts
     playerAnswers[nick] = {answer, timeUsed: Number(timeUsed) || 0};
     $('.answerCount span').textContent = String(totalAnswers());
+
+    if (!closing && players.every((p) => playerAnswers[p])) {
+        // everyone has answered: a short grace period, so the last one can still change it
+        closing = true;
+        progressBar.complete();
+        startActionTimer(ALL_ANSWERED_GRACE_TIME / 1000, sendQuestEnd);
+    }
 }
 
 /** Scores the latest answer of each player once the question is over. */
@@ -188,12 +245,19 @@ function scoreAnswers() {
     }
 }
 
+/** How each player did, for their phones: {nick: {points, total, place}}. Equal totals share a place. */
+function questionResults() {
+    const totals = players.map((nick) => playerScores[nick] || 0);
+    return Object.fromEntries(players.map((nick, i) => [nick, {
+        points: playerQuestionScores[nick] || 0,
+        total: totals[i],
+        place: totals.filter((total) => total > totals[i]).length + 1
+    }]));
+}
+
 function handleQuestEnded() {
-    if (!questionOpen) {
-        return;
-    }
     questionOpen = false;
-    scoreAnswers();
+    closing = false;
 
     if (questionAudioPlaying) {
         questionAudioPlaying = false;
@@ -204,7 +268,7 @@ function handleQuestEnded() {
     }
 
     displayCorrectAnswer(getQuestion(currentQuestNum));
-    showAnswersPie();
+    showAnswerChart(getQuestion(currentQuestNum));
     currentQuestNum++;
     preloadQuestion(currentQuestNum); // while the answers and scores are shown
 
@@ -224,12 +288,75 @@ function handleShowScores() {
 function handleQuizEnd() {
     quizOver = true;
     displayScoreBoard(false);
-    setTimeout(() => {
+    startActionTimer(SHOW_QUESTION_SCORE_TIME, () => {
+        hide(pauseButton);
+        hide($('#nextButton'));
         fadeOutScores().then(() => {
             displayScoreBoard(true);
             stopGameMusic();
         });
-    }, SHOW_QUESTION_SCORE_TIME * 1000);
+    });
+}
+
+// CONTROLS
+
+/** Pauses or resumes the game: the countdown, the progress bar, the audio and, on phones, answering. */
+function togglePause() {
+    if (!timer && !paused) {
+        return; // between steps, e.g. while the scores fade out
+    }
+    paused = !paused;
+    pauseButton.setAttribute('aria-pressed', String(paused));
+    $('#pausedBanner').hidden = !paused;
+    if (questionOpen) {
+        send({action: paused ? 'pause' : 'resume'});
+    }
+    if (paused) {
+        timer?.pause();
+        progressBar.pause();
+        for (const audio of [questionAudio, gameAudio]) {
+            audio.dataset.wasPlaying = String(!audio.paused);
+            audio.pause();
+        }
+    } else {
+        timer?.resume();
+        progressBar.resume();
+        for (const audio of [questionAudio, gameAudio]) {
+            if (audio.dataset.wasPlaying === 'true') {
+                audio.play().catch(console.error);
+            }
+        }
+    }
+}
+
+/** Goes on to the next step at once: closes the question, or leaves the answers or scores. */
+function next() {
+    if (!timer) {
+        return;
+    }
+    if (paused) {
+        togglePause();
+    }
+    timer.finish();
+}
+
+function setMuted(muted) {
+    questionAudio.muted = muted;
+    gameAudio.muted = muted;
+    muteButton.setAttribute('aria-pressed', String(muted));
+    try {
+        localStorage.setItem(MUTED_KEY, muted ? '1' : '');
+    } catch {
+        // storage unavailable; muted for this page only
+    }
+}
+
+function loadMuted() {
+    try {
+        return localStorage.getItem(MUTED_KEY) === '1';
+    } catch {
+        return false;
+    }
 }
 
 // DISPLAY
@@ -275,7 +402,7 @@ function displayQuestionPanel(question) {
     }
 
     displayAnswerGrid(question);
-    progressBar.start();
+    progressBar.start(questionTime * 1000);
 }
 
 function displayAnswerGrid(question) {
@@ -287,19 +414,18 @@ function displayAnswerGrid(question) {
         const el = answerEls[color];
         el.hidden = !question[color];
         el.querySelector('span').textContent = question[color] || '';
-        fadeOpacity(el, 1, 200);
+        el.classList.remove('dimmed');
     }
 
-    hide($('.pieContainer'));
+    hide($('#answerChart'));
     show($('.answerCount'));
     $('.answerCount span').textContent = '0';
 }
 
+/** Tones down the wrong answers; their text stays readable. */
 function displayCorrectAnswer(question) {
     for (const color of COLORS) {
-        if (color !== question.answer) {
-            fadeOpacity(answerEls[color], 0.2, 400);
-        }
+        answerEls[color].classList.toggle('dimmed', color !== question.answer);
     }
 }
 
@@ -352,46 +478,57 @@ function fadeOutScores() {
         .then(() => $('#scoresPlayers > ul').replaceChildren());
 }
 
-function showAnswersPie() {
-    const answered = totalAnswers();
-    const counts = {...answerCounts(), none: Math.max(players.length, answered) - answered};
-    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+/** A bar per answer with how many picked it; the right one is ticked. */
+function showAnswerChart(question) {
+    const counts = answerCounts();
+    const most = Math.max(1, ...Object.values(counts));
 
     hide($('#questionImage'));
-    imageRequest++; // a late image must not cover the pie
+    imageRequest++; // a late image must not cover the chart
 
-    // pie as a conic-gradient
-    let offset = 0;
-    const stops = [];
-    for (const [key, count] of Object.entries(counts)) {
-        if (count > 0) {
-            const end = offset + count / total * 100;
-            stops.push(`${PIE_COLORS[key]} ${offset}% ${end}%`);
-            offset = end;
+    const bars = COLORS.filter((color) => question[color]).map((color) => {
+        const correct = color === question.answer;
+        const li = document.createElement('li');
+        li.className = `bar-${color}`;
+        li.classList.toggle('correct', correct);
+        li.style.setProperty('--share', String(counts[color] / most));
+
+        const count = document.createElement('span');
+        count.className = 'barCount';
+        count.textContent = String(counts[color]);
+        const bar = document.createElement('span');
+        bar.className = 'bar';
+        bar.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span');
+        label.className = 'barLabel';
+        label.innerHTML = `<svg aria-hidden="true" focusable="false"><use href="#shape-${color}"/></svg>`;
+        const text = document.createElement('span');
+        text.className = 'visually-hidden';
+        text.textContent = `${SHAPES[color]}: ${question[color]}${correct ? ', the right answer' : ''}`;
+        label.append(text);
+        if (correct) {
+            const tick = document.createElement('span');
+            tick.className = 'barTick';
+            tick.setAttribute('aria-hidden', 'true');
+            tick.textContent = '✓';
+            label.append(tick);
         }
-    }
-    const pie = $('.pie');
-    pie.style.background = stops.length ? `conic-gradient(${stops.join(', ')})` : PIE_COLORS.none;
-    // restart the "bake" animation
-    pie.classList.remove('baked');
-    void pie.offsetWidth;
-    pie.classList.add('baked');
+        li.append(count, bar, label);
+        return li;
+    });
 
-    const legend = $('.legend');
-    legend.replaceChildren(...Object.entries(counts)
-        .filter(([, count]) => count > 0)
-        .map(([key, count]) => {
-            const li = document.createElement('li');
-            li.style.borderColor = PIE_COLORS[key];
-            const label = document.createElement('em');
-            label.textContent = PIE_LABELS[key];
-            const value = document.createElement('span');
-            value.textContent = String(count);
-            li.append(label, value);
-            return li;
-        }));
-
-    show($('.pieContainer'));
+    const chart = $('#answerChart');
+    $('ul', chart).replaceChildren(...bars);
+    const answered = totalAnswers();
+    const everyone = Math.max(players.length, answered);
+    $('figcaption', chart).textContent = answered === everyone
+        ? `Everyone answered`
+        : `${answered} of ${everyone} answered`;
+    // restart the bars' animation
+    chart.classList.remove('grown');
+    void chart.offsetWidth;
+    chart.classList.add('grown');
+    show(chart);
 }
 
 /** Fetches a question image's URL and the image itself, once per shown size. */
@@ -499,7 +636,8 @@ function sendQuestEnd() {
         return;
     }
     progressBar.reset();
-    send({action: 'questEnd', correctAnswer: getQuestion(currentQuestNum).answer});
+    scoreAnswers();
+    send({action: 'questEnd', correctAnswer: getQuestion(currentQuestNum).answer, results: questionResults()});
     handleQuestEnded();
 }
 
@@ -509,7 +647,8 @@ function sendShowScores() {
 }
 
 function sendQuizEnd() {
-    send({action: 'quizEnd', scores: playerScores});
+    // everyone who played, also those who never scored
+    send({action: 'quizEnd', scores: Object.fromEntries(players.map((nick) => [nick, playerScores[nick] || 0]))});
     handleQuizEnd();
 }
 
@@ -540,23 +679,43 @@ function easeInOutCubic(t) {
 }
 
 /**
- * Calls action after duration seconds. onTick is called every second before that
- * and may return true to cancel the timer.
+ * Calls action after duration seconds, replacing the running countdown. The countdown can be paused,
+ * resumed and finished early (see togglePause and next).
  */
-function startActionTimer(duration, action, onTick) {
-    let tick = duration;
-    const timerId = setInterval(() => {
-        tick--;
-        if (onTick && tick > 0 && onTick(tick)) {
-            clearInterval(timerId);
-            return;
-        }
-        if (tick === 0) {
-            clearInterval(timerId);
+function startActionTimer(duration, action) {
+    timer?.stop();
+    let remaining = duration * 1000;
+    let startedAt = 0;
+    let timeoutId = null;
+    const self = {
+        pause() {
+            if (timeoutId !== null) {
+                clearTimeout(timeoutId);
+                timeoutId = null;
+                remaining -= performance.now() - startedAt;
+            }
+        },
+        resume() {
+            if (timeoutId === null && timer === self) {
+                startedAt = performance.now();
+                timeoutId = setTimeout(self.finish, Math.max(0, remaining));
+            }
+        },
+        stop() {
+            self.pause();
+            if (timer === self) {
+                timer = null;
+            }
+        },
+        finish() {
+            self.stop();
             action();
         }
-    }, 1000);
-    return timerId;
+    };
+    timer = self;
+    if (!paused) {
+        self.resume();
+    }
 }
 
 function loadGames() {
@@ -591,20 +750,27 @@ function isMoreQuestions() {
     return game.questions.length > currentQuestNum;
 }
 
-function calculateScore(timeUsed) {
-    const questionTime = QUESTION_TRANSITION_TIME * 1000;
-    const timeLeft = questionTime - Math.min(Math.max(timeUsed, 0), questionTime);
-    return Math.ceil((timeLeft / questionTime) * 500) + 500;
+/** Seconds to answer the question: its own time, or the default. */
+function timeToAnswer(question) {
+    const time = Math.round(Number(question.time));
+    return time > 0 ? Math.min(Math.max(time, MIN_QUESTION_TIME), MAX_QUESTION_TIME) : QUESTION_TIME;
 }
 
-function createProgressBar(container, duration) {
+/** 1000 points for an answer right away, down to 500 at the last moment. */
+function calculateScore(timeUsed) {
+    const total = questionTime * 1000;
+    const timeLeft = total - Math.min(Math.max(timeUsed, 0), total);
+    return Math.ceil((timeLeft / total) * 500) + 500;
+}
+
+function createProgressBar(container) {
     const bar = document.createElement('div');
     bar.className = 'progressbar-fill';
     container.append(bar);
 
     let animation;
     return {
-        start() {
+        start(duration) {
             animation?.cancel();
             animation = bar.animate([
                 {width: '0%', backgroundColor: '#51a8fa'},
@@ -613,6 +779,14 @@ function createProgressBar(container, duration) {
         },
         complete() {
             animation?.finish();
+        },
+        pause() {
+            animation?.pause();
+        },
+        resume() {
+            if (animation?.playState === 'paused') {
+                animation.play();
+            }
         },
         reset() {
             animation?.cancel();

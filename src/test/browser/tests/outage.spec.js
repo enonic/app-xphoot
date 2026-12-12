@@ -47,7 +47,7 @@ test('connection loss at awkward moments', async ({browser}) => {
   await m.evaluate(() => __ws.drop());
   await clear();
   await m.clock.runFor(20000);
-  ok('the game moves on while offline', await m.locator('.pieContainer').isVisible());
+  ok('the game moves on while offline', await m.locator('#answerChart').isVisible());
   ok('only the rejoin goes out before the server has the master back', (await sent()).every(x => x.action === 'join'), await sent());
   await m.clock.runFor(6000);
   ok('scores shown while offline', await m.locator('#scoresPanel').isVisible());
@@ -70,7 +70,7 @@ test('connection loss at awkward moments', async ({browser}) => {
   ok('a lost game is reported', await m.locator('#gameLost').isVisible(), await m.textContent('#gameLost'));
   ok('the banner offers a reload', await m.locator('#gameLost button').isVisible());
 
-  // a slow image must not cover the answer pie
+  // a slow image must not cover the answer chart
   const m2 = await b.newPage({viewport: {width: 1280, height: 720}});
   m2.on('pageerror', e => errors.push('master2: ' + e.message));
   await m2.clock.install();
@@ -85,7 +85,7 @@ test('connection loss at awkward moments', async ({browser}) => {
   await m2.evaluate(() => __ws.receive({action: 'playerJoined', nick: 'alice'}));
   await m2.click('#joinStart', {force: true});
   await m2.clock.runFor(21000);
-  ok('pie shown', await m2.locator('.pieContainer').isVisible());
+  ok('chart shown', await m2.locator('#answerChart').isVisible());
   for (let i = 0; i < 20 && !releaseImage; i++) await m2.waitForTimeout(50);
   releaseImage?.();
   await m2.waitForTimeout(300);

@@ -33,14 +33,6 @@ export const getJson = async (url, params = {}) => {
     return response.json();
 };
 
-export const fadeOpacity = (el, to, duration) => {
-    const from = getComputedStyle(el).opacity;
-    el.getAnimations().forEach((a) => a.cancel());
-    el.style.opacity = String(to);
-    return el.animate([{opacity: from}, {opacity: to}], {duration, easing: 'ease-in-out'}).finished
-        .catch(() => undefined);
-};
-
 const volumeFades = new WeakMap();
 
 /** Fades the volume of an audio element. Resolves when done, or never if superseded by another fade. */

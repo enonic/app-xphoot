@@ -75,10 +75,10 @@
     <div id="questionHeader">
         <h1 id="questionText"></h1>
         <img id="questionImage" alt="" hidden/>
-        <div class="pieContainer" hidden>
-            <div class="pieID pie"></div>
-            <ul class="pieID legend"></ul>
-        </div>
+        <figure id="answerChart" hidden>
+            <ul></ul>
+            <figcaption></figcaption>
+        </figure>
 
         <div id="questionBottom">
             <div class="answerCount" hidden>
@@ -116,7 +116,16 @@
     </div>
 </div>
 
+<!-- Game controls, also on the keyboard: P pauses, N goes on to the next step, M mutes -->
+<div id="hostControls" role="toolbar" aria-label="Game controls" hidden>
+    <button type="button" id="pauseButton" aria-keyshortcuts="P" aria-pressed="false">Pause</button>
+    <button type="button" id="nextButton" aria-keyshortcuts="N">Next</button>
+    <button type="button" id="muteButton" aria-keyshortcuts="M" aria-pressed="false">Mute</button>
+</div>
+<p id="pausedBanner" role="status" hidden>Paused</p>
+
 </main>
+
 
 <div id="gameLost" role="alert" hidden>
     <p>This game is no longer on the server, so players cannot reach it. Reload to start a new game.</p>

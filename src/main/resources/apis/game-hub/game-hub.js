@@ -6,7 +6,7 @@ const http = require('/lib/xphoot/http');
 const siteLib = require('/lib/xphoot/site');
 
 // Messages the host sends to drive the game; forwarded to everyone in the game
-const HOST_ACTIONS = ['questBegin', 'questEnd', 'showScores', 'quizEnd'];
+const HOST_ACTIONS = ['questBegin', 'questEnd', 'pause', 'resume', 'showScores', 'quizEnd'];
 
 const ANSWERS = ['red', 'blue', 'green', 'yellow'];
 
@@ -68,6 +68,9 @@ const handleMessage = (event) => {
     case 'playerAnswer':
         playerAnswer(event, message);
         return;
+    case 'removePlayer':
+        removePlayer(event, message);
+        return;
     case 'ping':
         // lets clients find out that a connection silently died, e.g. while a phone slept
         sendToClient(getId(event), {action: 'pong'});
@@ -128,6 +131,10 @@ const joinPlayer = (event, message) => {
     }
 
     const player = games.addPlayer(pin, sessionId, nick, toKey(message.reconnectId));
+    if (player.error === 'removed') {
+        sendToClient(sessionId, {action: 'joinAck', error: 'Removed from the game by the host', errorType: 'removed'});
+        return;
+    }
     if (player.error === 'wrongPin') {
         sendToClient(sessionId, {action: 'joinAck', error: `Game with pin [${pin}] not found`, errorType: 'wrongPin'});
         return;
@@ -151,7 +158,8 @@ const joinPlayer = (event, message) => {
 
 /**
  * Sends a player what it missed while away (phones drop the connection when the screen locks):
- * the open question, with the time already gone, or the last result or the final scores.
+ * the open question, with the time already gone and whether it is paused, or the last result or the
+ * final scores.
  */
 const catchUp = (sessionId, pin, {game, reconnect}) => {
     const {current} = game;
@@ -160,10 +168,16 @@ const catchUp = (sessionId, pin, {game, reconnect}) => {
     } else if (current && current.correctAnswer === null) {
         sendToClient(sessionId, {
             action: 'questBegin', pin, number: current.number, question: current.question,
-            elapsed: Math.max(0, Date.now() - current.startedAt)
+            elapsed: Math.max(0, (current.pausedAt || Date.now()) - current.startedAt)
         });
+        if (current.pausedAt) {
+            sendToClient(sessionId, {action: 'pause', pin, number: current.number});
+        }
     } else if (current && reconnect) {
-        sendToClient(sessionId, {action: 'questEnd', pin, number: current.number, correctAnswer: current.correctAnswer});
+        sendToClient(sessionId, {
+            action: 'questEnd', pin, number: current.number, correctAnswer: current.correctAnswer,
+            results: current.results ?? undefined
+        });
     }
 };
 
@@ -200,7 +214,14 @@ const fromHost = (event, message) => {
     if (message.action === 'questBegin') {
         message.number = games.beginQuestion(pin, message.question, toQuestionNumber(message.number))?.number;
     } else if (message.action === 'questEnd') {
-        message.number = games.endQuestion(pin, toKey(message.correctAnswer))?.number;
+        message.results = validResults(pin, message.results);
+        message.number = games.endQuestion(pin, toKey(message.correctAnswer), message.results)?.number;
+    } else if (message.action === 'pause' || message.action === 'resume') {
+        const question = message.action === 'pause' ? games.pauseQuestion(pin) : games.resumeQuestion(pin);
+        if (!question) {
+            return; // no open question, or already in that state
+        }
+        message.number = question.number;
     }
     if (message.action !== 'quizEnd') {
         webSocketLib.sendToGroup(pin, JSON.stringify(message));
@@ -215,6 +236,19 @@ const fromHost = (event, message) => {
     const gameId = games.end(pin, scores);
     if (gameId) {
         saveResults(event, gameId, players);
+    }
+};
+
+/** The host removes a player from the lobby, e.g. for an unfitting nick. */
+const removePlayer = (event, message) => {
+    const pin = toKey(message.pin);
+    if (!pin || games.getHost(pin) !== getId(event)) {
+        return;
+    }
+    const removed = games.removePlayer(pin, String(message.nick));
+    if (removed?.sessionId) {
+        sendToClient(removed.sessionId, {action: 'removed', pin});
+        webSocketLib.removeFromGroup(pin, removed.sessionId);
     }
 };
 
@@ -239,6 +273,25 @@ const validScores = (pin, scores) => {
         .filter(({nick, score}) => nicks.includes(nick) && Number.isFinite(score) && score >= 0)
         .map(({nick, score}) => ({nick, score: Math.round(score)}))
         .sort((a, b) => b.score - a.score);
+};
+
+/** How each joined player did on a question, as {nick: {points, total, place}} with whole numbers. */
+const validResults = (pin, results) => {
+    if (!results || typeof results !== 'object') {
+        return undefined;
+    }
+    const nicks = games.getNicks(pin);
+    const count = (value, min) => {
+        const number = Math.round(Number(value));
+        return Number.isFinite(number) && number >= min ? number : null;
+    };
+    // fromEntries, so any nick (also "__proto__") is a key of its own
+    return Object.fromEntries(nicks
+        .map((nick) => {
+            const result = Object.hasOwn(results, nick) ? results[nick] : null;
+            return [nick, {points: count(result?.points, 0), total: count(result?.total, 0), place: count(result?.place, 1)}];
+        })
+        .filter(([, {points, total, place}]) => points !== null && total !== null && place !== null));
 };
 
 /** Stores the results as a published gameResult in the results folder of the game's site. */

@@ -207,3 +207,75 @@ exports.testHostPin = () => {
     out = msg('h3', {action: 'join', role: 'host', gameId: 'g1', hostPin: 's3cret'}, data);
     ok(sent(out, 'h3')[0].game, 'no lockout: the right PIN works after many wrong ones', out);
 };
+
+exports.testRemovePlayer = () => {
+    drain();
+    const pin = hostGame('r-host');
+    msg('r-alice', {action: 'join', role: 'player', nick: 'alice', pin});
+    msg('r-troll', {action: 'join', role: 'player', nick: 'troll', pin});
+
+    let out = msg('r-alice', {action: 'removePlayer', pin, nick: 'troll'});
+    ok(out.length === 0 && gamesMap().get(pin).nicks.includes('troll'), 'only the host can remove a player', out);
+
+    out = msg('r-host', {action: 'removePlayer', pin, nick: 'troll'});
+    ok(sent(out, 'r-troll')[0]?.action === 'removed', 'the removed player is told', out);
+    ok(out.some((e) => e.ws === 'removeFromGroup' && e.id === 'r-troll'), 'and leaves the game group', out);
+    ok(!gamesMap().get(pin).nicks.includes('troll'), 'the nick is no longer in the game', gamesMap().get(pin));
+
+    out = msg('r-troll', {action: 'playerAnswer', pin, answer: 'red'});
+    ok(sent(out, 'r-host').length === 0, 'a removed session cannot answer', out);
+    out = msg('r-troll2', {action: 'join', role: 'player', nick: 'troll', pin, reconnectId: 'r-troll'});
+    ok(sent(out, 'r-troll2')[0]?.errorType === 'removed', 'nor rejoin with its old session', out);
+    out = msg('r-new', {action: 'join', role: 'player', nick: 'troll', pin});
+    ok(sent(out, 'r-new')[0]?.nick === 'troll', 'the nick is free for someone else', out);
+
+    msg('r-host', {action: 'questBegin', pin, number: 1, question: {question: 'Q', red: 'A', blue: 'B'}});
+    out = msg('r-host', {action: 'removePlayer', pin, nick: 'alice'});
+    ok(out.length === 0 && gamesMap().get(pin).nicks.includes('alice'), 'no removing once the game has started', out);
+};
+
+exports.testPauseAndResults = () => {
+    drain();
+    const pin = hostGame('z-host');
+    msg('z-alice', {action: 'join', role: 'player', nick: 'alice', pin});
+    msg('z-host', {action: 'questBegin', pin, number: 1, question: {question: 'Q', red: 'A', blue: 'B'}});
+    questionStartedAgo(pin, 4000);
+
+    let out = msg('z-alice', {action: 'pause', pin});
+    ok(out.length === 0, 'only the host pauses', out);
+    out = msg('z-host', {action: 'pause', pin});
+    ok(grouped(out)[0]?.msg.action === 'pause' && grouped(out)[0].msg.number === 1, 'the pause goes to the phones', out);
+    out = msg('z-host', {action: 'pause', pin});
+    ok(out.length === 0, 'pausing twice sends nothing', out);
+
+    out = msg('z-alice', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 100});
+    ok(sent(out, 'z-host').length === 0, 'no answers while paused', out);
+
+    // a phone back while paused gets the question, the time gone before the pause, and the pause
+    out = msg('z-alice2', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'z-alice'});
+    const begin = sent(out, 'z-alice2').find((m) => m.action === 'questBegin');
+    ok(begin && begin.elapsed >= 4000 && begin.elapsed < 4500, 'catch-up counts the time up to the pause', begin);
+    ok(sent(out, 'z-alice2').some((m) => m.action === 'pause'), 'and says it is paused', out);
+
+    // 30 s paused: the clock moves on from where it stopped
+    gamesMap().modify({key: pin, ttlSeconds: 21600, func: (game) => ({
+        ...game, current: {...game.current, pausedAt: game.current.pausedAt - 30000, startedAt: game.current.startedAt - 30000}
+    })});
+    out = msg('z-host', {action: 'resume', pin});
+    ok(grouped(out)[0]?.msg.action === 'resume', 'the resume goes to the phones', out);
+    out = msg('z-alice2', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 999999});
+    const answer = sent(out, 'z-host')[0];
+    ok(answer && answer.timeUsed >= 4000 && answer.timeUsed < 4500, 'the paused time does not count', answer);
+
+    out = msg('z-host', {action: 'questEnd', pin, correctAnswer: 'red', results: {
+        alice: {points: 799.6, total: 799.6, place: 1}, ghost: {points: 5, total: 5, place: 1}, ['__proto__']: {points: 1}
+    }});
+    const end = grouped(out)[0]?.msg;
+    ok(JSON.stringify(end?.results) === '{"alice":{"points":800,"total":800,"place":1}}',
+        'results go to the phones, for joined players only, rounded', end);
+    out = msg('z-host', {action: 'questEnd', pin, correctAnswer: 'red', results: {alice: {points: -1, total: 'x', place: 0}}});
+    ok(JSON.stringify(grouped(out)[0]?.msg.results) === '{}', 'invalid results are dropped', out);
+
+    out = msg('z-alice3', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'z-alice2'});
+    ok(sent(out, 'z-alice3').find((m) => m.action === 'questEnd')?.results !== undefined, 'a phone back later gets the results', out);
+};

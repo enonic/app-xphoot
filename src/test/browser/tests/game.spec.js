@@ -30,12 +30,24 @@ test('host runs a game from joining to the final scoreboard', async ({browser}) 
     await server.receive({action: 'playerAnswer', nick: 'bob', answer: 'red', timeUsed: 5000, number: 1});
     await expect(host.locator('.answerCount span')).toHaveText('2');
 
-    // everyone answered: noticed within a second, then a 2 s grace period to change answers
-    await host.clock.runFor(3100);
-    expect(await server.last()).toMatchObject({action: 'questEnd', correctAnswer: 'blue'});
+    // everyone answered: a 2 s grace period to change answers
+    await host.clock.runFor(1900);
+    expect((await server.last()).action).toBe('questBegin');
+    await host.clock.runFor(200);
+    expect(await server.last()).toMatchObject({
+        action: 'questEnd', correctAnswer: 'blue',
+        results: {alice: {points: 925, total: 925, place: 1}, bob: {points: 0, total: 0, place: 2}}
+    });
     await host.clock.runFor(1200);
-    await expect(host.locator('.legend')).toContainText('Red1');
-    await expect(host.locator('.legend')).toContainText('Blue1');
+    const bars = host.locator('#answerChart li');
+    await expect(bars).toHaveCount(4);
+    await expect(bars.nth(0)).toHaveClass('bar-red');
+    await expect(bars.nth(0).locator('.barCount')).toHaveText('1');
+    await expect(bars.nth(1)).toHaveClass('bar-blue correct');
+    await expect(bars.nth(1).locator('.barCount')).toHaveText('1');
+    await expect(bars.nth(1)).toContainText('the right answer');
+    await expect(bars.nth(2).locator('.barCount')).toHaveText('0');
+    await expect(host.locator('#answerChart figcaption')).toHaveText('Everyone answered');
 
     await host.clock.runFor(6100);
     expect(await server.last()).toMatchObject({action: 'showScores'});
@@ -90,8 +102,13 @@ test('player joins, answers and sees the result', async ({browser}) => {
     await player.click('#answerRed', {force: true});
     expect(await server.count() - before, 'one tap sends one answer; changing needs the change button').toBe(1);
     expect(await server.last()).toMatchObject({action: 'playerAnswer', answer: 'blue', pin: '12345', nick: 'alice'});
-    await server.receive({action: 'questEnd', number: 2, correctAnswer: 'blue'});
+    await server.receive({
+        action: 'questEnd', number: 2, correctAnswer: 'blue',
+        results: {alice: {points: 600, total: 600, place: 2}, bob: {points: 900, total: 900, place: 1}}
+    });
     await expect(player.locator('#correctAnswerPanel')).toBeVisible();
+    await expect(player.locator('#correctAnswerPanel .result-points')).toHaveText('+600 points');
+    await expect(player.locator('#correctAnswerPanel .result-place')).toHaveText('2nd place, 600 points');
 
     await server.receive({action: 'quizEnd', scores: {bob: 900, alice: 600}});
     await expect(player.locator('#playerPos')).toHaveText('2nd place of 2');

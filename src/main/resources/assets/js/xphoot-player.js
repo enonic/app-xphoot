@@ -24,6 +24,7 @@ let currentQuestion, currentAnswer, answerTime, startTime;
 // Numbers of the question on screen and of the last result shown (the host numbers them from 1)
 let questionNumber = null, resultNumber = null;
 let acceptingAnswers = false;
+let paused = false, pausedAt = 0; // the host paused the open question
 let answerUnsent = false; // the answer was picked while the connection was down
 let currentPanel = null;
 let wasDisconnected = false;
@@ -62,6 +63,9 @@ const socket = createSocket(data.wsUrl, {
         joinAck: handleJoined,
         questBegin: handleQuestionBegin,
         questEnd: handleQuestionEnded,
+        pause: handlePause,
+        resume: handleResume,
+        removed: handleRemoved,
         quizEnd: (msg) => handleQuizEnd(msg.scores)
     }
 });
@@ -147,7 +151,11 @@ function handleJoined(msg) {
             clearSession();
             showJoinPanel();
         }
-        if (msg.errorType === 'wrongNick') {
+        if (msg.errorType === 'removed') {
+            clearSession();
+            showJoinPanel();
+            showRemoved();
+        } else if (msg.errorType === 'wrongNick') {
             showJoinError(nickInput, 'That nickname is taken in this game. Try another one.');
         } else {
             showJoinError(pinInput, 'No game found with that PIN. Check the big screen and try again.');
@@ -174,6 +182,19 @@ function handleJoined(msg) {
     showPanel($('#readyPanel'));
 }
 
+/** The host took this player out of the game, e.g. for its nick. Joining again is up to them. */
+function handleRemoved() {
+    clearSession();
+    nickInput.value = '';
+    showJoinPanel();
+    showRemoved();
+}
+
+function showRemoved() {
+    message.textContent = 'The host removed you from the game. You can join again with another nickname.';
+    nickInput.focus();
+}
+
 /** A new question, or the open one sent again after reconnecting (with the time already gone). */
 function handleQuestionBegin({question, number = null, elapsed = 0}) {
     if (number !== null && number === questionNumber) {
@@ -182,6 +203,7 @@ function handleQuestionBegin({question, number = null, elapsed = 0}) {
     questionNumber = number;
     currentAnswer = null;
     answerUnsent = false;
+    paused = false;
     currentQuestion = question;
 
     $('#questionText').textContent = question.question || 'Pick an answer';
@@ -202,8 +224,41 @@ function handleQuestionBegin({question, number = null, elapsed = 0}) {
     startTime = performance.now() - elapsed;
 }
 
+/** The host paused the question: answers wait, and the clock stops. */
+function handlePause({number = null}) {
+    if (paused || currentPanel !== $('#questStartPanel') || (number !== null && number !== questionNumber)) {
+        return;
+    }
+    paused = true;
+    pausedAt = performance.now();
+    answerGrid.classList.add('paused');
+    changeButton.hidden = true;
+    for (const color of COLORS) {
+        answerEls[color].setAttribute('aria-disabled', 'true');
+    }
+    setStatus('Paused by the host');
+}
+
+function handleResume({number = null}) {
+    if (!paused || (number !== null && number !== questionNumber)) {
+        return;
+    }
+    paused = false;
+    startTime += performance.now() - pausedAt; // the time paused does not count
+    answerGrid.classList.remove('paused');
+    if (currentAnswer && !acceptingAnswers) {
+        lockAnswers();
+        setStatus('Answer sent. Waiting for the others…', `You answered ${describeAnswer(currentAnswer)}.`);
+    } else {
+        for (const color of COLORS) {
+            answerEls[color].removeAttribute('aria-disabled');
+        }
+        setStatus(currentAnswer ? 'Pick a new answer. Yours stays until you do.' : '');
+    }
+}
+
 function handlePlayerAnswered(color) {
-    if (!acceptingAnswers) {
+    if (!acceptingAnswers || paused) {
         return;
     }
     acceptingAnswers = false;
@@ -234,7 +289,7 @@ function lockAnswers() {
 
 /** Lets the player pick again; the previous answer stands until another one is picked. */
 function reopenAnswers() {
-    if (!currentAnswer || currentPanel !== $('#questStartPanel')) {
+    if (!currentAnswer || paused || currentPanel !== $('#questStartPanel')) {
         return;
     }
     acceptingAnswers = true;
@@ -248,12 +303,14 @@ function reopenAnswers() {
     answerEls[currentAnswer].focus();
 }
 
-function handleQuestionEnded({correctAnswer, number = null}) {
+function handleQuestionEnded({correctAnswer, number = null, results}) {
     if (number !== null && number === resultNumber) {
         return; // result already shown
     }
     resultNumber = number;
     acceptingAnswers = false;
+    paused = false;
+    answerGrid.classList.remove('paused');
     changeButton.hidden = true;
 
     if ((number !== null && number !== questionNumber) || answerUnsent) {
@@ -271,7 +328,23 @@ function handleQuestionEnded({correctAnswer, number = null}) {
             : `Time ran out. The right answer was ${describeAnswer(correctAnswer)}.`;
     }
     $('.result-detail', panel).textContent = detail;
+    showStanding(panel, results?.[playerNick], results ? Object.keys(results).length : 0);
     showPanel(panel);
+}
+
+/** Points for the question and the place so far, as the host scored them. */
+function showStanding(panel, result, players) {
+    const points = $('.result-points', panel);
+    const place = $('.result-place', panel);
+    if (!result) {
+        points.textContent = '';
+        place.textContent = '';
+        return;
+    }
+    points.textContent = result.points > 0 ? `+${result.points} points` : 'No points this time';
+    place.textContent = result.place === 1
+        ? (players > 1 ? 'You are in the lead!' : '')
+        : `${ordinal(result.place)} place, ${result.total} points`;
 }
 
 function handleQuizEnd(scores = {}) {
@@ -357,7 +430,11 @@ function placeText(place, players) {
     if (place === 1) {
         return 'You won!';
     }
-    return `${place}${ordinalSuffix[ordinalRules.select(place)]} place of ${players}`;
+    return `${ordinal(place)} place of ${players}`;
+}
+
+function ordinal(number) {
+    return `${number}${ordinalSuffix[ordinalRules.select(number)]}`;
 }
 
 function setConnectionStatus(text) {
