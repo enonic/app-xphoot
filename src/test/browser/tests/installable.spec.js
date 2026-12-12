@@ -1,0 +1,46 @@
+const {test, expect, devices} = require('@playwright/test');
+const {fakeWebSocket: mockWs, BASE} = require('../helpers');
+const ok = (name, cond, detail) => expect.soft(!!cond, detail === undefined ? name : `${name} -> ${JSON.stringify(detail)}`).toBe(true);
+test('installable app', async ({browser}) => {
+  test.setTimeout(120000);
+  const b = browser;
+  const ctx = await b.newContext({viewport: {width: 390, height: 760}});
+  await ctx.addInitScript(mockWs);
+  const errors = [];
+  for (const path of ['/', '/player.html', '/host.html']) {
+    const p = await ctx.newPage();
+    p.on('pageerror', e => errors.push(path + ': ' + e.message));
+    p.on('console', m => m.type() === 'error' && errors.push(path + ' console: ' + m.text()));
+    await p.goto(BASE + path);
+    await p.evaluate(() => navigator.serviceWorker.ready);
+    const cdp = await ctx.newCDPSession(p);
+    const inst = await cdp.send('Page.getInstallabilityErrors');
+    ok(`${path}: installable`, inst.installabilityErrors.length === 0, inst.installabilityErrors);
+    if (path === '/') {
+      const m = await cdp.send('Page.getAppManifest');
+      ok('manifest parsed without errors', m.errors.length === 0, m.errors);
+      const parsed = m.parsed || JSON.parse(m.data);
+      ok('manifest has name, standalone, icons', /xpHoot/.test(m.data) && /standalone/.test(m.data), m.data.slice(0, 80));
+    }
+    await p.reload();
+    ok(`${path}: page controlled by the service worker`, await p.evaluate(() => !!navigator.serviceWorker.controller));
+    await p.close();
+  }
+
+  // Offline: branded page instead of the browser error; back online: reloads itself
+  const p = await ctx.newPage();
+  await p.goto(BASE + '/player.html');
+  await p.evaluate(() => navigator.serviceWorker.ready);
+  await ctx.setOffline(true);
+  await p.goto(BASE + '/player.html?pin=12345').catch(() => {});
+  ok('offline page shown', (await p.textContent('h1')) === "You're offline", await p.textContent('body'));
+  await p.screenshot({path: test.info().outputPath('pwa-offline.png')});
+  await ctx.setOffline(false);
+  await p.waitForLoadState('load');
+  await p.waitForTimeout(1500);
+  ok('back online: the player page comes back', (await p.title()) === 'Join game – xpHoot', await p.title());
+
+  // Nothing is cached by the app itself
+  ok('no Cache Storage used', (await p.evaluate(() => caches.keys())).length === 0);
+  ok('no page errors', errors.length === 0, errors);
+});

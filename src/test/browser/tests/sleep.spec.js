@@ -1,0 +1,67 @@
+const {test, expect, devices} = require('@playwright/test');
+const {fakeWebSocket: mockWs, BASE} = require('../helpers');
+const ok = (name, cond, detail) => expect.soft(!!cond, detail === undefined ? name : `${name} -> ${JSON.stringify(detail)}`).toBe(true);
+test('a phone that slept catches up', async ({browser}) => {
+  test.setTimeout(120000);
+  const b = browser;
+  const errors = [];
+  const q = await b.newPage({viewport: {width: 390, height: 760}});
+  q.on('pageerror', e => errors.push(e.message));
+  await q.clock.install();
+  await q.addInitScript(mockWs);
+  await q.goto(BASE + '/player.html?pin=12345');
+  await q.clock.runFor(100);
+  const rx = m => q.evaluate(m => __ws.receive(m), m);
+  await q.fill('#nick', 'alice');
+  await q.click('#sendJoin');
+  await rx({action: 'joinAck', pin: '12345', nick: 'alice', sessionId: 's1'});
+  ok('waiting for the game', await q.locator('#readyPanel').isVisible());
+
+  // Phone sleeps: the connection silently dies (no close event); the first question is asked meanwhile
+  await q.evaluate(() => { __ws.dead = true; });
+  await rx({action: 'questBegin', number: 1, question: {question: 'Q1?', red: 'A', blue: 'B'}});
+  ok('question lost while asleep', await q.locator('#readyPanel').isVisible());
+
+  // Screen on again
+  await q.evaluate(() => { __sent.length = 0; document.dispatchEvent(new Event('visibilitychange')); });
+  await q.clock.runFor(5100);
+  ok('dead socket noticed and replaced', await q.evaluate(() => __sockets.length) === 2, await q.evaluate(() => __sockets.length));
+  await q.clock.runFor(100);
+  const rejoin = await q.evaluate(() => __sent.find(m => m.action === 'join'));
+  ok('rejoins as the same player', rejoin && rejoin.reconnectId === 's1' && rejoin.nick === 'alice', rejoin);
+  ok('connection banner shown', /Reconnect/.test(await q.textContent('#connection')), await q.textContent('#connection'));
+
+  await rx({action: 'joinAck', pin: '12345', nick: 'alice', sessionId: 's2'});
+  await rx({action: 'questBegin', number: 1, question: {question: 'Q1?', red: 'A', blue: 'B'}, elapsed: 8000});
+  ok('missed question shown after waking', await q.locator('#questStartPanel').isVisible() && await q.textContent('#questionText') === 'Q1?');
+  await q.clock.runFor(1000);
+  await q.click('#answerBlue', {force: true});
+  const answer = await q.evaluate(() => __sent.find(m => m.action === 'playerAnswer'));
+  ok('answer time counts from the real question start', answer && answer.timeUsed >= 9000 && answer.number === 1, answer);
+
+  await rx({action: 'questBegin', number: 1, question: {question: 'Q1?', red: 'A', blue: 'B'}, elapsed: 9500});
+  ok('same question again does not reset the answer', await q.getAttribute('#answerBlue', 'aria-pressed') === 'true');
+  await rx({action: 'questEnd', number: 1, correctAnswer: 'blue'});
+  ok('result shown', await q.locator('#correctAnswerPanel').isVisible());
+  await rx({action: 'questEnd', number: 1, correctAnswer: 'blue'});
+  ok('duplicate result ignored', await q.locator('#correctAnswerPanel').isVisible());
+
+  // Asleep through a whole question: told it was missed, not "Wrong!"
+  await q.evaluate(() => { __ws.dead = true; });
+  await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await q.clock.runFor(5200);
+  await rx({action: 'joinAck', pin: '12345', nick: 'alice', sessionId: 's3'});
+  await rx({action: 'questEnd', number: 2, correctAnswer: 'red'});
+  ok('missed question is not shown as wrong', await q.locator('#missedPanel').isVisible() && !(await q.locator('#wrongAnswerPanel').isVisible()));
+  ok('focus on the missed heading', await q.evaluate(() => document.activeElement.id) === 'missedTitle');
+
+  // Healthy connection: pings get answered, nothing is replaced
+  const before = await q.evaluate(() => __sockets.length);
+  for (let i = 0; i < 3; i++) {
+    await q.clock.runFor(15000);
+    await rx({action: 'pong'});
+  }
+  ok('live connection kept', await q.evaluate(() => __sockets.length) === before);
+
+  ok('no page errors', errors.length === 0, errors);
+});

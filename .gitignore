@@ -88,3 +88,8 @@ crashlytics-build.properties
 ### Sass ###
 .sass-cache
 *.css.map
+
+### Browser tests ###
+src/test/browser/node_modules/
+src/test/browser/test-results/
+src/test/browser/playwright-report/

@@ -1,0 +1,13 @@
+{
+  "name": "xphoot-browser-tests",
+  "private": true,
+  "description": "Browser tests for the xpHoot pages",
+  "scripts": {
+    "test": "playwright test",
+    "serve": "node server.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "axe-core": "^4.14.1"
+  }
+}

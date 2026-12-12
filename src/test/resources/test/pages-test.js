@@ -1,0 +1,68 @@
+const {drain, fixtures, state, ok} = require('/test/mocks.js');
+
+const render = (controller) => JSON.parse(require(controller).get({}).body);
+
+exports.testHostPage = () => {
+    state.portalSite = fixtures.site;
+    const res = require('/cms/controllers/host/host.js').get({});
+    const {model} = JSON.parse(res.body);
+    const config = JSON.parse(model.config);
+    ok(res.headers['Cache-Control'] === 'private, no-cache', 'host page is revalidated', res.headers);
+    ok(config.wsUrl === 'ws://quiz.example.com/site/xphoot/_/com.enonic.app.xphoot:game-hub', 'host config has the websocket url', config);
+    ok(config.songUrl === '/site/xphoot/_/com.enonic.app.xphoot:song', 'host config has the song url', config);
+    ok(config.games.length === 2 && config.games[0].musicUrl === '/att/snd1' && config.games[1].musicUrl === '', 'host config has the games', config.games);
+    ok(config.hostPinRequired === false, 'no host PIN asked when the site has none', config);
+    ok(model.joinUrl === 'quiz.example.com/site', 'host join url without protocol', model.joinUrl);
+    ok(model.assets.js === '/_/asset/fp/js/xphoot-host.js', 'host assets via lib-asset', model.assets);
+    state.portalSiteConfig = {hostPin: '1234'};
+    ok(JSON.parse(render('/cms/controllers/host/host.js').model.config).hostPinRequired === true, 'host PIN asked when the site has one');
+    ok(!render('/cms/controllers/host/host.js').model.config.includes('1234'), 'the host PIN itself is never sent to the page');
+    state.portalSiteConfig = null;
+    drain();
+};
+
+exports.testPlayerAndFrontPage = () => {
+    state.portalSite = fixtures.site;
+    const res = require('/cms/controllers/player/player.js').get({});
+    ok(res.headers['Cache-Control'] === 'private, no-cache', 'player page is revalidated', res.headers);
+    const {model} = JSON.parse(res.body);
+    ok(Object.keys(JSON.parse(model.config)).join() === 'wsUrl', 'player config has only the websocket url', model);
+    const front = require('/cms/pages/default/default.js').get({});
+    ok(front.headers['Cache-Control'] === 'private, no-cache', 'front page is revalidated');
+    const page = JSON.parse(front.body).model;
+    ok(page.hostUrl === '/xphoot/host' && page.playerUrl === '/xphoot/player', 'front page links', page);
+};
+
+exports.testInstallableApp = () => {
+    state.portalSite = fixtures.site;
+    const mf = require('/cms/controllers/pwa/manifest.js').get({});
+    const manifest = JSON.parse(mf.body);
+    ok(mf.contentType === 'application/manifest+json' && mf.headers['Cache-Control'] === 'private, no-cache', 'manifest type and cache rule', mf);
+    ok(manifest.scope === '/xphoot' && manifest.start_url === '/xphoot' && manifest.id === '/xphoot', 'manifest covers the site', manifest);
+    ok(manifest.display === 'standalone' && manifest.name === 'xpHoot' && manifest.theme_color === '#51a8fa'
+       && manifest.background_color === '#51a8fa', 'manifest is standalone with name and colours', manifest);
+    ok(manifest.icons.length === 3 && manifest.icons[0].src === '/_/asset/fp/img/icon.svg' && manifest.icons[1].purpose === 'maskable'
+       && manifest.icons[2].src === '/_/asset/fp/img/apple-touch-icon.png', 'manifest icons come from lib-asset', manifest.icons);
+    ok(manifest.shortcuts.map((s) => s.url).join() === '/xphoot/player,/xphoot/host', 'manifest shortcuts to join and host', manifest.shortcuts);
+
+    const sw = require('/cms/controllers/pwa/sw.js').get({});
+    ok(sw.contentType === 'text/javascript' && sw.headers['Cache-Control'] === 'private, no-cache', 'service worker is javascript, revalidated', sw.headers);
+    ok(sw.headers['Service-Worker-Allowed'] === '/xphoot', 'service worker may cover the front page', sw.headers);
+    ok(sw.body.includes("addEventListener('fetch'") && !sw.body.includes('caches.'), 'service worker source is served, without caching', sw.body.length);
+    const pwa = render('/cms/controllers/player/player.js').model.pwa;
+    ok(pwa.manifestUrl === '/xphoot/manifest.webmanifest' && pwa.swUrl === '/xphoot/sw.js' && pwa.swScope === '/xphoot'
+       && pwa.touchIcon === '/_/asset/fp/img/apple-touch-icon.png', 'pages link manifest and worker', pwa);
+
+    state.portalSite = {_id: 's1', _path: '/', type: 'portal:site'};
+    const root = render('/cms/controllers/pwa/manifest.js');
+    ok(root.scope === '/' && root.shortcuts[0].url === '/player', 'site at the root: scope /', root);
+    state.portalSite = fixtures.site;
+};
+
+exports.testSeasonalLogo = () => {
+    const assets = require('/lib/xphoot/assets.js');
+    ok(assets.logo(new Date(2026, 10, 30)) === 'img/logo.svg', 'plain logo in November');
+    ok(assets.logo(new Date(2026, 11, 1)) === 'img/logo-christmas.svg', 'Christmas logo from 1 December');
+    ok(assets.logo(new Date(2026, 11, 31, 23, 59)) === 'img/logo-christmas.svg', 'Christmas logo until 31 December');
+    ok(assets.logo(new Date(2027, 0, 1)) === 'img/logo.svg', 'plain logo from 1 January');
+};
