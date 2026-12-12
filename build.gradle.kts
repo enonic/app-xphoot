@@ -1,0 +1,47 @@
+plugins {
+    `maven-publish`
+    id("com.enonic.defaults") version "2.1.7"
+    id("com.enonic.xp.app")
+}
+
+val xpVersion = providers.gradleProperty("xpVersion").get()
+
+dependencies {
+    include(xplibs.content)
+    include(xplibs.context)
+    include(xplibs.cluster)
+    include(xplibs.project)
+    include(xplibs.export)
+    include(xplibs.grid)
+    include(xplibs.io)
+    include(xplibs.portal)
+    include(xplibs.websocket)
+    include(libs.lib.thymeleaf)
+    include(libs.lib.cache)
+    include(libs.lib.httpClient)
+    include(libs.lib.asset)
+    include(libs.lib.qrcode)
+
+    testImplementation("com.enonic.xp:testing:$xpVersion")
+    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:6.1.3")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.3")
+}
+
+repositories {
+    mavenCentral()
+    xp.enonicRepo("dev")
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+app {
+    // Becomes X-System-Version [8.1,9): GraalJS is available from XP 8.1. The XP libraries follow this version.
+    systemVersion = xpVersion
+    scriptEngine = "GraalJS"
+}
+
+xp {
+    scriptEngines = listOf("GraalJS")
+}
