@@ -42,6 +42,7 @@ interface HostPhrases {
         questionScores: string;
         scoreboard: string;
         finalScoreboard: string;
+        climbed: PluralPhrases;
     };
     shape: Record<Color, string>;
 }
@@ -120,6 +121,9 @@ const SHOW_ANSWERS_TIME = 6;
 const SHOW_QUESTION_SCORE_TIME = 5;
 const SHOW_SCORE_TIME = 7;
 const FADE_OUT_TIME = 2000;
+// The scoreboard first shows the standings before the question, then moves to the new ones
+const STANDINGS_CHANGE_DELAY = 2200; // ms: once the rows are in
+const STANDINGS_CHANGE_TIME = 1200; // ms
 const ALL_ANSWERED_GRACE_TIME = 2000; // ms to change an answer after everyone has answered
 
 const COLORS: Color[] = ['red', 'blue', 'green', 'yellow'];
@@ -144,6 +148,9 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 let playerScores = new Map<string, number>();
 let playerAnswers = new Map<string, PlayerAnswerEntry>(); // nick -> latest {answer, timeUsed}; players may change their answer
 let playerQuestionScores = new Map<string, number>();
+// the totals before the last question, for the scoreboard to start from
+let previousScores = new Map<string, number>();
+let standingsTimer: ReturnType<typeof setTimeout> | undefined;
 let questionOpen = false;
 let questionNumber: number | undefined; // number of the question on screen, from 1
 let quizOver = false;
@@ -357,6 +364,7 @@ function handlePlayerAnswer({nick, answer, timeUsed, number}: PlayerAnswer) {
 
 /** Scores the latest answer of each player once the question is over. */
 function scoreAnswers() {
+    previousScores = new Map(playerScores);
     const correctAnswer = getQuestion(currentQuestNum).answer;
     for (const [nick, {answer, timeUsed}] of playerAnswers) {
         const score = answer === correctAnswer ? calculateScore(timeUsed) : 0;
@@ -554,6 +562,17 @@ function displayCorrectAnswer(question: Question) {
     }
 }
 
+/** A player on the scoreboard: the score shown, and the total before the last question. */
+interface ScoreRow {
+    nick: string;
+    score: number;
+    before: number;
+}
+
+/**
+ * The scores of the last question, or the totals. Once there were totals before, the totals come in
+ * the standings before the question and then move to the new ones (see changeStandings).
+ */
 function displayScoreBoard(showTotalScores: boolean) {
     let title = t.host.questionScores;
     if (showTotalScores) {
@@ -564,36 +583,94 @@ function displayScoreBoard(showTotalScores: boolean) {
     hide($('#questionPanel'));
     show($('#scoresPanel'));
 
+    clearTimeout(standingsTimer);
     const list = $('#scoresPlayers > ul');
     list.replaceChildren();
 
-    const sorted = players
-        .map((nick) => ({
-            nick,
-            score: playerScores.get(nick) || 0,
-            answerScore: playerQuestionScores.get(nick) || 0
-        }))
-        .sort((a, b) => showTotalScores ? b.score - a.score : b.answerScore - a.answerScore);
+    const rows: ScoreRow[] = players.map((nick) => ({
+        nick,
+        score: (showTotalScores ? playerScores.get(nick) : playerQuestionScores.get(nick)) || 0,
+        before: previousScores.get(nick) || 0
+    }));
+    // equal scores keep the order the players joined in
+    const sorted = [...rows].sort((a, b) => b.score - a.score);
+    const changing = showTotalScores && rows.some((row) => row.before > 0)
+        && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const shown = changing ? [...rows].sort((a, b) => b.before - a.before) : sorted;
 
-    sorted.forEach((p, i) => {
+    const items = new Map<string, HTMLLIElement>();
+    shown.forEach((row, i) => {
         const name = document.createElement('span');
-        name.textContent = p.nick;
+        name.textContent = row.nick;
         const value = document.createElement('span');
-        value.textContent = String(showTotalScores ? p.score : p.answerScore);
+        value.textContent = String(changing ? row.before : row.score);
         value.className = 'scoreValue';
 
         const li = document.createElement('li');
         li.append(name, value);
-        li.classList.toggle('scoreWinner', i === 0);
+        li.classList.toggle('scoreWinner', !changing && i === 0);
+        items.set(row.nick, li);
 
         setTimeout(() => {
             list.append(li);
             li.classList.add('fadeIn');
-        }, easeInOutCubic(i / sorted.length) * 1000);
+        }, easeInOutCubic(i / shown.length) * 1000);
+    });
+    if (changing) {
+        standingsTimer = setTimeout(() => changeStandings(list, items, shown, sorted), STANDINGS_CHANGE_DELAY);
+    }
+}
+
+/**
+ * Moves the rows from the standings before the question (shown) to the new ones (sorted): each row
+ * slides to its new place while its total counts up, and players who climbed get a badge.
+ */
+function changeStandings(list: HTMLElement, items: Map<string, HTMLLIElement>, shown: ScoreRow[], sorted: ScoreRow[]) {
+    const tops = new Map([...items].map(([nick, li]) => [nick, li.getBoundingClientRect().top]));
+    for (const li of items.values()) {
+        li.classList.remove('fadeIn'); // a moved element would play it again
+    }
+    list.append(...sorted.map((row) => items.get(row.nick)!));
+
+    sorted.forEach((row, i) => {
+        const li = items.get(row.nick)!;
+        const offset = tops.get(row.nick)! - li.getBoundingClientRect().top;
+        if (offset) {
+            li.animate([{transform: `translateY(${offset}px)`}, {transform: 'none'}],
+                {duration: STANDINGS_CHANGE_TIME, easing: 'ease-in-out'});
+        }
+        countUp(li.querySelector<HTMLElement>('.scoreValue')!, row.before, row.score, STANDINGS_CHANGE_TIME);
+        li.classList.toggle('scoreWinner', i === 0);
+
+        const climbed = shown.indexOf(row) - i;
+        if (climbed > 0) {
+            const badge = document.createElement('span');
+            badge.className = 'rankChange';
+            badge.setAttribute('aria-hidden', 'true');
+            badge.textContent = `▲ ${climbed}`;
+            const text = document.createElement('span');
+            text.className = 'visually-hidden';
+            text.textContent = plural(lang, t.host.climbed, climbed);
+            li.querySelector('span')!.after(badge, text);
+        }
     });
 }
 
+/** Counts the number in element up (or down) from one value to another. */
+function countUp(element: HTMLElement, from: number, to: number, duration: number) {
+    const start = performance.now();
+    const step = (now: number) => {
+        const progress = Math.min(1, (now - start) / duration);
+        element.textContent = String(Math.round(from + (to - from) * easeInOutCubic(progress)));
+        if (progress < 1) {
+            requestAnimationFrame(step);
+        }
+    };
+    requestAnimationFrame(step);
+}
+
 function fadeOutScores() {
+    clearTimeout(standingsTimer);
     const items = $$('#scoresPlayers > ul > li');
     for (const li of items) {
         li.classList.remove('fadeIn', 'scoreWinner');

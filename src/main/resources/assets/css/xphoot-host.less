@@ -704,6 +704,27 @@ select {
 
 .scoreValue {
     float: right;
+    font-variant-numeric: tabular-nums; // the total does not jitter while it counts up
+}
+
+// how many places a player climbed on the scoreboard
+.rankChange {
+    display: inline-block;
+    margin-left: 0.6em;
+    padding: 0 0.45em;
+    border-radius: 1em;
+    background: @ink;
+    color: @white;
+    font-size: 0.6em;
+    vertical-align: middle;
+    animation: rank-change-in 0.4s ease-out;
+}
+
+@keyframes rank-change-in {
+    from {
+        opacity: 0;
+        transform: scale(0.3);
+    }
 }
 
 #scoresPlayers li.scoreWinner {
