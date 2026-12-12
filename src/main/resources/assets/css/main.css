@@ -1,72 +1,84 @@
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
 html {
-    height: 100%;
-    background-color: #fff;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
 }
 
 body {
-    height: 100%;
-    min-height: 100%;
-    width: 100%;
-    font-family: Verdana, Geneva, sans-serif;
-    overflow: hidden;
-    background-color: #51a8fa;
     margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+    background-color: #51a8fa;
+    color: #1a1a1a;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Geneva, Verdana, sans-serif;
+    font-size: 1.125rem;
+}
+
+.siteContent {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
 }
 
 .main-container {
-    position: absolute;
-    top: 50%;
     width: 100%;
-    margin-top: -120px;
-}
-
-.start-panel-element {
-    text-align: center;
-}
-
-.start-panel-element a {
-    pointer-events: none;
-    color: transparent;
-}
-
-.start-panel-element button {
-    pointer-events: auto;
+    max-width: 24rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2rem;
 }
 
 .logo-container {
-    width: 50%;
-    min-width: 300px;
-    margin: 0 auto;
-    padding: 10px;
-    text-align: center;
+    margin: 0;
 }
 
-.main-container img {
+.logo-container img {
+    display: block;
+    width: min(80vw, 22rem);
     height: auto;
-    min-width: 300px;
-    width: 50%;
-    padding-bottom: 35px;
 }
 
-.main-container button {
-    height: 40px;
-    font-size: 26px;
-    width: 50%;
-    min-width: 139px;
-    cursor: pointer;
-    background: #333333;
-    color: lightgoldenrodyellow;
-    -moz-border-radius: 4px;
-    -webkit-border-radius: 4px;
-    border: 1px solid black;
+.button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 3.25rem;
+    padding: 0.5rem 1.5rem;
+    border-radius: 0.75rem;
+    background: #1a1a1a;
+    color: #fafad2;
+    font-size: 1.35rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.button:active {
+    transform: translateY(1px);
+}
+
+a:focus-visible {
+    outline: 3px solid #1a1a1a;
+    outline-offset: 3px;
+}
+
+footer {
+    padding: 1rem 1rem 1.5rem;
+    text-align: center;
 }
 
 .start-master {
-    font-size: 2vh;
-    position: fixed;
-    bottom: 0;
-    width: 100%;
-    padding-bottom: 20px;
-    text-align: center;
-    color: lightgoldenrodyellow;
+    display: inline-block;
+    padding: 0.75rem 1rem; /* comfortable touch target */
+    color: #1a1a1a;
+    font-size: 1rem;
 }

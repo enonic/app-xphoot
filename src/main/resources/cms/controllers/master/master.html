@@ -1,5 +1,5 @@
 <!doctype html>
-<html xmlns:display="http://www.w3.org/1999/xhtml">
+<html lang="en">
 <head>
     <meta charset="utf-8"/>
     <title>XPHoot - Master</title>
@@ -9,13 +9,21 @@
 </head>
 <body class="masterview">
 
+<!-- Same shapes as on the players' phones, so colour is never the only cue -->
+<svg xmlns="http://www.w3.org/2000/svg" class="shape-defs" aria-hidden="true">
+    <symbol id="shape-red" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42"/></symbol>
+    <symbol id="shape-blue" viewBox="0 0 100 100"><rect x="12" y="12" width="76" height="76"/></symbol>
+    <symbol id="shape-green" viewBox="0 0 100 100"><polygon points="50,8 94,88 6,88"/></symbol>
+    <symbol id="shape-yellow" viewBox="0 0 100 100"><polygon points="22,8 50,36 78,8 92,22 64,50 92,78 78,92 50,64 22,92 8,78 36,50 8,22"/></symbol>
+</svg>
+
 <div id="selectPanel">
     <div id="selectPanelLogo">
-        <img data-th-src="${portal.assetUrl({'_path=img/logo.png'})}"/>
+        <img alt="xpHoot (click for full screen)" data-th-src="${portal.assetUrl({'_path=img/logo.png'})}"/>
     </div>
     <div id="selectGame">
         <div>
-            <select name="games" id="games">
+            <select name="games" id="games" aria-label="Game">
                 <option value="" selected="selected">&nbsp;Select a game to start</option>
             </select>
         </div>
@@ -50,7 +58,7 @@
 
     <div id="questionHeader">
         <span id="questionText"></span>
-        <img id="questionImage" data-th-src="${portal.assetUrl({'_path=img/empty.png'})}" style="display:none;"/>
+        <img id="questionImage" alt="" data-th-src="${portal.assetUrl({'_path=img/empty.png'})}" style="display:none;"/>
         <div class="pieContainer" style="display: none;">
             <div class="pieID pie"></div>
             <ul class="pieID legend"></ul>
@@ -67,17 +75,16 @@
     </div>
     <div class="answer-grid-wrapper">
         <div id="answer-grid" class="answer-grid-4">
-            <div id="answerRed" class="answerRed"><img class="answerImage" data-th-src="${portal.assetUrl({'_path=img/circle.png'})}"/>
+            <div id="answerRed" class="answerRed"><svg class="answerImage" aria-hidden="true" focusable="false"><use href="#shape-red"/></svg>
                 <span class="answerText"></span>
             </div>
-            <div id="answerBlue" class="answerBlue"><img class="answerImage" data-th-src="${portal.assetUrl({'_path=img/square.png'})}"/>
+            <div id="answerBlue" class="answerBlue"><svg class="answerImage" aria-hidden="true" focusable="false"><use href="#shape-blue"/></svg>
                 <span class="answerText"></span>
             </div>
-            <div id="answerGreen" class="answerGreen"><img class="answerImage"
-                                                           data-th-src="${portal.assetUrl({'_path=img/triangle.png'})}"/>
+            <div id="answerGreen" class="answerGreen"><svg class="answerImage" aria-hidden="true" focusable="false"><use href="#shape-green"/></svg>
                 <span class="answerText"></span>
             </div>
-            <div id="answerYellow" class="answerYellow"><img class="answerImage" data-th-src="${portal.assetUrl({'_path=img/cross.png'})}"/>
+            <div id="answerYellow" class="answerYellow"><svg class="answerImage" aria-hidden="true" focusable="false"><use href="#shape-yellow"/></svg>
                 <span class="answerText"></span>
             </div>
         </div>

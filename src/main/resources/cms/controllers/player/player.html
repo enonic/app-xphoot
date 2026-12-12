@@ -1,63 +1,100 @@
 <!doctype html>
-<html xmlns:th="http://www.w3.org/1999/xhtml">
+<html lang="en" xmlns:th="http://www.w3.org/1999/xhtml">
 <head>
     <meta charset="utf-8"/>
-    <title>XPHoot - Player</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Join game – xpHoot</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+    <meta name="theme-color" content="#51a8fa"/>
     <link rel="stylesheet" data-th-href="${portal.assetUrl({'_path=css/xphoot-player.css'})}" href="../../../assets/css/xphoot-player.css"
           type="text/css"/>
 </head>
 <body class="playerview">
 
+<!-- Shapes used on the answer buttons, so colour is never the only cue -->
+<svg xmlns="http://www.w3.org/2000/svg" hidden="hidden">
+    <symbol id="shape-red" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42"/></symbol>
+    <symbol id="shape-blue" viewBox="0 0 100 100"><rect x="12" y="12" width="76" height="76"/></symbol>
+    <symbol id="shape-green" viewBox="0 0 100 100"><polygon points="50,8 94,88 6,88"/></symbol>
+    <symbol id="shape-yellow" viewBox="0 0 100 100"><polygon points="22,8 50,36 78,8 92,22 64,50 92,78 78,92 50,64 22,92 8,78 36,50 8,22"/></symbol>
+</svg>
 
-<div id="joinPanel" style="display: none;">
-    <img data-th-src="${portal.assetUrl({'_path=img/logo.png'})}"/>
+<p id="connection" class="connection" role="status" aria-live="polite"></p>
 
-    <fieldset class="joinPanelFields">
-        <div class="joinElement">
-            <input id="pin" type="text" value="" placeholder="PIN" maxlength="5" autocapitalize="off" autocorrect="off"/>
-        </div>
-        <div class="joinElement">
-            <input id="nick" type="text" value="" placeholder="Nick" maxlength="20" autocapitalize="off" autocorrect="off"/>
-        </div>
-        <div class="joinElement">
-            <button type="button" name="send" id="sendJoin">Join</button>
-        </div>
-        <div id="message"></div>
-    </fieldset>
-</div>
+<main>
+    <section id="joinPanel" class="panel join" aria-labelledby="joinTitle" style="display: none;">
+        <img class="logo" alt="" data-th-src="${portal.assetUrl({'_path=img/logo.png'})}"/>
+        <h1 id="joinTitle" class="visually-hidden" tabindex="-1">Join an xpHoot game</h1>
 
-<div id="readyPanel" style="display: none;">
-    <h3>Get ready <span id="readyNick"></span>!</h3>
-</div>
-
-<div id="questStartPanel" style="display: none;">
-    <div class="answer-grid-wrapper">
-        <div id='answer-grid' class="answer-grid-4">
-            <div id="answerRed" class="answerRed"><img class="answerImage" th:src="${portal.assetUrl({'_path=img/circle.png'})}"/></div>
-            <div id="answerBlue" class="answerBlue"><img class="answerImage" th:src="${portal.assetUrl({'_path=img/square.png'})}"/></div>
-            <div id="answerGreen" class="answerGreen"><img class="answerImage" th:src="${portal.assetUrl({'_path=img/triangle.png'})}"/>
+        <form id="joinForm" class="join-form" novalidate="novalidate">
+            <div class="field" id="pinField">
+                <label for="pin">Game PIN</label>
+                <input id="pin" name="pin" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5"
+                       autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next"
+                       aria-describedby="message" required="required"/>
             </div>
-            <div id="answerYellow" class="answerYellow"><img class="answerImage" th:src="${portal.assetUrl({'_path=img/cross.png'})}"/>
+            <div class="field">
+                <label for="nick">Nickname</label>
+                <input id="nick" name="nick" type="text" maxlength="20" autocomplete="nickname"
+                       autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
+                       aria-describedby="message" required="required"/>
             </div>
+            <p id="message" class="message" role="alert"></p>
+            <button type="submit" id="sendJoin" class="primary">Join</button>
+        </form>
+    </section>
+
+    <section id="readyPanel" class="panel status" aria-labelledby="readyTitle" style="display: none;">
+        <h1 id="readyTitle" tabindex="-1">You're in, <span id="readyNick"></span>!</h1>
+        <p id="readyText">Watch the big screen. The first question is coming up.</p>
+    </section>
+
+    <section id="questStartPanel" class="panel question" aria-labelledby="questionText" style="display: none;">
+        <header class="question-header">
+            <h1 id="questionText" tabindex="-1"></h1>
+            <p id="answerStatus" class="answer-status" aria-live="polite"></p>
+        </header>
+        <div id="answer-grid" class="answer-grid answer-grid-4" role="group" aria-labelledby="questionText">
+            <button type="button" id="answerRed" class="answer answerRed" data-color="red">
+                <svg class="shape" aria-hidden="true" focusable="false"><use href="#shape-red"/></svg>
+                <span class="visually-hidden">Circle:</span>
+                <span class="answerText"></span>
+            </button>
+            <button type="button" id="answerBlue" class="answer answerBlue" data-color="blue">
+                <svg class="shape" aria-hidden="true" focusable="false"><use href="#shape-blue"/></svg>
+                <span class="visually-hidden">Square:</span>
+                <span class="answerText"></span>
+            </button>
+            <button type="button" id="answerGreen" class="answer answerGreen" data-color="green">
+                <svg class="shape" aria-hidden="true" focusable="false"><use href="#shape-green"/></svg>
+                <span class="visually-hidden">Triangle:</span>
+                <span class="answerText"></span>
+            </button>
+            <button type="button" id="answerYellow" class="answer answerYellow" data-color="yellow">
+                <svg class="shape" aria-hidden="true" focusable="false"><use href="#shape-yellow"/></svg>
+                <span class="visually-hidden">Cross:</span>
+                <span class="answerText"></span>
+            </button>
         </div>
-    </div>
-</div>
+    </section>
 
-<div id="correctAnswerPanel" style="display: none;">
-    <h3>Correct!</h3>
-</div>
+    <section id="correctAnswerPanel" class="panel result correct" aria-labelledby="correctTitle" style="display: none;">
+        <span class="result-icon" aria-hidden="true">✓</span>
+        <h1 id="correctTitle" tabindex="-1">Correct!</h1>
+        <p class="result-detail"></p>
+    </section>
 
-<div id="wrongAnswerPanel" style="display: none;">
-    <h3>Wrong!</h3>
-</div>
+    <section id="wrongAnswerPanel" class="panel result wrong" aria-labelledby="wrongTitle" style="display: none;">
+        <span class="result-icon" aria-hidden="true">✗</span>
+        <h1 id="wrongTitle" tabindex="-1">Wrong!</h1>
+        <p class="result-detail"></p>
+    </section>
 
-
-<div id="quizEndPanel" style="display: none;">
-    <div id="quizResultText">Game Over!</div>
-    <div id="quizResultPlace"><span id="playerPos"></span></div>
-</div>
-
+    <section id="quizEndPanel" class="panel status" aria-labelledby="quizResultText" style="display: none;">
+        <h1 id="quizResultText" tabindex="-1">Game over!</h1>
+        <p id="playerPos" class="place"></p>
+        <p id="playerScore"></p>
+    </section>
+</main>
 
 <script data-th-src="${portal.serviceUrl({'_service=init', 'r=player'})}" src="#"></script>
 <script type="module" data-th-src="${portal.assetUrl({'_path=js/xphoot-player.js'})}" src="../../../assets/js/xphoot-player.js"></script>

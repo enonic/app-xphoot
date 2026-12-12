@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>XpHoot</title>
+    <title>xpHoot</title>
     <meta charset="utf-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+    <meta name="theme-color" content="#51a8fa"/>
     <link rel="stylesheet" data-th-href="${portal.assetUrl({'_path=css/main.css'})}" href="../../../assets/css/main.css"
           type="text/css"/>
 </head>
@@ -11,18 +12,16 @@
 
 <main class="siteContent">
     <div data-portal-region="main" class="main-container">
-        <div class="logo-container">
-            <img data-th-src="${portal.assetUrl({'_path=img/logo.png'})}"/>
-            <div class="start-panel-element">
-                <a href="#" data-th-href="${playerUrl}">
-                    <button>Join</button>
-                </a>
-            </div>
-        </div>
+        <h1 class="logo-container">
+            <img alt="xpHoot" data-th-src="${portal.assetUrl({'_path=img/logo.png'})}"/>
+        </h1>
+        <a class="button" href="#" data-th-href="${playerUrl}">Join a game</a>
     </div>
 </main>
 
-<a class="start-master" href="#" data-th-href="${masterUrl}">Start a new game</a>
+<footer>
+    <a class="start-master" href="#" data-th-href="${masterUrl}">Host a new game</a>
+</footer>
 
 </body>
 </html>

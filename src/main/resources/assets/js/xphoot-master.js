@@ -10,7 +10,7 @@ const SHOW_SCORE_TIME = 7;
 const FADE_OUT_TIME = 2000;
 
 const COLORS = ['red', 'blue', 'green', 'yellow'];
-const PIE_COLORS = {red: '#B22222', blue: '#51a8fa', green: '#6fc040', yellow: '#cdd422', none: 'grey'};
+const PIE_COLORS = {red: '#b22222', blue: '#1f6fbf', green: '#2e7d32', yellow: '#cdd422', none: 'grey'};
 const PIE_LABELS = {red: 'Red', blue: 'Blue', green: 'Green', yellow: 'Yellow', none: 'No answer'};
 
 const answerEls = {

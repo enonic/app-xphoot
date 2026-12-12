@@ -1,37 +1,54 @@
-import {$, $$, show, hide, showOnly, fadeOpacity, createSocket} from './xphoot-common.js';
+import {$, $$, show, hide, showOnly, createSocket} from './xphoot-common.js';
 
 const data = window.xphoot_data;
 const role = 'player';
 
 const COLORS = ['red', 'blue', 'green', 'yellow'];
-const answerEls = {
-    red: $('#answerRed'),
-    blue: $('#answerBlue'),
-    green: $('#answerGreen'),
-    yellow: $('#answerYellow')
-};
-const panels = $$('#joinPanel, #readyPanel, #questStartPanel, #correctAnswerPanel, #wrongAnswerPanel, #quizEndPanel');
+const SHAPES = {red: 'Circle', blue: 'Square', green: 'Triangle', yellow: 'Cross'};
+const STORAGE_KEY = 'xphoot-player';
+
+const answerEls = Object.fromEntries(COLORS.map((color) => [color, $(`.answer[data-color="${color}"]`)]));
+const panels = $$('main > .panel');
 const pinInput = $('#pin');
 const nickInput = $('#nick');
+const joinButton = $('#sendJoin');
+const message = $('#message');
+const answerGrid = $('#answer-grid');
+const answerStatus = $('#answerStatus');
+const connection = $('#connection');
 
 let gamePin, playerNick, sessionId;
 let currentQuestion, currentAnswer, startTime;
 let acceptingAnswers = false;
+let currentPanel = null;
+let wasDisconnected = false;
 
 // A pin in the URL (e.g. from the QR code on the master screen) leaves only the nick to enter
 const urlPin = new URLSearchParams(location.search).get('pin')?.trim();
 if (urlPin) {
     pinInput.value = urlPin;
-    hide(pinInput.closest('.joinElement'));
+    hide($('#pinField'));
 }
+
+// Mobile browsers often reload tabs that were in the background; rejoin as the same player
+restoreSession();
 
 const socket = createSocket(data.wsUrl, {
     onOpen() {
+        if (wasDisconnected) {
+            setConnectionStatus('Reconnected');
+            setTimeout(() => setConnectionStatus(''), 2000);
+        }
         if (playerNick) {
             sendJoin(playerNick, gamePin, sessionId); // reconnect
-        } else {
-            show($('#joinPanel'));
-            (urlPin ? nickInput : pinInput).focus();
+        } else if (!currentPanel) {
+            showJoinPanel();
+        }
+    },
+    onClose() {
+        if (!wasDisconnected) {
+            wasDisconnected = true;
+            setConnectionStatus('Connection lost. Reconnecting…');
         }
     },
     handlers: {
@@ -42,40 +59,90 @@ const socket = createSocket(data.wsUrl, {
     }
 });
 
-const join = () => sendJoin(nickInput.value, pinInput.value);
-
-$('#sendJoin').addEventListener('click', (e) => {
+$('#joinForm').addEventListener('submit', (e) => {
     e.preventDefault();
     join();
 });
 
+pinInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        nickInput.focus();
+    }
+});
+
 for (const input of [pinInput, nickInput]) {
-    input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-            join();
+    input.addEventListener('input', () => {
+        input.removeAttribute('aria-invalid');
+        if (!$$('[aria-invalid="true"]').length) {
+            message.textContent = '';
         }
     });
-    input.addEventListener('input', () => input.classList.remove('invalid'));
 }
+pinInput.addEventListener('input', () => {
+    pinInput.value = pinInput.value.replace(/\D/g, '');
+});
 
 for (const color of COLORS) {
     answerEls[color].addEventListener('click', () => handlePlayerAnswered(color));
+}
+
+keepScreenAwake();
+
+// JOIN
+
+function join() {
+    const pin = pinInput.value.trim();
+    const nick = nickInput.value.trim();
+
+    if (!/^\d{5}$/.test(pin)) {
+        return showJoinError(pinInput, 'Enter the 5-digit game PIN shown on the big screen.');
+    }
+    if (!nick) {
+        return showJoinError(nickInput, 'Enter a nickname.');
+    }
+    if (!sendJoin(nick, pin)) {
+        message.textContent = 'Not connected to the game server yet. Try again in a moment.';
+        return;
+    }
+    joinButton.disabled = true;
+    joinButton.textContent = 'Joining…';
+}
+
+function showJoinError(input, text) {
+    resetJoinButton();
+    if (input === pinInput) {
+        show($('#pinField'));
+    }
+    input.setAttribute('aria-invalid', 'true');
+    message.textContent = text;
+    input.focus();
+}
+
+function resetJoinButton() {
+    joinButton.disabled = false;
+    joinButton.textContent = 'Join';
+}
+
+function showJoinPanel() {
+    showPanel($('#joinPanel'));
+    resetJoinButton();
+    (urlPin && !pinInput.hasAttribute('aria-invalid') ? nickInput : pinInput).focus();
 }
 
 // HANDLERS
 
 function handleJoined(msg) {
     if (msg.error) {
-        const input = msg.errorType === 'wrongPin' ? pinInput : msg.errorType === 'wrongNick' ? nickInput : null;
-        if (input === pinInput) {
-            show(pinInput.closest('.joinElement'));
+        if (sessionId) {
+            // our game is gone; start over
+            clearSession();
+            showJoinPanel();
         }
-        if (input) {
-            // restart the shake animation
-            input.classList.remove('invalid');
-            void input.offsetWidth;
-            input.classList.add('invalid');
-            input.focus();
+        if (msg.errorType === 'wrongNick') {
+            showJoinError(nickInput, 'That nickname is taken in this game. Try another one.');
+        } else {
+            showJoinError(pinInput, 'No game found with that PIN. Check the big screen and try again.');
         }
         return;
     }
@@ -84,25 +151,35 @@ function handleJoined(msg) {
     gamePin = msg.pin;
     sessionId = msg.sessionId;
     playerNick = msg.nick;
-    if (isReconnect) {
+    saveSession();
+
+    if (isReconnect && currentPanel && currentPanel !== $('#joinPanel')) {
         return;
     }
-    $('#message').textContent = `${msg.nick} joined the game`;
     $('#readyNick').textContent = msg.nick;
-    showOnly(panels, $('#readyPanel'));
+    $('#readyText').textContent = isReconnect
+        ? 'You are back in the game. Wait for the next question.'
+        : 'Watch the big screen. The first question is coming up.';
+    showPanel($('#readyPanel'));
 }
 
 function handleQuestionBegin(question) {
     currentAnswer = null;
     currentQuestion = question;
 
+    $('#questionText').textContent = question.question || 'Pick an answer';
+    answerStatus.textContent = '';
     layOutAnswerGrid();
-    showOnly(panels, $('#questStartPanel'));
 
+    answerGrid.classList.remove('answered');
     for (const color of COLORS) {
-        fadeOpacity(answerEls[color], 1, 200);
+        const el = answerEls[color];
+        el.removeAttribute('aria-pressed');
+        el.removeAttribute('aria-disabled');
+        $('.answerText', el).textContent = question[color] || '';
     }
 
+    showPanel($('#questStartPanel'));
     acceptingAnswers = true;
     startTime = performance.now();
 }
@@ -115,39 +192,40 @@ function handlePlayerAnswered(color) {
     currentAnswer = color;
     sendPlayerAnswer(color, Math.round(performance.now() - startTime));
 
+    navigator.vibrate?.(30);
+    answerGrid.classList.add('answered');
     for (const other of COLORS) {
-        if (other !== color) {
-            fadeOpacity(answerEls[other], 0.2, 200);
-        }
+        answerEls[other].setAttribute('aria-disabled', 'true');
     }
+    answerEls[color].setAttribute('aria-pressed', 'true');
+    answerStatus.textContent = `You answered ${describeAnswer(color)}. Waiting for the others…`;
 }
 
 function handleQuestionEnded(correctAnswer) {
     acceptingAnswers = false;
-    showOnly(panels, currentAnswer === correctAnswer ? $('#correctAnswerPanel') : $('#wrongAnswerPanel'));
+    const correct = currentAnswer === correctAnswer;
+    const panel = correct ? $('#correctAnswerPanel') : $('#wrongAnswerPanel');
+
+    let detail = '';
+    if (!correct && currentQuestion && correctAnswer) {
+        detail = currentAnswer
+            ? `The right answer was ${describeAnswer(correctAnswer)}.`
+            : `Time ran out. The right answer was ${describeAnswer(correctAnswer)}.`;
+    }
+    $('.result-detail', panel).textContent = detail;
+    showPanel(panel);
 }
 
 function handleQuizEnd(scores = {}) {
     const ranking = Object.entries(scores).sort(([, a], [, b]) => b - a);
-    const place = ranking.findIndex(([nick]) => nick === playerNick) + 1;
+    const index = ranking.findIndex(([nick]) => nick === playerNick);
+    const place = index + 1;
+    const score = index >= 0 ? ranking[index][1] : 0;
 
-    $('#playerPos').textContent = placeText(place);
-    showOnly(panels, $('#quizEndPanel'));
-}
-
-function placeText(place) {
-    switch (place) {
-    case 0:
-        return '';
-    case 1:
-        return 'You Won!';
-    case 2:
-        return 'Second place!';
-    case 3:
-        return 'Third place!';
-    default:
-        return `${place}th place`;
-    }
+    $('#playerPos').textContent = placeText(place, ranking.length);
+    $('#playerScore').textContent = `${score} point${score === 1 ? '' : 's'}`;
+    clearSession();
+    showPanel($('#quizEndPanel'));
 }
 
 // SEND
@@ -159,16 +237,11 @@ function send(msg) {
     if (!msg.nick && playerNick) {
         msg.nick = playerNick;
     }
-    socket.send(msg);
+    return socket.send(msg);
 }
 
 function sendJoin(nick, pin, reconnectId) {
-    nick = nick?.trim() ?? '';
-    pin = pin?.trim() ?? '';
-    if (!pin || !nick) {
-        return;
-    }
-    send({action: 'join', role, nick, pin, reconnectId});
+    return send({action: 'join', role, nick, pin, reconnectId});
 }
 
 function sendPlayerAnswer(answer, timeUsed) {
@@ -177,17 +250,107 @@ function sendPlayerAnswer(answer, timeUsed) {
 
 // DISPLAY
 
+/** Shows a panel and moves focus to its heading so screen readers announce the change. */
+function showPanel(panel) {
+    showOnly(panels, panel);
+    currentPanel = panel;
+    const heading = $('h1', panel);
+    if (panel.id !== 'joinPanel' && heading) {
+        heading.focus({preventScroll: true});
+    }
+}
+
 function layOutAnswerGrid() {
     let layout = 2;
     if (currentQuestion.green) {
         layout = currentQuestion.yellow ? 4 : 3;
     }
-
-    const grid = $('#answer-grid');
-    grid.classList.remove('answer-grid-2', 'answer-grid-3', 'answer-grid-4');
-    grid.classList.add(`answer-grid-${layout}`);
+    answerGrid.classList.remove('answer-grid-2', 'answer-grid-3', 'answer-grid-4');
+    answerGrid.classList.add(`answer-grid-${layout}`);
 
     for (const color of COLORS) {
         answerEls[color].style.display = currentQuestion[color] ? '' : 'none';
     }
+}
+
+function describeAnswer(color) {
+    const text = currentQuestion?.[color];
+    return text ? `${SHAPES[color]}: ${text}` : SHAPES[color];
+}
+
+const ordinalRules = new Intl.PluralRules('en', {type: 'ordinal'});
+const ordinalSuffix = {one: 'st', two: 'nd', few: 'rd', other: 'th'};
+
+function placeText(place, players) {
+    if (place === 0) {
+        return '';
+    }
+    if (place === 1) {
+        return 'You won!';
+    }
+    return `${place}${ordinalSuffix[ordinalRules.select(place)]} place of ${players}`;
+}
+
+function setConnectionStatus(text) {
+    connection.textContent = text;
+    if (!text) {
+        wasDisconnected = false;
+    }
+}
+
+// SESSION
+
+function saveSession() {
+    try {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify({pin: gamePin, nick: playerNick, sessionId}));
+    } catch {
+        // storage unavailable (private mode); reconnect only works while the page stays open
+    }
+}
+
+function restoreSession() {
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved?.pin && saved.nick && saved.sessionId && (!urlPin || urlPin === String(saved.pin))) {
+            gamePin = saved.pin;
+            playerNick = saved.nick;
+            sessionId = saved.sessionId;
+            nickInput.value = saved.nick;
+        }
+    } catch {
+        // ignore unreadable storage
+    }
+}
+
+function clearSession() {
+    sessionId = undefined;
+    playerNick = undefined;
+    gamePin = undefined;
+    try {
+        sessionStorage.removeItem(STORAGE_KEY);
+    } catch {
+        // ignore
+    }
+}
+
+// Keep the phone from going to sleep in the middle of a game
+function keepScreenAwake() {
+    if (!('wakeLock' in navigator)) {
+        return;
+    }
+    let lock = null;
+    const request = () => {
+        if (document.visibilityState === 'visible' && !lock) {
+            navigator.wakeLock.request('screen').then((l) => {
+                lock = l;
+                lock.addEventListener('release', () => {
+                    lock = null;
+                });
+            }).catch(() => undefined);
+        }
+    };
+    document.addEventListener('visibilitychange', request);
+    // Some browsers only grant the lock after a user gesture
+    document.addEventListener('pointerdown', request, {once: true});
+    request();
 }

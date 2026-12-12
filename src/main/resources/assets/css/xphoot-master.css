@@ -374,24 +374,37 @@ select {
     justify-content: flex-start;
 }
 
-#answer-grid > div > img {
-    padding-left: 10px;
+#answer-grid > div > .answerImage {
+    margin-left: 1.5vw;
 }
 
+/* Same answer palette as the player view; all meet 4.5:1 with their text colour */
 .answerRed {
-    background: firebrick;
+    background: #b22222;
 }
 
 .answerBlue {
-    background: #51a8fa;
+    background: #1f6fbf;
 }
 
 .answerGreen {
-    background: #6fc040;
+    background: #2e7d32;
 }
 
 .answerYellow {
     background: #cdd422;
+    color: #1a1a1a;
+}
+
+.answerYellow .answerText {
+    color: #1a1a1a;
+}
+
+.shape-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
 }
 
 .answerText {
@@ -401,7 +414,14 @@ select {
 }
 
 .answerImage {
-    width: 20%
+    width: 7vw;
+    height: 7vw;
+    flex: none;
+    fill: #fff;
+}
+
+.answerYellow .answerImage {
+    fill: #1a1a1a;
 }
 
 #scoresPanel {

@@ -72,7 +72,7 @@ export const fadeVolume = (audio, to, duration) => {
  * Opens a game websocket that reconnects automatically and sends keep-alives.
  * Incoming messages are dispatched to handlers by their "action".
  */
-export const createSocket = (url, {onOpen, handlers}) => {
+export const createSocket = (url, {onOpen, onClose, handlers}) => {
     let ws;
     let keepAliveId;
 
@@ -86,6 +86,7 @@ export const createSocket = (url, {onOpen, handlers}) => {
 
         ws.addEventListener('close', () => {
             clearInterval(keepAliveId);
+            onClose?.();
             setTimeout(connect, 2000); // attempt to reconnect
         });
 
@@ -98,10 +99,13 @@ export const createSocket = (url, {onOpen, handlers}) => {
     connect();
 
     return {
+        /** Returns false if the message could not be sent because the socket is not open. */
         send(msg) {
-            if (ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify(msg));
+            if (ws.readyState !== WebSocket.OPEN) {
+                return false;
             }
+            ws.send(JSON.stringify(msg));
+            return true;
         }
     };
 };

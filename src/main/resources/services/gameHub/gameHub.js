@@ -101,15 +101,13 @@ function join(event, message) {
             return;
         }
 
-        if (oldSessionId) {
+        player = oldSessionId ? getPlayer(oldSessionId) : null;
+        if (player && String(player.pin) === String(pin)) {
             // reconnect
-            player = getPlayer(oldSessionId);
-            if (player) {
-                delete players[oldSessionId];
-                addPlayer(pin, sessionId, nick);
-                webSocketLib.addToGroup(pin, sessionId);
-                sendToClient(sessionId, {action: 'joinAck', pin: pin, nick: nick, sessionId: sessionId});
-            }
+            delete players[oldSessionId];
+            addPlayer(pin, sessionId, nick);
+            webSocketLib.addToGroup(pin, sessionId);
+            sendToClient(sessionId, {action: 'joinAck', pin: pin, nick: nick, sessionId: sessionId});
         } else {
             // new player
             if (isNickInUse(pin, nick)) {
