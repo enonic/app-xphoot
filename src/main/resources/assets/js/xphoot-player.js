@@ -1,4 +1,4 @@
-import {$, $$, show, showOnly, fadeOpacity, createSocket} from './xphoot-common.js';
+import {$, $$, show, hide, showOnly, fadeOpacity, createSocket} from './xphoot-common.js';
 
 const data = window.xphoot_data;
 const role = 'player';
@@ -18,13 +18,20 @@ let gamePin, playerNick, sessionId;
 let currentQuestion, currentAnswer, startTime;
 let acceptingAnswers = false;
 
+// A pin in the URL (e.g. from the QR code on the master screen) leaves only the nick to enter
+const urlPin = new URLSearchParams(location.search).get('pin')?.trim();
+if (urlPin) {
+    pinInput.value = urlPin;
+    hide(pinInput.closest('.joinElement'));
+}
+
 const socket = createSocket(data.wsUrl, {
     onOpen() {
         if (playerNick) {
             sendJoin(playerNick, gamePin, sessionId); // reconnect
         } else {
             show($('#joinPanel'));
-            pinInput.focus();
+            (urlPin ? nickInput : pinInput).focus();
         }
     },
     handlers: {
@@ -60,6 +67,9 @@ for (const color of COLORS) {
 function handleJoined(msg) {
     if (msg.error) {
         const input = msg.errorType === 'wrongPin' ? pinInput : msg.errorType === 'wrongNick' ? nickInput : null;
+        if (input === pinInput) {
+            show(pinInput.closest('.joinElement'));
+        }
         if (input) {
             // restart the shake animation
             input.classList.remove('invalid');

@@ -7,6 +7,7 @@ exports.get = function (req) {
     var wsUrl = portalLib.serviceUrl({service: 'gameHub', type: 'absolute'});
     var mediaServiceUrl = portalLib.serviceUrl({service: 'mediaService', type: 'absolute'});
     var trackUrl = portalLib.serviceUrl({service: 'spotify-play', type: 'absolute'});
+    var qrCodeUrl = portalLib.serviceUrl({service: 'qrcode'});
 
     var wsProto = wsUrl.indexOf('https:') === 0 ? 'wss' : 'ws';
     wsUrl = wsProto + wsUrl.substring(wsUrl.indexOf(':'));
@@ -18,6 +19,7 @@ exports.get = function (req) {
         data.games = getGames();
         data.mediaServiceUrl = mediaServiceUrl;
         data.trackUrl = trackUrl;
+        data.qrCodeUrl = qrCodeUrl;
     }
 
     return {

@@ -179,7 +179,19 @@ function displayJoinPanel(msg) {
 
     showOnly(panels, $('#joinPanel'));
     $('#pin').textContent = msg.pin;
+    displayJoinQrCode(msg.pin);
     $('.scoresHeaderText').textContent = 'Scoreboard';
+}
+
+function displayJoinQrCode(pin) {
+    const figure = $('#joinQr');
+    const img = $('img', figure);
+    const url = new URL(data.qrCodeUrl, location.href);
+    url.searchParams.set('pin', pin);
+    url.searchParams.set('size', '600');
+    img.onload = () => show(figure);
+    img.onerror = () => hide(figure);
+    img.src = url.href;
 }
 
 function displayQuestionPanel(question) {

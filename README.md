@@ -17,6 +17,7 @@ After only two days of travel, the beast of css stood before them, the last obst
 ## Features
 
 * Easily create and manage quizzes in the Content Studio
+* Players join by scanning a QR code on the game screen, only a nick left to enter
 * Support for Images in questions
 * Support for Spotify-id's and uploaded mp3-files in questions
 * Quiz background music

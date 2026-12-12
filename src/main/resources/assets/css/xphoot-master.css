@@ -94,7 +94,7 @@ select {
 #joinPin {
     background-color: #6fc040;
     width: 100%;
-    flex: 1;
+    flex: 2;
 
     display: flex;
     flex-direction: row;
@@ -120,6 +120,26 @@ select {
 
 #joinPinUrl span {
     font-size: 2vw;
+}
+
+#joinQr {
+    margin: 0 50px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 1.2vw;
+}
+
+#joinQr img {
+    height: 24vh;
+    aspect-ratio: 1;
+    background: white;
+    border-radius: 8px;
+    image-rendering: pixelated;
+}
+
+#joinQr figcaption {
+    margin-top: 0.4em;
 }
 
 #joinPlayers {

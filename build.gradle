@@ -18,6 +18,7 @@ dependencies {
     include libs.lib.cache
     include libs.lib.httpClient
     include libs.lib.asset
+    include libs.lib.qrcode
 
     testImplementation "com.enonic.xp:testing:${xpVersion}"
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:6.1.3'
