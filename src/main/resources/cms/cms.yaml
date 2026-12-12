@@ -9,7 +9,7 @@ form:
   - type: "TextLine"
     name: "hostPin"
     label: "Host PIN"
-    helpText: "Letters and digits, 4 to 32 of them; upper and lower case differ. Needed to host a game on the host\
+    helpText: "Letters and digits, 4 to 32 of them; upper and lower case are the same. Needed to host a game on the host\
       \ page (<site>/host) and to use its remote control. Leave empty to let anyone host. Hosts see all answers,\
       \ so use one players cannot guess."
     occurrences:

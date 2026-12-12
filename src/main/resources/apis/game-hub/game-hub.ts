@@ -202,11 +202,12 @@ const questionState = (pin: string) => {
 
 /**
  * Hosts see every answer, so when the site has a host PIN, every host join needs it, also the rejoin
- * after a lost connection. Returns an error message, or null when the host may join.
+ * after a lost connection. Upper and lower case are the same. Returns an error message, or null when
+ * the host may join.
  */
 const checkHostPin = (event: GameEvent, hostPin: unknown) => {
-    const expected = event.data.hostPin;
-    if (!expected || sameText(String(hostPin ?? '').trim(), expected)) {
+    const expected = event.data.hostPin.toLowerCase();
+    if (!expected || sameText(String(hostPin ?? '').trim().toLowerCase(), expected)) {
         return null;
     }
     return hostPin ? 'Wrong host PIN.' : 'Enter the host PIN.';

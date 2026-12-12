@@ -198,14 +198,14 @@ exports.testQuizEnd = () => {
 
 exports.testHostPin = () => {
     drain();
-    const data = {...WS_DATA, hostPin: 's3cret'};
+    const data = {...WS_DATA, hostPin: 'S3cRET'};
     let out = msg('h1', {action: 'join', role: 'host', gameId: 'g1'}, data);
     ok(sent(out, 'h1')[0].errorType === 'wrongHostPin' && !sent(out, 'h1')[0].game, 'hosting without the PIN is refused', out);
     out = msg('h1', {action: 'join', role: 'host', gameId: 'g1', hostPin: 'guess'}, data);
     ok(sent(out, 'h1')[0].error === 'Wrong host PIN.', 'a wrong PIN is refused', out);
-    out = msg('h1', {action: 'join', role: 'host', gameId: 'g1', hostPin: ' s3cret ', hostKey: KEY}, data);
+    out = msg('h1', {action: 'join', role: 'host', gameId: 'g1', hostPin: ' S3cret ', hostKey: KEY}, data);
     const ack = sent(out, 'h1')[0];
-    ok(ack.pin && ack.game, 'the right PIN hosts the game', out);
+    ok(ack.pin && ack.game, 'the right PIN hosts the game, in any case', out);
     close('h1');
     out = msg('h2', {action: 'join', role: 'host', gameId: 'g1', pin: ack.pin, hostKey: KEY}, data);
     ok(sent(out, 'h2')[0].errorType === 'wrongHostPin', 'taking over a running game needs the PIN too', out);
