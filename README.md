@@ -31,8 +31,8 @@ After only two days of travel, the beast of css stood before them, the last obst
 * Results are saved, and each result has its own page.
 * English and Norwegian, following the browser's language.
 * Works well on phones, with a screen reader and with a keyboard; installable as an app.
-* Background music for the quiz, and a Christmas theme in the site config: a Santa hat on the logo, snow on the
-  front page and sleigh bells.
+* Background music for the quiz, and a Christmas theme in the site config: a Santa hat on the logo, snow on the front page
+  and the big screen, and sleigh bells.
 
 ## Requirements
 
@@ -104,7 +104,7 @@ seconds unless it sets its own time (5 to 240 seconds). Time while paused does n
 
 Edit the xpHoot site in Content Studio and open the app's settings:
 
-* **Theme**: Standard, or Christmas: a Santa hat on the logo, snow on the front page, and sleigh bells instead of
+* **Theme**: Standard, or Christmas: a Santa hat on the logo, snow on the front page and the big screen, and sleigh bells instead of
   cheers for the remote control's **Play sound**.
 * **Base public URL**: the address players see on the big screen and in the QR code, e.g. when XP is behind
   a proxy. The address of the request is used when empty.

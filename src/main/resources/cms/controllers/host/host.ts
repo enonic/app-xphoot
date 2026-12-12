@@ -54,6 +54,7 @@ export const GET = (req?: Request): Response => {
             config: JSON.stringify(config),
             // a big screen link: the game shows once the server has it, without the form for a code first
             showing: !!screen,
+            christmas: theme, // snow behind the game
             joinUrl: getSiteUrl().replace(/^[a-z]+:\/\//i, ''),
             remoteUrl: `${getSiteUrl()}/remote`,
             assets: assetUrls({

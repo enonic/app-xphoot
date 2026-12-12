@@ -40,8 +40,10 @@ body.hostview {
     justify-content: center;
     margin: 0;
     color: #333333;
-    animation: background-pulse 8s ease-out infinite;
+    isolation: isolate; // for the Christmas snow
 }
+
+@import "_snow";
 
 #selectPanel {
     margin: 50px;
@@ -226,7 +228,7 @@ body.hostview {
 }
 
 #joinPlayers {
-    background-color: @brand;
+    // the page shows through, and the Christmas snow with it
     width: 100%;
     overflow-x: clip; // players fly in from the right: no sideways scrolling meanwhile
 
@@ -549,7 +551,6 @@ body.hostview {
 #scoresPanel {
     height: 100vh;
 
-    background-color: lightblue;
     color: #000;
     width: 100%;
 
@@ -562,6 +563,7 @@ body.hostview {
 #scoresHeader {
     flex: 1;
     width: 100%;
+    background-color: lightblue;
 
     display: flex;
     flex-direction: column;
@@ -579,7 +581,7 @@ body.hostview {
 #scoresPlayers {
     flex: 4;
     width: 100%;
-    background-color: @brand;
+    // the page shows through, and the Christmas snow with it
 
     display: flex;
     flex-direction: row;
@@ -743,24 +745,6 @@ body.hostview {
     }
     100% {
         color: @blue;
-    }
-}
-
-@keyframes background-pulse {
-    0% {
-        background-color: @brand;
-    }
-    25% {
-        background-color: #6fc040;
-    }
-    50% {
-        background-color: @yellow;
-    }
-    75% {
-        background-color: @red;
-    }
-    100% {
-        background-color: @brand;
     }
 }
 

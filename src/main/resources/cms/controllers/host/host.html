@@ -17,7 +17,7 @@
     <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/xphoot-host.css"
           type="text/css"/>
 </head>
-<body class="hostview" data-th-data-config="${config}" data-th-data-sw-url="${pwa.swUrl}" data-th-data-sw-scope="${pwa.swScope}">
+<body class="hostview" data-th-classappend="${christmas} ? 'christmas'" data-th-data-config="${config}" data-th-data-sw-url="${pwa.swUrl}" data-th-data-sw-scope="${pwa.swScope}">
 
 <!-- Same shapes as on the players' phones, so colour is never the only cue -->
 <svg xmlns="http://www.w3.org/2000/svg" class="shape-defs" aria-hidden="true">
