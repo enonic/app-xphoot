@@ -35,20 +35,32 @@ test('host removes a player, pauses, skips and mutes', async ({browser}) => {
     await expect(host.locator('#hostControls')).toBeVisible();
     expect(await server.last()).toMatchObject({action: 'questBegin', number: 1, question: {time: 10}});
 
-    // the question has 10 s; 3 s in, the host pauses for a while
+    // the question has 10 s: the countdown shows the seconds left
+    const countdown = host.locator('#countdown');
+    await expect(countdown).toBeVisible();
+    await expect(countdown.locator('.countdownValue')).toHaveText('10');
+    await expect(countdown).toHaveAttribute('role', 'timer');
     await server.receive({action: 'playerAnswer', nick: 'alice', answer: 'blue', timeUsed: 2500, number: 1});
+    await expect(host.locator('.answerCount')).toHaveText(/^\s*1\s*answer\s*$/);
+
+    // 3 s in, the host pauses for a while
     await host.clock.runFor(3000);
+    await expect(countdown.locator('.countdownValue')).toHaveText('7');
     await host.keyboard.press('p');
     expect(await server.last()).toMatchObject({action: 'pause', pin: '12345'});
     await expect(host.locator('#pausedBanner')).toBeVisible();
     await expect(host.locator('#pauseButton')).toHaveAttribute('aria-pressed', 'true');
     await host.clock.runFor(30000);
     expect(await server.last(), 'the question waits while paused').toMatchObject({action: 'pause'});
+    await expect(countdown.locator('.countdownValue'), 'the countdown waits too').toHaveText('7');
 
     await host.click('#pauseButton');
     expect(await server.last()).toMatchObject({action: 'resume'});
     await expect(host.locator('#pausedBanner')).toBeHidden();
-    await host.clock.runFor(6800);
+    await host.clock.runFor(2500);
+    await expect(countdown.locator('.countdownValue')).toHaveText('5');
+    await expect(countdown, 'the last seconds stand out').toHaveClass(/ending/);
+    await host.clock.runFor(4300);
     expect((await server.last()).action, 'the paused time does not count').toBe('resume');
     await host.clock.runFor(300);
     expect(await server.last()).toMatchObject({
@@ -56,6 +68,7 @@ test('host removes a player, pauses, skips and mutes', async ({browser}) => {
         // 2.5 s of 10 s used: 1000 - 2.5 / 10 * 500
         results: {alice: {points: 875, total: 875, place: 1}, bob: {points: 0, total: 0, place: 2}}
     });
+    await expect(countdown, 'no countdown once the question is over').toBeHidden();
 
     // Next leaves the answers at once, and the question scores after them
     await host.keyboard.press('n');

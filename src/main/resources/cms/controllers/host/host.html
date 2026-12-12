@@ -81,10 +81,17 @@
             <figcaption></figcaption>
         </figure>
 
-        <div id="questionBottom">
-            <div class="answerCount" hidden>
-                <span>0</span>
-            </div>
+        <!-- On solid discs at the sides, so they read the same over any image -->
+        <div id="countdown" role="timer" aria-label="Time left" data-th-aria-label="${t.host.timeLeft}" hidden>
+            <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+                <circle class="ringTrack" cx="50" cy="50" r="44"/>
+                <circle class="ring" cx="50" cy="50" r="44" pathLength="100"/>
+            </svg>
+            <span class="countdownValue">20</span>
+        </div>
+        <div class="answerCount" hidden>
+            <span class="answerCountValue">0</span>
+            <span class="answerCountLabel" data-th-text="${t.host.answers.other}">answers</span>
         </div>
 
         <audio id="questionAudio"></audio>

@@ -49,7 +49,8 @@ let closing = false; // everyone has answered; the question closes after a grace
 let paused = false;
 let questionTime = QUESTION_TIME;
 
-const progressBar = createProgressBar($('#progressbar'));
+const progressBar = createProgressBar($('#progressbar'), $('#countdown .ring'));
+const countdown = createCountdown($('#countdown'));
 const waitingForPlayers = [...$('#joinStart').childNodes].map((node) => node.cloneNode(true)); // with its animated dots
 const pauseButton = $('#pauseButton');
 const muteButton = $('#muteButton');
@@ -218,6 +219,7 @@ function handleShowQuestion(question, number) {
     closing = false;
 
     startActionTimer(questionTime, sendQuestEnd);
+    countdown.start(timer);
 }
 
 function handlePlayerAnswer({nick, answer, timeUsed, number}) {
@@ -229,12 +231,13 @@ function handlePlayerAnswer({nick, answer, timeUsed, number}) {
     }
     // A changed answer replaces the previous one, and its time counts
     playerAnswers[nick] = {answer, timeUsed: Number(timeUsed) || 0};
-    $('.answerCount span').textContent = String(totalAnswers());
+    showAnswerCount(totalAnswers());
 
     if (!closing && players.every((p) => playerAnswers[p])) {
         // everyone has answered: a short grace period, so the last one can still change it
         closing = true;
         progressBar.complete();
+        countdown.stop();
         startActionTimer(ALL_ANSWERED_GRACE_TIME / 1000, sendQuestEnd);
     }
 }
@@ -423,7 +426,12 @@ function displayAnswerGrid(question) {
 
     hide($('#answerChart'));
     show($('.answerCount'));
-    $('.answerCount span').textContent = '0';
+    showAnswerCount(0);
+}
+
+function showAnswerCount(count) {
+    $('.answerCountValue').textContent = String(count);
+    $('.answerCountLabel').textContent = new Intl.PluralRules(lang).select(count) === 'one' ? t.host.answers.one : t.host.answers.other;
 }
 
 /** Tones down the wrong answers; their text stays readable. */
@@ -641,6 +649,8 @@ function sendQuestEnd() {
         return;
     }
     progressBar.reset();
+    countdown.stop();
+    hide($('#countdown'));
     scoreAnswers();
     send({action: 'questEnd', correctAnswer: getQuestion(currentQuestNum).answer, results: questionResults()});
     handleQuestEnded();
@@ -712,6 +722,10 @@ function startActionTimer(duration, action) {
                 timer = null;
             }
         },
+        /** Milliseconds until the action, also while paused. */
+        timeLeft() {
+            return Math.max(0, timeoutId === null ? remaining : remaining - (performance.now() - startedAt));
+        },
         finish() {
             self.stop();
             action();
@@ -782,34 +796,65 @@ function calculateScore(timeUsed) {
     return Math.ceil((timeLeft / total) * 500) + 500;
 }
 
-function createProgressBar(container) {
+/** Seconds left of the question, from its timer, shown inside the ring (see createProgressBar). */
+function createCountdown(element) {
+    const value = $('.countdownValue', element);
+    let intervalId = null;
+    let questionTimer = null;
+    const update = () => {
+        const seconds = Math.ceil(questionTimer.timeLeft() / 1000);
+        value.textContent = String(seconds);
+        element.classList.toggle('ending', seconds <= 5);
+    };
+    return {
+        start(timerToShow) {
+            clearInterval(intervalId);
+            questionTimer = timerToShow;
+            update();
+            show(element);
+            intervalId = setInterval(update, 200);
+        },
+        /** Everyone answered or time is up: stops at zero. */
+        stop() {
+            clearInterval(intervalId);
+            intervalId = null;
+            value.textContent = '0';
+            element.classList.remove('ending');
+        }
+    };
+}
+
+/** The bar across the top and the ring of the countdown, both running down the question's time. */
+function createProgressBar(container, ring) {
     const bar = document.createElement('div');
     bar.className = 'progressbar-fill';
     container.append(bar);
 
-    let animation;
+    let animations = [];
     return {
         start(duration) {
-            animation?.cancel();
-            animation = bar.animate([
-                {width: '0%', backgroundColor: '#51a8fa'},
-                {width: '100%', backgroundColor: '#b22222'}
-            ], {duration, easing: 'ease-in-out', fill: 'forwards'});
+            animations.forEach((a) => a.cancel());
+            animations = [
+                bar.animate([
+                    {width: '0%', backgroundColor: '#51a8fa'},
+                    {width: '100%', backgroundColor: '#b22222'}
+                ], {duration, easing: 'ease-in-out', fill: 'forwards'}),
+                // the ring runs down evenly, like the seconds inside it
+                ring.animate([{strokeDashoffset: 0}, {strokeDashoffset: 100}], {duration, easing: 'linear', fill: 'forwards'})
+            ];
         },
         complete() {
-            animation?.finish();
+            animations.forEach((a) => a.finish());
         },
         pause() {
-            animation?.pause();
+            animations.forEach((a) => a.pause());
         },
         resume() {
-            if (animation?.playState === 'paused') {
-                animation.play();
-            }
+            animations.filter((a) => a.playState === 'paused').forEach((a) => a.play());
         },
         reset() {
-            animation?.cancel();
-            animation = null;
+            animations.forEach((a) => a.cancel());
+            animations = [];
         }
     };
 }

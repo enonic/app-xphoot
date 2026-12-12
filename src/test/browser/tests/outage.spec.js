@@ -39,9 +39,9 @@ test('connection loss at awkward moments', async ({browser}) => {
   ok('question is shown without waiting for the server', (await sent()).some(x => x.action === 'questBegin' && x.number === 1));
 
   await rx({action: 'playerAnswer', nick: 'alice', answer: 'question', timeUsed: 1, number: 1});
-  ok('a bogus answer key is ignored', await m.textContent('.answerCount span') === '0');
+  ok('a bogus answer key is ignored', await m.textContent('.answerCountValue') === '0');
   await rx({action: 'playerAnswer', nick: 'alice', answer: 'blue', timeUsed: 2000, number: 1});
-  ok('a real answer counts', await m.textContent('.answerCount span') === '1');
+  ok('a real answer counts', await m.textContent('.answerCountValue') === '1');
 
   // the connection drops right before the question closes
   await m.evaluate(() => __ws.drop());

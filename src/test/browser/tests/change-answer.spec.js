@@ -72,9 +72,9 @@ test('changing an answer', async ({browser}) => {
   await mx({action: 'playerAnswer', nick: 'alice', answer: 'blue', timeUsed: 10000}); // changed: half the time left
   await mx({action: 'playerAnswer', nick: 'mallory', answer: 'blue', timeUsed: 0});
   await mx({action: 'playerAnswer', nick: 'bob', answer: 'yellow', timeUsed: 0});   // not an option here
-  ok('a changed answer counts once', await p.textContent('.answerCount span') === '1', await p.textContent('.answerCount span'));
+  ok('a changed answer counts once', await p.textContent('.answerCountValue') === '1', await p.textContent('.answerCountValue'));
   await mx({action: 'playerAnswer', nick: 'bob', answer: 'blue', timeUsed: -5000});  // bogus time
-  ok('two players answered', await p.textContent('.answerCount span') === '2');
+  ok('two players answered', await p.textContent('.answerCountValue') === '2');
   await p.clock.runFor(1000);
   ok('grace period before closing', (await last()).action !== 'questEnd', await last());
   await mx({action: 'playerAnswer', nick: 'bob', answer: 'red', timeUsed: 19000});   // changed during grace

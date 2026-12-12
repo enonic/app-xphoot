@@ -28,7 +28,7 @@ test('host runs a game from joining to the final scoreboard', async ({browser}) 
     await server.receive({action: 'playerAnswer', nick: 'alice', answer: 'blue', timeUsed: 3000, number: 1});
     await server.receive({action: 'playerAnswer', nick: 'alice', answer: 'blue', timeUsed: 3000, number: 1});
     await server.receive({action: 'playerAnswer', nick: 'bob', answer: 'red', timeUsed: 5000, number: 1});
-    await expect(host.locator('.answerCount span')).toHaveText('2');
+    await expect(host.locator('.answerCountValue')).toHaveText('2');
     // the countdown font (woff2) loads
     expect(await host.evaluate(() => document.fonts.load('16px "Digital-7 Mono"').then((faces) => faces.map((f) => f.status)))).toEqual(['loaded']);
 
