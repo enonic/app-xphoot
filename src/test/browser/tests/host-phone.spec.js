@@ -36,3 +36,20 @@ test('the lobby and the question read well on a phone', async ({browser}) => {
     }
     expect(await fitsTheWidth(host)).toBe(true);
 });
+
+test('a long join address wraps: the lobby fits a small window, e.g. the preview in Content Studio', async ({browser}) => {
+    for (const viewport of [{width: 700, height: 434}, {width: 320, height: 200}]) {
+        const screen = await openScreen(await browser.newContext({viewport}));
+        await screen.evaluate(() => {
+            document.querySelector('#joinPinUrl span:last-child').textContent = 'localhost:8080/admin/site/preview/xphoot/draft/xphoot';
+        });
+        await createGame(screen, {nicks: ['alice']}).show();
+        await expect(screen.locator('#joinPanel')).toBeVisible();
+        const fit = await screen.evaluate(() => ({
+            wide: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+            top: document.querySelector('#joinPin').getBoundingClientRect().top
+        }));
+        expect(fit, `${viewport.width}×${viewport.height}: no sideways scrolling, and the top is on screen`).toEqual({wide: false, top: 0});
+        expect(screen.errors).toEqual([]);
+    }
+});

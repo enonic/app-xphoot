@@ -160,11 +160,11 @@ body.hostview {
 #joinPanel {
     flex: 1;
 
-    height: 100vh;
+    min-height: 100vh; // a short window, e.g. the preview in Content Studio, scrolls rather than cutting off the top
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: safe center;
 }
 
 #joinPin {
@@ -181,6 +181,7 @@ body.hostview {
 }
 
 #joinPinPin {
+    flex: none;
     margin: 0;
     font: inherit;
 }
@@ -191,8 +192,12 @@ body.hostview {
     .fluid-text(1.75rem; 3.6vw);
 }
 
+// the address may be long, e.g. on a preview server: it wraps rather than pushing the PIN off the screen
 #joinPinUrl {
-    margin: 50px;
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: ~"clamp(1rem, 4vw, 50px)";
+    overflow-wrap: anywhere;
 }
 
 #joinPinUrl span {
@@ -200,7 +205,8 @@ body.hostview {
 }
 
 #joinQr {
-    margin: 0 50px;
+    flex: none;
+    margin: 0 ~"clamp(1rem, 4vw, 50px)";
     display: flex;
     flex-direction: column;
     align-items: center;
