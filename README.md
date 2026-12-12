@@ -31,7 +31,8 @@ After only two days of travel, the beast of css stood before them, the last obst
   player's place.
 * The host runs the game from a phone or laptop: remove a player from the lobby, start, pause and skip ahead.
 * Any number of big screens can show a game, e.g. in more rooms.
-* Phones that go to sleep or lose the connection catch up where the game is when they come back.
+* Phones that go to sleep or lose the connection catch up where the game is when they come back: a
+  connection that died without a word is noticed within seconds, and at once when the phone is unlocked.
 * Results are saved, and each result has its own page.
 * English and Norwegian, following the browser's language.
 * Works well on phones, with a screen reader and with a keyboard; installable as an app.

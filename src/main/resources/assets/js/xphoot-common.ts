@@ -119,8 +119,16 @@ export interface GameSocket {
  * Opens a game websocket that reconnects automatically and sends keep-alives.
  * Incoming messages are dispatched to handlers by their "action".
  */
-const PING_INTERVAL = 15_000;
-const PONG_TIMEOUT = 5_000;
+// A phone that misses a question's start waits for the reconnect, so a dead connection must show quickly:
+// a pong takes well under a second, and a needless reconnect costs only a moment.
+const PING_INTERVAL = 5_000;
+const PONG_TIMEOUT = 3_000;
+/** For the check when the page is visible again, as the player is looking at it now. */
+const CHECK_TIMEOUT = 1_500;
+/** Hidden this long, the page was most likely frozen (a locked phone): its socket is replaced without asking. */
+const LONG_HIDDEN = 10_000;
+/** Waits before each try to connect again: the first one is quick, then they slow down while the network is gone. */
+const RECONNECT_DELAYS = [250, 1_000, 2_000, 4_000, 8_000];
 
 /**
  * A websocket that keeps itself connected. Phones drop or freeze connections while the screen is off,
@@ -131,6 +139,8 @@ export const createSocket = <M>(url: string, {onOpen, onClose, handlers}: Socket
     let ws: WebSocket | null | undefined;
     let pingId: number | undefined, pongTimeoutId: number | undefined, reconnectId: number | undefined;
     let closed = true;
+    let attempts = 0;
+    let hiddenAt: number | null = document.visibilityState === 'hidden' ? performance.now() : null;
 
     const connect = () => {
         clearTimeout(reconnectId);
@@ -142,13 +152,14 @@ export const createSocket = <M>(url: string, {onOpen, onClose, handlers}: Socket
                 return;
             }
             closed = false;
+            attempts = 0;
             pingId = setInterval(ping, PING_INTERVAL);
             onOpen?.();
         });
 
         socket.addEventListener('close', () => {
             if (socket === ws) {
-                lost(2000);
+                lost(RECONNECT_DELAYS[Math.min(attempts++, RECONNECT_DELAYS.length - 1)]);
             }
         });
 
@@ -181,28 +192,37 @@ export const createSocket = <M>(url: string, {onOpen, onClose, handlers}: Socket
         reconnectId = setTimeout(connect, delay);
     };
 
-    const ping = () => {
+    const ping = (timeout = PONG_TIMEOUT) => {
         if (ws?.readyState !== WebSocket.OPEN) {
             return;
         }
         ws.send('{"action":"ping"}');
         clearTimeout(pongTimeoutId);
-        pongTimeoutId = setTimeout(() => lost(0), PONG_TIMEOUT);
+        pongTimeoutId = setTimeout(() => lost(0), timeout);
     };
 
     // Coming back from a locked screen or a background tab: check the connection right away
     const check = () => {
         if (document.visibilityState !== 'visible') {
+            hiddenAt ??= performance.now();
             return;
         }
-        if (ws?.readyState === WebSocket.OPEN) {
-            ping();
+        const hidden = hiddenAt === null ? 0 : performance.now() - hiddenAt;
+        hiddenAt = null;
+        if (ws?.readyState === WebSocket.OPEN && hidden < LONG_HIDDEN) {
+            ping(CHECK_TIMEOUT);
+        } else if (ws?.readyState === WebSocket.OPEN) {
+            // iOS keeps a frozen socket looking open: waiting for its pong would only make the player wait
+            lost(0);
         } else if (!ws || ws.readyState !== WebSocket.CONNECTING) {
             lost(0);
         }
     };
     document.addEventListener('visibilitychange', check);
     window.addEventListener('pageshow', check);
+    window.addEventListener('pagehide', () => {
+        hiddenAt ??= performance.now();
+    });
     window.addEventListener('online', check);
 
     connect();
