@@ -71,6 +71,7 @@ test('player screens on a phone', async ({browser}) => {
     await server.receive({action: 'quizEnd', scores: {a: 3000, b: 2500, alice2: 1200, c: 10}});
     await expect(player.locator('#playerPos')).toHaveText('3rd place of 4');
     await expect(player.locator('#playerScore')).toHaveText('1200 points');
+    await expect(player.locator('body'), 'third: bronze').toHaveClass(/place3/);
     expect(await player.evaluate(() => sessionStorage.getItem('xphoot-player')), 'the session is forgotten after the game').toBeNull();
     await expectAccessible(player, 'end');
     expect(player.errors).toEqual([]);

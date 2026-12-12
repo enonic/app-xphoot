@@ -36,6 +36,7 @@ interface HostPhrases {
         finalScoreboard: string;
         climbed: PluralPhrases;
         dropped: PluralPhrases;
+        podium: Record<string, string>; // by place: 1, 2, 3
     };
     shape: Record<Color, string>;
 }
@@ -558,13 +559,14 @@ function displayScoreBoard(state: ScreenState, kind: 'points' | 'standings' | 'o
     order.forEach((row, i) => {
         const name = document.createElement('span');
         name.textContent = row.nick;
+        name.className = 'scoreName';
         const score = document.createElement('span');
         score.textContent = String(changing ? row.before : row.score);
         score.className = 'scoreValue';
 
         const li = document.createElement('li');
         li.append(name, score);
-        li.classList.toggle('scoreWinner', !changing && i === 0);
+        li.classList.toggle('scoreWinner', !changing && i === 0 && kind !== 'over');
         items.set(row.nick, li);
 
         setTimeout(() => {
@@ -573,7 +575,36 @@ function displayScoreBoard(state: ScreenState, kind: 'points' | 'standings' | 'o
         }, easeInOutCubic(i / order.length) * 1000);
     });
     if (changing) {
-        standingsTimer = setTimeout(() => changeStandings(list, items, order, sorted), STANDINGS_CHANGE_DELAY);
+        standingsTimer = setTimeout(() => {
+            changeStandings(list, items, order, sorted, kind === 'over');
+            if (kind === 'over') {
+                // the medals once everyone has reached their place
+                standingsTimer = setTimeout(() => markPodium(items, sorted), STANDINGS_CHANGE_TIME);
+            }
+        }, STANDINGS_CHANGE_DELAY);
+    } else if (kind === 'over') {
+        markPodium(items, sorted);
+    }
+}
+
+/** The final standings: the winner in gold, second in silver and third in bronze, each with its medal. Equal totals share a place. */
+function markPodium(items: Map<string, HTMLLIElement>, sorted: ScoreRow[]) {
+    const medals = ['🥇', '🥈', '🥉'];
+    for (const row of sorted) {
+        const place = sorted.filter((other) => other.score > row.score).length + 1;
+        if (place > 3 || row.score <= 0) {
+            continue;
+        }
+        const li = items.get(row.nick)!;
+        li.classList.add('podium', `place${place}`);
+        const medal = document.createElement('span');
+        medal.className = 'medal';
+        medal.setAttribute('aria-hidden', 'true');
+        medal.textContent = medals[place - 1];
+        const text = document.createElement('span');
+        text.className = 'visually-hidden';
+        text.textContent = t.host.podium[place];
+        li.prepend(medal, text);
     }
 }
 
@@ -581,7 +612,7 @@ function displayScoreBoard(state: ScreenState, kind: 'points' | 'standings' | 'o
  * Moves the rows from the standings before the question (shown) to the new ones (sorted): each row
  * slides to its new place while its total counts up, with a green ▲ for players who went up and a red ▼ for those who went down.
  */
-function changeStandings(list: HTMLElement, items: Map<string, HTMLLIElement>, order: ScoreRow[], sorted: ScoreRow[]) {
+function changeStandings(list: HTMLElement, items: Map<string, HTMLLIElement>, order: ScoreRow[], sorted: ScoreRow[], final = false) {
     const tops = new Map([...items].map(([nick, li]) => [nick, li.getBoundingClientRect().top]));
     for (const li of items.values()) {
         li.classList.remove('fadeIn'); // a moved element would play it again
@@ -596,7 +627,7 @@ function changeStandings(list: HTMLElement, items: Map<string, HTMLLIElement>, o
                 {duration: STANDINGS_CHANGE_TIME, easing: 'ease-in-out'});
         }
         countUp(li.querySelector<HTMLElement>('.scoreValue')!, row.before, row.score, STANDINGS_CHANGE_TIME);
-        li.classList.toggle('scoreWinner', i === 0);
+        li.classList.toggle('scoreWinner', i === 0 && !final);
 
         // up the board in green, down in red
         const climbed = order.indexOf(row) - i;
@@ -610,7 +641,7 @@ function changeStandings(list: HTMLElement, items: Map<string, HTMLLIElement>, o
             const text = document.createElement('span');
             text.className = 'visually-hidden';
             text.textContent = plural(lang, up ? t.host.climbed : t.host.dropped, places);
-            li.querySelector('span')!.after(badge, text);
+            li.querySelector('.scoreName')!.after(badge, text);
         }
     });
 }
@@ -632,7 +663,7 @@ function fadeOutScores() {
     clearTimeout(standingsTimer);
     const items = $$('#scoresPlayers > ul > li');
     for (const li of items) {
-        li.classList.remove('fadeIn', 'scoreWinner');
+        li.classList.remove('fadeIn', 'scoreWinner', 'podium', 'place1', 'place2', 'place3');
         li.classList.add('fadeOut');
     }
     return new Promise((resolve) => setTimeout(resolve, items.length ? FADE_OUT_TIME : 0))

@@ -138,6 +138,25 @@ p {
     font-size: clamp(1.75rem, 8vw, 2.5rem);
 }
 
+/* The game is over: the screen changes colour, gold, silver or bronze for the top three */
+
+body.playerview.game-over {
+    background-color: var(--paper);
+    transition: background-color 0.8s ease;
+}
+
+body.playerview.game-over.place1 {
+    background-color: @gold;
+}
+
+body.playerview.game-over.place2 {
+    background-color: @silver;
+}
+
+body.playerview.game-over.place3 {
+    background-color: @bronze;
+}
+
 /* Connection status */
 
 .connection {

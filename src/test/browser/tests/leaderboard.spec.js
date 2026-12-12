@@ -51,10 +51,17 @@ test('the scoreboard moves from the old standings to the new ones', async ({brow
     expect(carol).toBeLessThan(1825);
 
     await screen.clock.runFor(1500);
-    expect(await rows(screen)).toEqual(['carol ▲ 1 1825', 'bob ▲ 1 975', 'alice ▼ 2 925']);
-    await expect(screen.locator('#scoresPlayers li').first()).toHaveClass(/scoreWinner/);
-    await expect(screen.locator('#scoresPlayers li').nth(1).locator('.visually-hidden')).toHaveText('up 1 place');
-    await expect(screen.locator('#scoresPlayers li').nth(2).locator('.visually-hidden')).toHaveText('down 2 places');
+    expect(await rows(screen)).toEqual(['🥇 carol ▲ 1 1825', '🥈 bob ▲ 1 975', '🥉 alice ▼ 2 925']);
+    // the final standings: winner gold, second silver, third bronze
+    const places = screen.locator('#scoresPlayers li');
+    await expect(places.nth(0)).toHaveClass(/podium place1/);
+    await expect(places.nth(0)).toHaveCSS('background-color', 'rgb(245, 197, 24)');
+    await expect(places.nth(1)).toHaveCSS('background-color', 'rgb(201, 206, 214)');
+    await expect(places.nth(2)).toHaveCSS('background-color', 'rgb(208, 138, 76)');
+    await expect(places.nth(0).locator('.visually-hidden').first()).toHaveText('1st place,');
+    await expect(screen.locator('#scoresPlayers li.scoreWinner')).toHaveCount(0);
+    await expect(screen.locator('#scoresPlayers li').nth(1).locator('.visually-hidden').nth(1)).toHaveText('up 1 place');
+    await expect(screen.locator('#scoresPlayers li').nth(2).locator('.visually-hidden').nth(1)).toHaveText('down 2 places');
     // up in green, down in red
     await expect(screen.locator('.rankChange.up').first()).toHaveCSS('color', 'rgb(46, 125, 50)');
     await expect(screen.locator('.rankChange.down')).toHaveCSS('color', 'rgb(178, 34, 34)');
@@ -80,7 +87,7 @@ test('with reduced motion the new standings come at once', async ({browser}) => 
     }
     await screen.clock.runFor(2100 + 1500);
     await expect(screen.locator('.scoresHeaderText')).toHaveText('Final Scoreboard');
-    expect(await rows(screen)).toEqual(['bob 975', 'alice 925']);
+    expect(await rows(screen)).toEqual(['🥇 bob 975', '🥈 alice 925']);
     await screen.clock.runFor(3000);
     await expect(screen.locator('.rankChange')).toHaveCount(0);
     expect(screen.errors).toEqual([]);

@@ -459,13 +459,19 @@ function showStanding(panel: HTMLElement, result: Result | undefined, players: n
 function handleQuizEnd(scores: Record<string, number> = {}) {
     const ranking = Object.entries(scores).sort(([, a], [, b]) => b - a);
     const index = ranking.findIndex(([nick]) => nick === playerNick);
-    const place = index + 1;
     const score = index >= 0 ? ranking[index][1] : 0;
+    // equal totals share a place, as on the big screen
+    const place = index >= 0 ? ranking.filter(([, other]) => other > score).length + 1 : 0;
 
     $('#playerPos').textContent = placeText(place, ranking.length);
     $('#playerScore').textContent = plural(lang, t.player.score, score);
     clearSession();
     showPanel($('#quizEndPanel'));
+    // the screen changes colour: gold, silver or bronze for the top three, and the end colour for the rest
+    document.body.classList.add('game-over');
+    if (place >= 1 && place <= 3 && score > 0) {
+        document.body.classList.add(`place${place}`);
+    }
 }
 
 // SEND
@@ -494,6 +500,9 @@ function sendPlayerAnswer() {
 function showPanel(panel: HTMLElement) {
     showOnly(panels, panel);
     currentPanel = panel;
+    if (panel.id !== 'quizEndPanel') {
+        document.body.classList.remove('game-over', 'place1', 'place2', 'place3');
+    }
     const heading = $<HTMLHeadingElement | null>('h1', panel);
     if (panel.id !== 'joinPanel' && heading) {
         heading.focus({preventScroll: true});

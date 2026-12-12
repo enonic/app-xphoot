@@ -607,7 +607,7 @@ body.hostview {
 }
 
 // a long nickname wraps rather than pushing the score off the screen
-#scoresPlayers li > span:first-child {
+#scoresPlayers .scoreName {
     min-width: 0;
     overflow-wrap: anywhere;
 }
@@ -705,6 +705,33 @@ body.hostview {
     border-radius: 0.35em;
 
     animation: pulse 2s infinite;
+}
+
+// the final standings: gold, silver and bronze, each with its medal, so colour is not the only cue
+#scoresPlayers li.podium {
+    margin: 0.15em 0;
+    padding: 0.2em 0.4em;
+    border-radius: 0.35em;
+    font-weight: 700;
+    color: @ink;
+}
+
+#scoresPlayers li.place1 {
+    background-color: @gold;
+    padding-block: 0.4em;
+    box-shadow: 0 0 0 0.12em @white;
+}
+
+#scoresPlayers li.place2 {
+    background-color: @silver;
+}
+
+#scoresPlayers li.place3 {
+    background-color: @bronze;
+}
+
+.medal {
+    flex: none;
 }
 
 @keyframes pulse {

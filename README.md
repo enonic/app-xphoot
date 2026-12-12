@@ -23,6 +23,8 @@ After only two days of travel, the beast of css stood before them, the last obst
 * Players can change their answer while the question is open; a bar on their phone shows the time left. After
   each question their phone shows the points they got and their place so far.
 * The big screen shows how many picked each answer, then the scores for the question and the scoreboard.
+  The final scoreboard gives the top three gold, silver and bronze, and each phone turns the colour of its
+  player's place.
 * The host runs the game from a phone or laptop: remove a player from the lobby, start, pause and skip ahead.
 * Any number of big screens can show a game, e.g. in more rooms.
 * Phones that go to sleep or lose the connection catch up where the game is when they come back.

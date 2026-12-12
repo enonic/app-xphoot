@@ -135,5 +135,8 @@ test('player joins, answers and sees the result', async ({browser}) => {
 
     await server.receive({action: 'quizEnd', scores: {bob: 900, alice: 600}});
     await expect(player.locator('#playerPos')).toHaveText('2nd place of 2');
+    // the screen changes colour when the game is over: silver for second
+    await expect(player.locator('body')).toHaveClass(/game-over place2/);
+    await expect(player.locator('body')).toHaveCSS('background-color', 'rgb(201, 206, 214)');
     expect(player.errors).toEqual([]);
 });
