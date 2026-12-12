@@ -120,9 +120,6 @@ A question can play music while it is open, from the first of these that works:
 For songs, their 30 second preview plays. No account, subscription or key is needed, neither for editors nor
 for players: the previews are free to play. The previews are looked up when the question is played.
 
-Spotify is no longer supported: it stopped giving previews to new apps in November 2024. Questions that had
-a Spotify track keep it in their data, but it does not play; pick a song instead.
-
 **Background music** for the whole quiz is an audio file set on the quiz.
 
 ## Results
