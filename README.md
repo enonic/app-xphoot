@@ -85,8 +85,9 @@ Edit the xpHoot site in Content Studio and open the app's settings:
 
 * **Base public URL**: the address players see on the big screen and in the QR code, e.g. when XP is behind
   a proxy. The address of the request is used when empty.
-* **Host PIN**: needed to host a game. Hosts see every answer, so use one players cannot guess. Anyone can host
-  when it is empty.
+* **Host PIN**: letters and digits, 4 to 32 of them; upper and lower case differ. Needed to host a game, and
+  to use its remote control. Hosts see every answer, so use one players cannot guess. Anyone can host when it
+  is empty.
 * **Music country**: the two-letter code of the Apple Music store that songs come from, e.g. NO. The US store
   is used when empty, and for songs the store does not have.
 

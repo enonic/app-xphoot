@@ -37,7 +37,7 @@
         <div>
             <p id="hostPinField" hidden>
                 <label for="hostPin" data-th-text="${t.host.hostPin}">Host PIN</label>
-                <input type="password" id="hostPin" autocomplete="current-password" spellcheck="false"/>
+                <input type="password" id="hostPin" autocomplete="current-password" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="32"/>
             </p>
             <select name="games" id="games" aria-label="Game" data-th-aria-label="${t.host.game}">
                 <option value="" selected data-th-text="${t.host.selectGame}">Select a game to start</option>

@@ -24,7 +24,7 @@
         <h1 data-th-text="${t.remote.title}">Remote control</h1>
         <form id="hostPinForm" hidden>
             <label for="hostPin" data-th-text="${t.host.hostPin}">Host PIN</label>
-            <input type="password" id="hostPin" autocomplete="current-password" spellcheck="false" enterkeyhint="go"
+            <input type="password" id="hostPin" autocomplete="current-password" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="32" enterkeyhint="go"
                    aria-describedby="message"/>
             <button type="submit" class="primary" data-th-text="${t.remote.connect}">Connect</button>
         </form>
