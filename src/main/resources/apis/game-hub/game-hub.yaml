@@ -1,5 +1,5 @@
 kind: "API"
 title: "xpHoot game hub"
-description: "WebSocket channel connecting the game master screen and the players"
+description: "WebSocket channel connecting the host screen and the players"
 allow:
   - "role:system.everyone"

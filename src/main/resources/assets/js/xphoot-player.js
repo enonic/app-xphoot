@@ -21,7 +21,7 @@ const connection = $('#connection');
 
 let gamePin, playerNick, sessionId;
 let currentQuestion, currentAnswer, answerTime, startTime;
-// Numbers of the question on screen and of the last result shown (the master numbers them from 1)
+// Numbers of the question on screen and of the last result shown (the host numbers them from 1)
 let questionNumber = null, resultNumber = null;
 let acceptingAnswers = false;
 let answerUnsent = false; // the answer was picked while the connection was down

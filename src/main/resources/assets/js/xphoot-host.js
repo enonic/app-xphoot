@@ -2,7 +2,7 @@ import {$, $$, show, hide, showOnly, getJson, fadeOpacity, fadeVolume, createSoc
 import './xphoot-pwa.js';
 
 const data = JSON.parse(document.body.dataset.config);
-const role = 'master';
+const role = 'host';
 
 const QUESTION_TRANSITION_TIME = 20;
 const SHOW_ANSWERS_TIME = 6;
@@ -35,7 +35,7 @@ let questionOpen = false;
 let questionNumber; // number of the question on screen, from 1
 let quizOver = false;
 let imageRequest = 0; // the latest question image request; older ones are ignored
-// Game messages wait while the connection is down, and are sent once the server has the master back
+// Game messages wait while the connection is down, and are sent once the server has the host back
 let inGame = false;
 let unsent = [];
 let hostPin = ''; // kept for rejoining after a lost connection
@@ -44,7 +44,7 @@ let gameMusicPlaying = false;
 
 const progressBar = createProgressBar($('#progressbar'), QUESTION_TRANSITION_TIME * 1000);
 
-// The master runs the game: it moves on by itself and tells the server, which passes it on to the
+// The host runs the game: it moves on by itself and tells the server, which passes it on to the
 // players. It does not wait for its own messages to come back, so a lost one cannot stop the game.
 const socket = createSocket(data.wsUrl, {
     onOpen() {

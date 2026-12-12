@@ -5,8 +5,8 @@ var games = require('/lib/xphoot/games');
 var http = require('/lib/xphoot/http');
 var siteLib = require('/lib/xphoot/site');
 
-// Messages the master sends to drive the game; forwarded to everyone in the game
-var MASTER_ACTIONS = ['questBegin', 'questEnd', 'showScores', 'quizEnd'];
+// Messages the host sends to drive the game; forwarded to everyone in the game
+var HOST_ACTIONS = ['questBegin', 'questEnd', 'showScores', 'quizEnd'];
 
 var ANSWERS = ['red', 'blue', 'green', 'yellow'];
 
@@ -59,8 +59,8 @@ function handleMessage(event) {
 
     switch (message.action) {
     case 'join':
-        if (message.role === 'master') {
-            joinMaster(event, message);
+        if (message.role === 'host') {
+            joinHost(event, message);
         } else if (message.role === 'player') {
             joinPlayer(event, message);
         }
@@ -73,13 +73,13 @@ function handleMessage(event) {
         sendToClient(getId(event), {action: 'pong'});
         return;
     default:
-        if (MASTER_ACTIONS.indexOf(message.action) !== -1) {
-            fromMaster(event, message);
+        if (HOST_ACTIONS.indexOf(message.action) !== -1) {
+            fromHost(event, message);
         }
     }
 }
 
-function joinMaster(event, message) {
+function joinHost(event, message) {
     var sessionId = getId(event);
     var hostPinError = checkHostPin(event, message.hostPin);
     if (hostPinError) {
@@ -92,9 +92,9 @@ function joinMaster(event, message) {
         return;
     }
 
-    // a pin means the master is reconnecting to its running game
+    // a pin means the host is reconnecting to its running game
     var pin = toKey(message.pin);
-    if (!pin || !games.reconnectMaster(pin, sessionId, game.id)) {
+    if (!pin || !games.reconnectHost(pin, sessionId, game.id)) {
         pin = games.create(sessionId, game.id);
     }
     webSocketLib.addToGroup(pin, sessionId);
@@ -102,8 +102,8 @@ function joinMaster(event, message) {
 }
 
 /**
- * Hosts see every answer, so when the site has a host PIN, every master join needs it, also the rejoin
- * after a lost connection. Returns an error message, or null when the master may join.
+ * Hosts see every answer, so when the site has a host PIN, every host join needs it, also the rejoin
+ * after a lost connection. Returns an error message, or null when the host may join.
  */
 function checkHostPin(event, hostPin) {
     var expected = event.data.hostPin;
@@ -146,7 +146,7 @@ function joinPlayer(event, message) {
     webSocketLib.addToGroup(pin, sessionId);
     sendToClient(sessionId, {action: 'joinAck', pin: pin, nick: player.nick, sessionId: sessionId});
     if (!player.reconnect) {
-        sendToClient(games.getMaster(pin), {action: 'playerJoined', pin: pin, nick: player.nick});
+        sendToClient(games.getHost(pin), {action: 'playerJoined', pin: pin, nick: player.nick});
     }
     catchUp(sessionId, pin, player);
 }
@@ -171,7 +171,7 @@ function catchUp(sessionId, pin, player) {
 }
 
 /**
- * Passes an answer on to the master. Who answered and to which question come from the server, not from
+ * Passes an answer on to the host. Who answered and to which question come from the server, not from
  * the message, so a player can only answer for itself. The time the phone reports is kept within what
  * the server measured, so it cannot be faked much.
  */
@@ -185,16 +185,16 @@ function playerAnswer(event, message) {
     var reported = Number(message.timeUsed);
     var timeUsed = isFinite(reported) ? Math.min(elapsed, Math.max(reported, elapsed - LATENCY_ALLOWANCE_MS)) : elapsed;
 
-    sendToClient(open.master, {
+    sendToClient(open.host, {
         action: 'playerAnswer', pin: open.pin, nick: open.nick, number: open.current.number,
         answer: answer, timeUsed: Math.round(timeUsed)
     });
 }
 
-/** Forwards game-driving messages to everyone in the game, but only when they come from its master. */
-function fromMaster(event, message) {
+/** Forwards game-driving messages to everyone in the game, but only when they come from its host. */
+function fromHost(event, message) {
     var pin = toKey(message.pin);
-    if (!pin || games.getMaster(pin) !== getId(event)) {
+    if (!pin || games.getHost(pin) !== getId(event)) {
         return;
     }
 
