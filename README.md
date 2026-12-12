@@ -1,7 +1,7 @@
 
 # xpHoot App
 
-![xpHoot Logo](./src/main/resources/assets/img/logo.png)
+![xpHoot Logo](./src/main/resources/assets/img/logo.svg)
 
 ## The Quest
 
