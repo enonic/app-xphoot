@@ -502,8 +502,8 @@ function handleQuizEnd(scores: Record<string, number> = {}) {
 
     $('#playerPos').textContent = placeText(place, ranking.length);
     $('#playerScore').textContent = plural(lang, t.player.score, score);
+    showOwnAvatar(); // while the nick is still known: the initial, if no photo
     clearSession();
-    showOwnAvatar();
     showPanel($('#quizEndPanel'));
     // the screen changes colour: gold, silver or bronze for the top three, and the end colour for the rest
     document.body.classList.add('game-over');

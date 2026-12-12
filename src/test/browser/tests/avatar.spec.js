@@ -116,6 +116,10 @@ test('the photo is up to the player', async ({browser}) => {
     await expect(own).toHaveAttribute('data-initial', 'B');
     await expect(own).toHaveClass(new RegExp(color));
     await expect(own.locator('img')).toBeHidden();
+    await server.receive({action: 'quizEnd', scores: {bob: 500}});
+    const end = player.locator('#quizEndPanel .own-avatar');
+    await expect(end, 'the end screen too').toHaveAttribute('data-initial', 'B');
+    await expect(end).toHaveClass(new RegExp(color));
     expect(player.errors).toEqual([]);
 });
 

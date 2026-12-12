@@ -21,6 +21,7 @@ export const GET = (req: Request): Response => {
     };
 
     page(req);
+    const theme = christmas();
 
     // never cached: a reload must get the asset URLs of the current build
     return {
@@ -31,9 +32,10 @@ export const GET = (req: Request): Response => {
             lang,
             t,
             config: JSON.stringify(config),
+            christmas: theme, // snow behind the game
             assets: assetUrls({
                 css: 'css/xphoot-player.css',
-                logo: logo(christmas()),
+                logo: logo(theme),
                 js: 'js/xphoot-player.js',
                 common: 'js/xphoot-common.js',
                 pwa: 'js/xphoot-pwa.js'

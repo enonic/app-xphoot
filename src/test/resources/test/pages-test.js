@@ -65,17 +65,21 @@ exports.testTheme = () => {
     const saved = fixtures.siteConfig;
     const front = () => JSON.parse(require('/cms/pages/default/default.js').GET({}).body).model;
     const hostModel = () => JSON.parse(require('/cms/controllers/host/host.js').GET({}).body).model;
+    const playerModel = () => JSON.parse(require('/cms/controllers/player/player.js').GET({}).body).model;
     const host = () => JSON.parse(hostModel().config);
     try {
         let page = front();
         ok(!page.christmas && page.assets.logo.endsWith('/img/logo.svg'), 'the standard theme by default: the plain logo, no snow', page);
         ok(host().soundUrl.endsWith('/audio/cheers.mp3'), 'and cheers for Play sound', host());
         ok(!hostModel().christmas, 'no snow on the big screen', hostModel());
+        ok(!playerModel().christmas, 'nor on the phones', playerModel());
         fixtures.siteConfig = {...saved, theme: 'christmas'};
         page = front();
         ok(page.christmas && page.assets.logo.endsWith('/img/logo-christmas.svg'), 'the Christmas theme of the site: the Christmas logo and snow', page);
         ok(host().soundUrl.endsWith('/audio/bells.mp3'), 'and sleigh bells for Play sound', host());
         ok(hostModel().christmas === true, 'and snow on the big screen', hostModel());
+        ok(playerModel().christmas === true && playerModel().assets.logo.endsWith('/img/logo-christmas.svg'),
+           'and on the phones, with the Christmas logo', playerModel());
     } finally {
         fixtures.siteConfig = saved;
     }
