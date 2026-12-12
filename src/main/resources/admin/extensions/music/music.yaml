@@ -3,3 +3,5 @@ title: "Apple Music song selector"
 description: "Searches songs with a 30 second preview for question audio"
 interfaces:
   - "contentstudio.customselector"
+allow:
+  - "role:system.authenticated"

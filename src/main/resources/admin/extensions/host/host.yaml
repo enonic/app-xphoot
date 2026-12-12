@@ -3,3 +3,5 @@ title: "Host"
 description: "The link that hosts the selected quiz"
 interfaces:
   - "contentstudio.contextpanel"
+allow:
+  - "role:system.authenticated"
