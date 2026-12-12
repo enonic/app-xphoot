@@ -127,11 +127,8 @@
 
 <p id="pausedBanner" role="status" hidden data-th-text="${t.host.paused}">Paused</p>
 
-<!-- This screen's sound, also with M; browsers play sound only after a click on the page -->
-<div id="sound">
-    <button type="button" id="soundButton" hidden data-th-text="${t.host.sound}">Turn on sound</button>
-    <button type="button" id="muteButton" aria-pressed="false" aria-keyshortcuts="M" data-th-text="${t.host.mute}">Mute</button>
-</div>
+<!-- Browsers play sound only after a click on the page: this asks for one when they refuse -->
+<button type="button" id="soundButton" hidden data-th-text="${t.host.sound}">Turn on sound</button>
 
 </main>
 

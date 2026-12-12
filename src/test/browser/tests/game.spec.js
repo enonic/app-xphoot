@@ -15,7 +15,7 @@ test('a big screen shows a game from the lobby to the final scoreboard', async (
     await expect(screen.locator('#joinPlayersTitle')).toHaveText('2 players joined');
     await expect(screen.locator('#joinStart')).toHaveText('Get ready!');
     await expect(screen.locator('#players li')).toHaveText(['alice', 'bob']);
-    await expect(screen.locator('button:visible'), 'no game buttons: the remote control drives the game').toHaveText(['Mute']);
+    await expect(screen.locator('button:visible'), 'no buttons: the remote control drives the game, and mutes it').toHaveCount(0);
 
     await quiz.start();
     await expect(screen.locator('#questionText')).toHaveText('Q1?');

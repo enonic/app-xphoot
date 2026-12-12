@@ -262,7 +262,12 @@ exports.testRemoteControl = () => {
     out = msg('rc-phone', {action: 'remote', pin, command: 'quizEnd'});
     ok(out.length === 0, 'unknown commands are dropped', out);
     out = msg('rc-phone', {action: 'remote', pin, command: 'mute'});
-    ok(out.length === 0, 'each big screen mutes itself: no command for it', out);
+    ok(gamesMap().get(pin).muted === true, 'the remote control mutes the game', gamesMap().get(pin));
+    ok(screens(out, pin)[0]?.muted === true && remoteStates(out, 'rc-phone')[0]?.muted === true,
+        'all its big screens, and its button shows it', out);
+    ok(grouped(out, pin).length === 0, 'phones play no sound: they are not told', out);
+    out = msg('rc-phone', {action: 'remote', pin, command: 'mute'});
+    ok(screens(out, pin)[0]?.muted === false && remoteStates(out, 'rc-phone')[0]?.muted === false, 'and turns the sound on again', out);
 
     out = close('rc-phone');
     ok(gamesMap().get(pin).remote === null, 'when the remote control goes, the game waits for another', gamesMap().get(pin));

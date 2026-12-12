@@ -14,7 +14,7 @@ interface RemoteConfig {
     t: {
         remote: Record<'connect' | 'noGame' | 'locked' | 'gamePinMissing' | 'hostPinMissing' | 'newHostPinMissing'
             | 'hostPinWrong' | 'notConnected' | 'quizMissing' | 'lobby' | 'question' | 'answers' | 'scores' | 'over'
-            | 'resume' | 'pause' | 'remove' | 'connectionLost' | 'reconnected' | 'leave'
+            | 'resume' | 'pause' | 'mute' | 'remove' | 'connectionLost' | 'reconnected' | 'leave'
             | 'newGame' | 'replaced', string> & {answered: string; screens: PluralPhrases};
         host: {joined: PluralPhrases};
     };
@@ -37,6 +37,7 @@ interface RemoteState {
     answered?: unknown;
     players?: unknown;
     paused?: unknown;
+    muted?: unknown;
     canPause?: unknown;
     canNext?: unknown;
 }
@@ -141,6 +142,8 @@ $('#connectForm').addEventListener('submit', (event) => {
 $('#goButton').addEventListener('click', () => command('go'));
 $('#pauseButton').addEventListener('click', () => command('pause'));
 $('#nextButton').addEventListener('click', () => command('next'));
+// the big screens' sound
+$('#muteButton').addEventListener('click', () => command('mute'));
 $('#leaveButton').addEventListener('click', leave);
 
 
@@ -264,9 +267,14 @@ function showState(state: RemoteState) {
     pauseButton.textContent = state.paused === true ? t.remote.resume : t.remote.pause;
     pauseButton.setAttribute('aria-pressed', String(state.paused === true));
     pauseButton.disabled = state.canPause !== true;
-    $<HTMLButtonElement>('#nextButton').disabled = state.canNext !== true;
-    // only during the questions
-    $('.controls').hidden = !['question', 'answers', 'scores'].includes(phase);
+    const nextButton = $<HTMLButtonElement>('#nextButton');
+    nextButton.disabled = state.canNext !== true;
+    // Pause and Next only during the questions; Mute until the game is over
+    const questions = ['question', 'answers', 'scores'].includes(phase);
+    pauseButton.hidden = !questions;
+    nextButton.hidden = !questions;
+    $('#muteButton').setAttribute('aria-pressed', String(state.muted === true));
+    $('.controls').hidden = phase === 'over';
     const leaveButton = $('#leaveButton');
     leaveButton.textContent = phase === 'over' ? t.remote.newGame : t.remote.leave;
     leaveButton.classList.toggle('primary', phase === 'over');

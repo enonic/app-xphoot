@@ -1,4 +1,4 @@
-// The game controls (pause, next) as the big screen shows them, its own mute button, time per question, and what
+// The game controls (pause, next, mute) as the big screen shows them, time per question, and what
 // phones see of them. The remote control's buttons are in remote.spec.js.
 const {test, expect} = require('@playwright/test');
 const {openPage, openScreen, createGame, game, PIN} = require('../helpers');
@@ -12,7 +12,7 @@ const TIMED_GAME = {
 
 const ticks = async (server) => (await server.sent()).filter((m) => m.action === 'tick');
 
-test('the big screen follows the remote control: pause and the time left; it mutes itself', async ({browser}) => {
+test('the big screen follows the remote control: pause, the time left and mute', async ({browser}) => {
     const context = await browser.newContext({viewport: {width: 1280, height: 800}});
     const screen = await openScreen(context);
     const server = game(screen);
@@ -58,20 +58,13 @@ test('the big screen follows the remote control: pause and the time left; it mut
     // 2.5 s of 10 s used: 1000 - 2.5 / 10 * 500
     await expect(screen.locator('#scoresPlayers li')).toHaveText(['alice875', 'bob0']);
 
-    // sound is the big screen's own: e.g. only the one in the hall plays it
-    const mute = screen.locator('#muteButton');
-    await expect(mute).toHaveAttribute('aria-pressed', 'false');
-    await mute.click();
-    await expect(mute).toHaveAttribute('aria-pressed', 'true');
-    await expect(mute, 'the label stays: the pressed state says it is muted').toHaveText('Mute');
-    expect(await screen.evaluate(() => [questionAudio.muted, gameAudio.muted])).toEqual([true, true]);
-    expect((await server.sent()).filter((m) => m.action === 'remote'), 'the server is not told').toEqual([]);
-    await screen.reload();
-    await expect(screen.locator('#muteButton'), 'muted also after a reload').toHaveAttribute('aria-pressed', 'true');
-    expect(await screen.evaluate(() => gameAudio.muted)).toBe(true);
-    await screen.keyboard.press('m');
-    await expect(screen.locator('#muteButton'), 'M toggles it').toHaveAttribute('aria-pressed', 'false');
+    // the host mutes the big screens from the remote control: they have no button of their own
+    await expect(screen.locator('#muteButton')).toHaveCount(0);
     expect(await screen.evaluate(() => [questionAudio.muted, gameAudio.muted])).toEqual([false, false]);
+    await quiz.mute();
+    await expect.poll(() => screen.evaluate(() => [questionAudio.muted, gameAudio.muted])).toEqual([true, true]);
+    await quiz.mute();
+    await expect.poll(() => screen.evaluate(() => [questionAudio.muted, gameAudio.muted])).toEqual([false, false]);
     expect(screen.errors).toEqual([]);
 });
 

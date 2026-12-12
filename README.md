@@ -24,7 +24,7 @@ After only two days of travel, the beast of css stood before them, the last obst
   they got and their place so far.
 * The big screen shows how many picked each answer, then the scores for the question and the scoreboard.
 * The host runs the game from a phone or laptop: remove a player from the lobby, start, pause and skip ahead.
-* Any number of big screens can show a game, e.g. in more rooms; each has its own mute button.
+* Any number of big screens can show a game, e.g. in more rooms.
 * Phones that go to sleep or lose the connection catch up where the game is when they come back.
 * Results are saved, and each result has its own page.
 * English and Norwegian, following the browser's language.
@@ -71,13 +71,13 @@ The remote control has the buttons:
 | Go!    | Starts the first question, once someone has joined. |
 | Pause  | Stops the clock, the music and answering on phones. Press again to go on. |
 | Next   | Ends the question now, or moves on from the answers or scores. |
+| Mute   | Turns the sound off on all big screens, and on again. Also in the lobby. |
 
 In the lobby, the × next to a nickname removes that player, e.g. for an unfitting nickname. They can join
 again with another one.
 
-Sound plays on the big screens. Each has its own **Mute** button in the corner (or the M key), remembered
-on that screen, so e.g. only the screen in the hall plays it. Browsers play sound only after a click on the
-page: if one refuses, the big screen shows **Turn on sound**.
+Sound plays on the big screens; **Mute** on the remote control silences them all. Browsers play sound only
+after a click on the page: if one refuses, the big screen shows **Turn on sound**.
 
 ### Remote control
 

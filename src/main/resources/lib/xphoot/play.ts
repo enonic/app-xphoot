@@ -86,6 +86,8 @@ export interface Game {
     results: Record<string, QuestionResult> | null;
     // the last question is over: the results are saved, and the game stays only a while for players who reconnect
     ended: boolean;
+    // the host turned the big screens' sound off
+    muted: boolean;
 }
 
 export const QUESTION_TIME = 20000;
@@ -119,7 +121,8 @@ export const newGame = (fields: Pick<Game, 'gameId' | 'name' | 'questions' | 'ho
     previous: {},
     points: {},
     results: null,
-    ended: false
+    ended: false,
+    muted: false
 });
 
 /** Milliseconds to answer a question: its own time, or the default. */
@@ -247,6 +250,9 @@ export const togglePause = (game: Game, now: number): Game | null => {
     };
 };
 
+/** Turns the big screens' sound off, or on again. */
+export const toggleMute = (game: Game): Game => ({...game, muted: !game.muted});
+
 /** Goes on to the next step at once: closes the question, or leaves the answers or the scores. */
 export const next = (game: Game, now: number) => {
     if (game.step.duration === null) {
@@ -289,6 +295,7 @@ export const screenState = (game: Game, pin: string, now: number) => {
         remaining: remaining(step, now),
         duration: step.duration,
         paused: !!step.pausedAt,
+        muted: game.muted,
         number: game.number,
         questions: game.questions.length,
         // the next question's image and music, to fetch ahead
@@ -318,6 +325,7 @@ export const remoteState = (game: Game, now: number) => {
         answered: step.phase === 'question' ? Object.keys(game.answers).length : 0,
         players: game.nicks,
         paused: !!step.pausedAt,
+        muted: game.muted,
         screens: game.screens,
         canPause: step.duration !== null,
         canNext: step.duration !== null

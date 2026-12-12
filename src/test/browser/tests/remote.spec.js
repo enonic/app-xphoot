@@ -36,7 +36,7 @@ test('a game starts on the remote control, which drives it to the end', async ({
     await expect(phone.locator('#screens')).toHaveText('0 big screens show the game');
     await expect(phone.locator('#status')).toHaveText('Waiting for players');
     await expect(phone.locator('#goButton'), 'Go! once someone has joined').toBeDisabled();
-    await expect(phone.locator('.controls')).toBeHidden();
+    await expect(phone.locator('#pauseButton'), 'Pause and Next only during the questions').toBeHidden();
 
     const update = (screens = 1) => remote.receive({action: 'remoteState', pin: PIN, state: {...quiz.remoteState(), screens}});
     await quiz.join('alice', 'troll');
@@ -44,6 +44,8 @@ test('a game starts on the remote control, which drives it to the end', async ({
     await expect(phone.locator('#screens')).toHaveText('2 big screens show the game');
     await expect(phone.locator('#players li span')).toHaveText(['alice', 'troll']);
     await expectAccessible(phone, 'the remote control in the lobby');
+    await expect(phone.locator('#muteButton'), 'the lobby music can be muted too').toBeVisible();
+    await expect(phone.locator('#pauseButton')).toBeHidden();
     await phone.click('button[aria-label="Remove troll"]');
     expect(await remote.last()).toEqual({action: 'remote', pin: PIN, command: 'remove', nick: 'troll'});
 
@@ -77,7 +79,14 @@ test('a game starts on the remote control, which drives it to the end', async ({
     await quiz.next();
     await update();
     await expect(phone.locator('#status')).toHaveText('Showing the answers');
-    await expect(phone.locator('#muteButton'), 'sound is muted on each big screen').toHaveCount(0);
+    const mute = phone.locator('#muteButton');
+    await expect(mute).toHaveAttribute('aria-pressed', 'false');
+    await mute.click();
+    expect(await remote.last(), 'Mute silences all the big screens').toEqual({action: 'remote', pin: PIN, command: 'mute'});
+    await quiz.mute();
+    await update();
+    await expect(mute).toHaveAttribute('aria-pressed', 'true');
+    await expect(mute, 'the label stays: the pressed state says it is muted').toHaveText('Mute');
     await quiz.next();
     await update();
     await expect(phone.locator('#status')).toHaveText('Showing the scores');

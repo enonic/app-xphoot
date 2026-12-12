@@ -914,28 +914,13 @@ body.hostview {
     border: 0;
 }
 
-/* This screen's sound, out of the way bottom left; browsers play sound only after a click on the page */
+/* Browsers play sound only after a click on the page: out of the way bottom left, only when they refuse */
 
-#sound {
+#soundButton {
     position: fixed;
     left: 1vw;
     bottom: ~"max(1vh, env(safe-area-inset-bottom))";
     z-index: 5;
-    display: flex;
-    gap: 6px;
-}
-
-#muteButton {
-    // muted: stands out, so the screen does not stay silent by mistake
-    &[aria-pressed="true"] {
-        background: @paper;
-        color: @ink;
-        box-shadow: inset 0 0 0 2px @ink;
-    }
-}
-
-#soundButton,
-#muteButton {
     min-height: 44px;
     padding: 0 16px;
     border: 0;

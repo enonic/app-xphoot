@@ -157,7 +157,8 @@ const createGame = (page, {quiz = GAME, nicks = []} = {}) => {
         answer: (nick, color) => change(play.answer(current, nick, color, undefined, now)),
         /** The step's time is up, or Next. */
         next: () => change(play.next(current, now)),
-        pause: () => change(play.togglePause(current, now))
+        pause: () => change(play.togglePause(current, now)),
+        mute: () => change(play.toggleMute(current))
     };
     return api;
 };

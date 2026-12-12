@@ -52,6 +52,7 @@ interface ScreenState {
     remaining: number | null;
     duration: number | null;
     paused: boolean;
+    muted?: boolean;
     /** The number of the current or last question, from 1. */
     number: number;
     questions: number;
@@ -88,7 +89,6 @@ const STANDINGS_CHANGE_DELAY = 2200; // ms: once the rows are in
 const STANDINGS_CHANGE_TIME = 1200; // ms
 const COLORS: Color[] = ['red', 'blue', 'green', 'yellow'];
 const SCREEN_KEY = 'xphoot-screen';
-const MUTED_KEY = 'xphoot-muted';
 const SCREEN_CODE_PATTERN = /^[A-Za-z0-9]{8}$/;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -162,17 +162,6 @@ $('#soundButton').addEventListener('click', () => {
     }
 });
 
-// Each big screen has its own sound: e.g. only the one in the hall plays it. Also on the keyboard: M.
-const muteButton = $('#muteButton');
-muteButton.addEventListener('click', () => setMuted(!questionAudio.muted));
-document.addEventListener('keydown', (event) => {
-    if (event.key.toLowerCase() === 'm' && !event.ctrlKey && !event.metaKey && !event.altKey
-        && !(event.target instanceof HTMLInputElement)) {
-        setMuted(!questionAudio.muted);
-    }
-});
-setMuted(readMuted());
-
 // Full screen with a double click, or a click on the logo
 const fullScreen = () => {
     if (document.fullscreenEnabled && !document.fullscreenElement) {
@@ -223,6 +212,7 @@ function showState(state: ScreenState) {
         showNews(state, before);
     }
     setPaused(state);
+    setMuted(state.muted === true);
     preloadQuestion(state.nextQuestion);
 
     // when the step's time is up, the server moves the game on
@@ -664,24 +654,10 @@ function preloadQuestion(question: Question | undefined) {
 
 // AUDIO
 
+/** The host mutes all big screens from the remote control. */
 function setMuted(muted: boolean) {
     questionAudio.muted = muted;
     gameAudio.muted = muted;
-    muteButton.setAttribute('aria-pressed', String(muted));
-    try {
-        localStorage.setItem(MUTED_KEY, muted ? '1' : '0');
-    } catch {
-        // storage unavailable: muted until the page is loaded again
-    }
-}
-
-/** Whether this screen was muted, also before a reload. */
-function readMuted() {
-    try {
-        return localStorage.getItem(MUTED_KEY) === '1';
-    } catch {
-        return false;
-    }
 }
 
 function playQuestionAudio(audio: QuestionAudio) {

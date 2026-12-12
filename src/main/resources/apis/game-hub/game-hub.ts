@@ -23,6 +23,7 @@ import {
     start,
     tick as tickRule,
     togglePause,
+    toggleMute,
     type Game,
     type Question
 } from '/lib/xphoot/play';
@@ -75,6 +76,7 @@ const REMOTE_ERRORS = {
 const COMMANDS: Record<string, (game: Game, now: number) => Game | null> = {
     go: start,
     pause: togglePause,
+    mute: toggleMute,
     next
 };
 
@@ -265,7 +267,7 @@ const playerAnswer = (event: GameEvent, message: ClientMessage) => {
     }
 };
 
-/** A command from the game's remote control: Go!, Pause, Next, or removing a player from the lobby. */
+/** A command from the game's remote control: Go!, Pause, Mute, Next, or removing a player from the lobby. */
 const command = (event: GameEvent, message: ClientMessage) => {
     const pin = toPin(message.pin);
     const name = String(message.command);
