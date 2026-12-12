@@ -16,6 +16,10 @@ interface PlayerPhrases {
         joining: string;
         pinInvalid: string;
         nickMissing: string;
+        addPhoto: string;
+        changePhoto: string;
+        photoError: string;
+        photoReading: string;
         notConnected: string;
         nickTaken: string;
         pinWrong: string;
@@ -91,6 +95,7 @@ interface SavedSession {
     pin?: string;
     nick?: string;
     sessionId?: string;
+    avatar?: string;
 }
 
 const data: PlayerConfig = JSON.parse(document.body.dataset.config!);
@@ -99,6 +104,9 @@ const {lang, t} = data;
 
 const COLORS: Color[] = ['red', 'blue', 'green', 'yellow'];
 const STORAGE_KEY = 'xphoot-player';
+// The photo: a square JPEG this many pixels wide, at most this long as a data URL (the server's limit is 32 kB)
+const AVATAR_SIZE = 192;
+const MAX_AVATAR_LENGTH = 30000;
 
 const answerEls = Object.fromEntries(
     COLORS.map((color) => [color, $(`.answer[data-color="${color}"]`)])
@@ -123,6 +131,8 @@ let timeBar: Animation | null = null; // the time left to answer
 let answerUnsent = false; // the answer was picked while the connection was down
 let currentPanel: HTMLElement | null = null;
 let wasDisconnected = false;
+let avatar: string | null = null; // the photo the player picked, as a JPEG data URL
+let readingPhoto = false;
 
 // A pin in the URL (e.g. from the QR code on the host screen) leaves only the nick to enter
 const urlPin = new URLSearchParams(location.search).get('pin')?.trim();
@@ -194,6 +204,22 @@ for (const color of COLORS) {
 }
 changeButton.addEventListener('click', reopenAnswers);
 
+const avatarInput = $<HTMLInputElement>('#avatarInput');
+const avatarPick = $<HTMLButtonElement>('#avatarPick');
+const avatarRemove = $<HTMLButtonElement>('#avatarRemove');
+avatarPick.addEventListener('click', () => avatarInput.click());
+avatarInput.addEventListener('change', () => {
+    const file = avatarInput.files?.[0];
+    avatarInput.value = ''; // picking the same file again still counts
+    if (file) {
+        void pickPhoto(file);
+    }
+});
+avatarRemove.addEventListener('click', () => {
+    setAvatar(null);
+    avatarPick.focus();
+});
+
 keepScreenAwake();
 
 // JOIN
@@ -208,7 +234,10 @@ function join() {
     if (!nick) {
         return showJoinError(nickInput, t.player.nickMissing);
     }
-    if (!sendJoin(nick, pin)) {
+    if (readingPhoto) {
+        return; // joins once the photo is ready
+    }
+    if (!sendJoin(nick, pin, undefined, avatar)) {
         message.textContent = t.player.notConnected;
         return;
     }
@@ -270,6 +299,7 @@ function handleJoined(msg: JoinAck) {
         }
         return;
     }
+    showOwnAvatar();
     $('#readyTitle').textContent = format(t.player.ready, msg.nick);
     $('#readyText').textContent = isReconnect ? t.player.backText : t.player.readyText;
     showPanel($('#readyPanel'));
@@ -279,6 +309,7 @@ function handleJoined(msg: JoinAck) {
 function handleRemoved() {
     clearSession();
     nickInput.value = '';
+    setAvatar(null); // the host may have removed the player for the photo
     showJoinPanel();
     showRemoved();
 }
@@ -466,6 +497,7 @@ function handleQuizEnd(scores: Record<string, number> = {}) {
     $('#playerPos').textContent = placeText(place, ranking.length);
     $('#playerScore').textContent = plural(lang, t.player.score, score);
     clearSession();
+    showOwnAvatar();
     showPanel($('#quizEndPanel'));
     // the screen changes colour: gold, silver or bronze for the top three, and the end colour for the rest
     document.body.classList.add('game-over');
@@ -486,8 +518,87 @@ function send(msg: {action: string; pin?: string; nick?: string; [key: string]: 
     return socket.send(msg);
 }
 
-function sendJoin(nick: string, pin?: string, reconnectId?: string) {
-    return send({action: 'join', role, nick, pin, reconnectId});
+function sendJoin(nick: string, pin?: string, reconnectId?: string, photo?: string | null) {
+    // the photo goes with the first join only: the game keeps it
+    return send({action: 'join', role, nick, pin, reconnectId, ...(photo ? {avatar: photo} : {})});
+}
+
+// PHOTO
+
+/** Makes a small square photo of a picture the player picked: the middle of it, as a JPEG. */
+async function pickPhoto(file: File) {
+    readingPhoto = true;
+    avatarPick.disabled = true;
+    joinButton.disabled = true;
+    avatarPick.textContent = t.player.photoReading;
+    try {
+        setAvatar(await makeAvatar(file));
+        if (message.textContent === t.player.photoError) {
+            message.textContent = '';
+        }
+    } catch {
+        message.textContent = t.player.photoError;
+    } finally {
+        readingPhoto = false;
+        avatarPick.disabled = false;
+        joinButton.disabled = false;
+        updatePhotoButtons();
+        avatarPick.focus();
+    }
+}
+
+async function makeAvatar(file: File) {
+    if (!file.type.startsWith('image/')) {
+        throw new Error('not a picture');
+    }
+    // turned upright by the photo's orientation
+    const bitmap = await createImageBitmap(file);
+    try {
+        const side = Math.min(bitmap.width, bitmap.height);
+        const canvas = document.createElement('canvas');
+        canvas.width = AVATAR_SIZE;
+        canvas.height = AVATAR_SIZE;
+        const context = canvas.getContext('2d')!;
+        context.fillStyle = '#fff'; // JPEG has no transparency
+        context.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
+        context.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
+        for (const quality of [0.85, 0.7, 0.5, 0.3]) {
+            const url = canvas.toDataURL('image/jpeg', quality);
+            if (url.startsWith('data:image/jpeg;base64,') && url.length <= MAX_AVATAR_LENGTH) {
+                return url;
+            }
+        }
+        throw new Error('too big');
+    } finally {
+        bitmap.close();
+    }
+}
+
+function setAvatar(url: string | null) {
+    avatar = url;
+    const preview = $<HTMLImageElement>('#avatarPreview');
+    if (url) {
+        preview.src = url;
+    } else {
+        preview.removeAttribute('src');
+    }
+    preview.hidden = !url;
+    updatePhotoButtons();
+}
+
+function updatePhotoButtons() {
+    avatarPick.textContent = avatar ? t.player.changePhoto : t.player.addPhoto;
+    avatarRemove.hidden = !avatar;
+}
+
+/** The player's own photo on the status screens, if they picked one. */
+function showOwnAvatar() {
+    for (const img of $$<HTMLImageElement>('.own-avatar')) {
+        if (avatar) {
+            img.src = avatar;
+        }
+        img.hidden = !avatar;
+    }
 }
 
 function sendPlayerAnswer() {
@@ -563,7 +674,7 @@ function setConnectionStatus(text: string) {
 
 function saveSession() {
     try {
-        sessionStorage.setItem(STORAGE_KEY, JSON.stringify({pin: gamePin, nick: playerNick, sessionId}));
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify({pin: gamePin, nick: playerNick, sessionId, avatar}));
     } catch {
         // storage unavailable (private mode); reconnect only works while the page stays open
     }
@@ -577,6 +688,9 @@ function restoreSession() {
             playerNick = saved.nick;
             sessionId = saved.sessionId;
             nickInput.value = saved.nick;
+            if (typeof saved.avatar === 'string' && saved.avatar.startsWith('data:image/jpeg;base64,')) {
+                avatar = saved.avatar;
+            }
         }
     } catch {
         // ignore unreadable storage

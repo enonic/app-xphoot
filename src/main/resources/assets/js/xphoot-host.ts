@@ -78,6 +78,7 @@ interface HostMessages {
     joinAck: {error?: unknown; errorType?: unknown; pin?: unknown};
     state: {state?: ScreenState};
     sound: object;
+    avatar: {nick?: unknown; avatar?: unknown};
 }
 
 /** What the music services answer: where to play a question's music, if anywhere. */
@@ -140,7 +141,8 @@ const socket = createSocket<HostMessages>(data.wsUrl, {
     handlers: {
         joinAck: handleJoinAck,
         state: (msg) => msg.state && showState(msg.state),
-        sound: playSound
+        sound: playSound,
+        avatar: handleAvatar
     }
 });
 
@@ -323,6 +325,56 @@ function displayJoinQrCode(pin: string) {
     img.src = url.href;
 }
 
+// PLAYERS' PHOTOS
+
+/** Players' photos, by nick, as JPEG data URLs: the server sends each once (see avatars.ts). */
+const avatars = new Map<string, string>();
+const AVATAR_COLORS = ['red', 'blue', 'green', 'yellow'];
+
+function handleAvatar({nick, avatar}: HostMessages['avatar']) {
+    if (typeof nick !== 'string' || typeof avatar !== 'string' || !avatar.startsWith('data:image/jpeg;base64,')) {
+        return;
+    }
+    avatars.set(nick, avatar);
+    // a photo may come after the player is on screen
+    for (const element of $$('.avatar')) {
+        if (element.dataset.nick === nick) {
+            element.replaceWith(avatarOf(nick));
+        }
+    }
+}
+
+/**
+ * A player's photo, or the first letter of the nick in a circle of an answer colour. Decorative: the nick
+ * is always next to it.
+ */
+function avatarOf(nick: string): HTMLElement {
+    const photo = avatars.get(nick);
+    if (photo) {
+        const img = document.createElement('img');
+        img.className = 'avatar';
+        img.alt = '';
+        img.src = photo;
+        img.dataset.nick = nick;
+        return img;
+    }
+    const initial = document.createElement('div');
+    initial.className = `avatar avatar-initial avatar-${AVATAR_COLORS[hash(nick) % AVATAR_COLORS.length]}`;
+    initial.setAttribute('aria-hidden', 'true');
+    initial.dataset.initial = ([...nick.trim()][0] ?? '?').toUpperCase(); // drawn by the style: the row's text stays the nick
+    initial.dataset.nick = nick;
+    return initial;
+}
+
+/** A small number for a nick, the same every time. */
+function hash(text: string) {
+    let value = 0;
+    for (const char of text) {
+        value = (value * 31 + char.codePointAt(0)!) % 100003;
+    }
+    return value;
+}
+
 /** The lobby's list of players, as it is now: new ones fly in, removed ones go. */
 function updatePlayers(players: string[]) {
     const nicks = Array.isArray(players) ? players.filter((nick) => typeof nick === 'string') : [];
@@ -337,7 +389,7 @@ function updatePlayers(players: string[]) {
             const li = document.createElement('li');
             const name = document.createElement('span');
             name.textContent = nick;
-            li.append(name);
+            li.append(avatarOf(nick), name);
             li.classList.add('fadeIn');
             playerItems.set(nick, li);
             $('#players').append(li);
@@ -565,7 +617,7 @@ function displayScoreBoard(state: ScreenState, kind: 'points' | 'standings' | 'o
         score.className = 'scoreValue';
 
         const li = document.createElement('li');
-        li.append(name, score);
+        li.append(avatarOf(row.nick), name, score);
         li.classList.toggle('scoreWinner', !changing && i === 0 && kind !== 'over');
         items.set(row.nick, li);
 

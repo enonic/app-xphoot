@@ -268,6 +268,102 @@ button {
     cursor: progress;
 }
 
+/* The optional photo: a round preview, and buttons to pick and remove it */
+
+.label {
+    font-weight: 600;
+}
+
+.photo-picker {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+// Add or Change, with Remove under it
+.photo-buttons {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.photo-buttons .text-button {
+    padding-inline: 0.25rem;
+}
+
+.avatar {
+    flex: none;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--paper);
+}
+
+.avatar-preview {
+    position: relative;
+    width: 4rem;
+    height: 4rem;
+    overflow: hidden;
+    border: 2px solid var(--ink);
+}
+
+.avatar-preview img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.avatar-blank {
+    width: 100%;
+    height: 100%;
+    padding: 0.6rem;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+}
+
+.secondary,
+.text-button {
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius);
+    color: var(--ink);
+    font-weight: 600;
+    touch-action: manipulation;
+}
+
+.secondary {
+    border: 2px solid var(--ink);
+    background: var(--paper);
+}
+
+.secondary:disabled {
+    opacity: 0.6;
+    cursor: progress;
+}
+
+.text-button {
+    border: 0;
+    background: none;
+    text-decoration: underline;
+}
+
+.secondary:focus-visible,
+.text-button:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+}
+
+/* the player's own photo on You're in and the end screen */
+.own-avatar {
+    width: clamp(6rem, 32vw, 9rem);
+    height: clamp(6rem, 32vw, 9rem);
+    border: 4px solid @white;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+}
+
 /* Question */
 
 .panel.question {

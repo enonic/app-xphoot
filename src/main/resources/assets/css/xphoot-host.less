@@ -363,6 +363,55 @@ body.hostview {
     padding-left: 20px;
     padding-right: 20px;
     padding-bottom: 20px;
+
+    // the photo beside the nick: a row stays short, so many players fit
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4em;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#players .avatar {
+    width: 1.8em;
+    height: 1.8em;
+    font-size: 0.9em;
+}
+
+/* Players' photos, or the first letter of the nick in a circle of an answer colour */
+.avatar {
+    flex: none;
+    width: 2.6em;
+    height: 2.6em;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 0.08em solid @white;
+    box-shadow: 0 0.05em 0.2em rgba(0, 0, 0, 0.25);
+}
+
+.avatar-initial {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    line-height: 1;
+    color: @white;
+}
+
+.avatar-initial::before {
+    content: attr(data-initial);
+}
+
+.avatar-red { background: @red; }
+.avatar-blue { background: @blue; }
+.avatar-green { background: @green; }
+.avatar-yellow { background: @yellow; color: @ink; }
+
+#scoresPlayers .avatar {
+    width: 1.6em;
+    height: 1.6em;
+    font-size: 0.9em;
 }
 
 #players li.fadeIn {

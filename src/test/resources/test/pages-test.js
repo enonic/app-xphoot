@@ -155,8 +155,9 @@ exports.testContentSecurityPolicy = () => {
     const host = directives(take());
     ok(host['default-src'] === "'none'" && host['base-uri'] === "'none'" && host['object-src'] === undefined,
         'strict baseline: everything not allowed is denied', host);
-    ok(['script-src', 'style-src', 'img-src', 'font-src', 'connect-src', 'manifest-src', 'worker-src', 'form-action']
+    ok(['script-src', 'style-src', 'font-src', 'connect-src', 'manifest-src', 'worker-src', 'form-action']
         .every((d) => host[d] === "'self'"), 'only the site itself, no inline code', host);
+    ok(host['img-src'] === "'self' data:", 'images from the site, and players\' photos as data URLs', host);
     ok(host['media-src'] === "'self' https://audio-ssl.itunes.apple.com https://*.dzcdn.net", 'the host plays song previews', host);
     ok(host['frame-ancestors'] === "'self'", 'live pages are framed only by the site', host);
     ok(host['require-trusted-types-for'] === "'script'" && host['trusted-types'] === 'xphoot', 'trusted types', host);

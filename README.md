@@ -19,7 +19,9 @@ After only two days of travel, the beast of css stood before them, the last obst
 
 * Quizzes are made and kept in Content Studio: questions with two to four answers, an image, a song or an
   audio file, and their own time to answer.
-* Players join by scanning the QR code on the big screen, so only a nickname is left to enter.
+* Players join by scanning the QR code on the big screen, so only a nickname is left to enter. They may add
+  a photo too, which the big screen shows next to their nickname in the lobby and on the scoreboards;
+  players without one get the first letter of their nickname in a coloured circle.
 * Players can change their answer while the question is open; a bar on their phone shows the time left. After
   each question their phone shows the points they got and their place so far.
 * The big screen shows how many picked each answer, then the scores for the question and the scoreboard.
@@ -156,7 +158,7 @@ to different nodes:
 
 * **Content Security Policy**: every page sets a strict policy with XP 8.1's CSP API
   (`lib/xphoot/csp.js`). Scripts, styles, images and fonts come only from the site itself, with no inline
-  code, and Trusted Types are enforced. The big screen page may also play song previews from Apple Music
+  code (images may also be `data:` URLs, for players' photos), and Trusted Types are enforced. The big screen page may also play song previews from Apple Music
   (`audio-ssl.itunes.apple.com`) and Deezer (`*.dzcdn.net`). Live pages can only be framed by the site
   itself; Content Studio may frame previews. To add sources, e.g. for a proxy in front of XP, extend
   `lib/xphoot/csp.js`.
@@ -164,6 +166,12 @@ to different nodes:
   right-to-left and zero-width characters are removed, piled-up accents are cut back to two, and a
   nickname is at most 20 characters long. Nicknames that look the same, like `alice` and `ALICE`, count as
   taken.
+* **Photos** are made small on the player's phone: the middle of the picture, as a 192×192 JPEG of about
+  10 kB. The server takes only a JPEG data URL of at most 32 kB (`lib/xphoot/avatars.ts`) and keeps it
+  apart from the game, for as long as the game can last; pages show it only as an image, which is why
+  their policy allows images as `data:` URLs. Photos are never saved with the results. The remote control
+  shows the photos in the lobby, so the host can remove a player whose photo does not belong on the big
+  screen, which removes the photo too.
 * **Everything else players send** is checked too: game PINs must be five digits, oversized or malformed
   messages are ignored, answers count only for the open question, and scores only for players in the
   game. The media API serves only images and audio files.

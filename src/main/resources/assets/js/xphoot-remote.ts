@@ -1,4 +1,4 @@
-import {$, show, hide, createSocket, format, plural, newScreenCode} from './xphoot-common.js';
+import {$, $$, show, hide, createSocket, format, plural, newScreenCode} from './xphoot-common.js';
 import type {PluralPhrases} from './xphoot-common.js';
 import './xphoot-pwa.js';
 
@@ -51,6 +51,8 @@ interface RemoteMessages {
     remoteState: {state?: RemoteState};
     /** Another device controls the game now. */
     replaced: {pin?: unknown};
+    /** A player's photo, as a JPEG data URL: the server sends each once. */
+    avatar: {nick?: unknown; avatar?: unknown};
 }
 
 const data: RemoteConfig = JSON.parse(document.body.dataset.config!);
@@ -89,7 +91,8 @@ const socket = createSocket<RemoteMessages>(data.wsUrl, {
     handlers: {
         joinAck: handleJoinAck,
         remoteState: (msg) => showState(msg.state ?? {}),
-        replaced: handleReplaced
+        replaced: handleReplaced,
+        avatar: handleAvatar
     }
 });
 
@@ -245,6 +248,36 @@ function showError(text: string) {
     message.textContent = text;
 }
 
+// Players' photos, by nick: the host sees them here and can remove a player whose photo does not belong
+const avatars = new Map<string, string>();
+
+function handleAvatar({nick, avatar}: RemoteMessages['avatar']) {
+    if (typeof nick !== 'string' || typeof avatar !== 'string' || !avatar.startsWith('data:image/jpeg;base64,')) {
+        return;
+    }
+    avatars.set(nick, avatar);
+    for (const element of $$('#players .avatar')) {
+        if (element.dataset.nick === nick) {
+            element.replaceWith(avatarOf(nick));
+        }
+    }
+}
+
+/** A player's photo, or an empty circle: decorative, as the nick is next to it. */
+function avatarOf(nick: string) {
+    const img = document.createElement('img');
+    img.className = 'avatar';
+    img.alt = '';
+    img.dataset.nick = nick;
+    const photo = avatars.get(nick);
+    if (photo) {
+        img.src = photo;
+    } else {
+        img.classList.add('avatar-none');
+    }
+    return img;
+}
+
 /** Shows where the game is, and the buttons that make sense there. */
 function showState(state: RemoteState) {
     const count = (value: unknown) => (Number.isInteger(value) && (value as number) >= 0 ? value as number : 0);
@@ -296,7 +329,7 @@ function showState(state: RemoteState) {
             remove.setAttribute('aria-label', format(t.remote.remove, nick));
             remove.addEventListener('click', () => command('remove', nick));
             const li = document.createElement('li');
-            li.append(name, remove);
+            li.append(avatarOf(nick), name, remove);
             return li;
         }));
     }

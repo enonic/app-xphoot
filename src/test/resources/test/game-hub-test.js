@@ -320,6 +320,46 @@ exports.testRemovePlayer = () => {
     ok(gamesMap().get(pin).nicks.includes('alice'), 'no removing once the game has started', out);
 };
 
+exports.testAvatars = () => {
+    drain();
+    const photo = `data:image/jpeg;base64,/9j/4AAQSkZJRg${'A'.repeat(200)}==`;
+    const avatars = getMap('com.enonic.app.xphoot.avatars');
+    const code = newCode();
+    const pin = sent(msg('a-remote', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, screen: code}), 'a-remote')[0].pin;
+    const photos = (entries, to) => (to ? sent(entries, to) : grouped(entries, `${pin}/screen`)).filter((m) => m.action === 'avatar');
+
+    let out = msg('a-alice', {action: 'join', role: 'player', nick: 'alice', pin, avatar: photo});
+    ok(sent(out, 'a-alice')[0].nick === 'alice', 'a player joins with a photo', out);
+    ok(avatars.get(`${pin}/alice`) === photo && avatars.ttls[`${pin}/alice`] === 21600, 'the photo is kept with a TTL, apart from the game', avatars);
+    ok(!JSON.stringify(gamesMap().get(pin)).includes('base64'), 'not in the game record', gamesMap().get(pin));
+    ok(JSON.stringify(photos(out, 'a-remote')) === JSON.stringify([{action: 'avatar', pin, nick: 'alice', avatar: photo}]),
+        'the remote control gets it', out);
+
+    const screen = msg('a-screen', {action: 'join', role: 'screen', screen: code});
+    ok(JSON.stringify(photos(screen, 'a-screen').map((m) => m.nick)) === '["alice"]', 'a big screen that joins gets the photos there are', screen);
+    out = msg('a-bob', {action: 'join', role: 'player', nick: 'bob', pin, avatar: photo});
+    ok(photos(out).length === 1 && photos(out)[0].nick === 'bob', 'and those of players who join later', out);
+    const takeOver = msg('a-remote2', {action: 'join', role: 'remote', pin, hostPin: HOST_PIN});
+    ok(photos(takeOver, 'a-remote2').length === 2, 'as does a remote control that takes over', takeOver);
+
+    for (const bad of ['data:image/png;base64,iVBORw0KGgo=', 'data:image/jpeg;base64,PHN2Zz4=', 'javascript:alert(1)',
+        `data:image/jpeg;base64,/9j/${'A'.repeat(33000)}`, 'data:image/jpeg;base64,/9j/<script>', {src: photo}, 42]) {
+        out = msg('a-carol', {action: 'join', role: 'player', nick: 'carol', pin, avatar: bad});
+        ok(!avatars.get(`${pin}/carol`) && photos(out).length === 0, 'only a JPEG data URL that is not too big is a photo', [String(bad).substring(0, 40), out]);
+        msg('a-remote2', {action: 'remote', pin, command: 'remove', nick: 'carol'});
+    }
+    out = msg('a-carol', {action: 'join', role: 'player', nick: 'carol', pin});
+    ok(sent(out, 'a-carol')[0].nick === 'carol' && photos(out).length === 0, 'a photo is up to the player', out);
+
+    out = msg('a-alice2', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'a-alice', avatar: `data:image/jpeg;base64,/9j/${'B'.repeat(40)}`});
+    ok(avatars.get(`${pin}/alice`) === photo && photos(out).length === 0, 'rejoining keeps the photo of the first join', out);
+
+    msg('a-remote2', {action: 'remote', pin, command: 'remove', nick: 'bob'});
+    ok(!avatars.get(`${pin}/bob`), 'a removed player\'s photo is gone', avatars);
+    out = msg('a-bob2', {action: 'join', role: 'player', nick: 'bob', pin});
+    ok(!avatars.get(`${pin}/bob`), 'someone else with the nick does not get it', avatars);
+};
+
 exports.testReconnecting = () => {
     drain();
     const pin = startGame('r-remote');

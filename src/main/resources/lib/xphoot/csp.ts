@@ -1,6 +1,7 @@
 // Content Security Policy of the app's pages, set with XP's request-scoped CSP API.
 //
-// The pages have no inline scripts or styles, so everything may come only from the site itself.
+// The pages have no inline scripts or styles, so everything may come only from the site itself, but for
+// players' photos: images as data URLs.
 // Only the host page plays music straight from the music services. Trusted Types are enforced too:
 // the one URL a script is loaded from at run time, the service worker's, goes through the "xphoot"
 // policy in assets/js/xphoot-pwa.js.
@@ -24,7 +25,8 @@ export const page = (req: Request | null | undefined, {music = false}: {music?: 
         .strict()
         .scriptSrc(SELF)
         .styleSrc(SELF)
-        .imgSrc(SELF)
+        // players' photos come as data URLs (see avatars.ts)
+        .imgSrc(SELF, CspSource.DATA)
         .fontSrc(SELF)
         // the game websocket: 'self' also covers ws: and wss: to the same host
         .connectSrc(SELF)

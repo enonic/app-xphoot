@@ -259,6 +259,20 @@ button {
             overflow-wrap: anywhere;
         }
     }
+
+    // big enough to judge whether a photo belongs on the big screen
+    .avatar {
+        flex: none;
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: 50%;
+        object-fit: cover;
+        background: rgba(255, 255, 255, 0.5);
+    }
+
+    .avatar-none {
+        visibility: hidden; // keeps the nicks in line
+    }
 }
 
 .remove {

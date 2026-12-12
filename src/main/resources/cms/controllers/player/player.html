@@ -47,12 +47,30 @@
                        autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
                        aria-describedby="message" required="required"/>
             </div>
+            <!-- an optional photo for the big screen: the phone makes it a small square JPEG -->
+            <div class="field photo-field">
+                <span id="photoLabel" class="label" data-th-text="${t.player.photo}">Photo (optional)</span>
+                <div class="photo-picker">
+                    <span class="avatar avatar-preview" aria-hidden="true">
+                        <img id="avatarPreview" alt="" hidden/>
+                        <svg class="avatar-blank" viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="9" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+                    </span>
+                    <div class="photo-buttons">
+                        <button type="button" id="avatarPick" class="secondary" aria-describedby="photoLabel"
+                                data-th-text="${t.player.addPhoto}">Add a photo</button>
+                        <button type="button" id="avatarRemove" class="text-button" hidden
+                                data-th-text="${t.player.removePhoto}">Remove</button>
+                    </div>
+                    <input id="avatarInput" type="file" accept="image/*" tabindex="-1" aria-hidden="true" hidden/>
+                </div>
+            </div>
             <p id="message" class="message" role="alert"></p>
             <button type="submit" id="sendJoin" class="primary" data-th-text="${t.player.join}">Join</button>
         </form>
     </section>
 
     <section id="readyPanel" class="panel status" aria-labelledby="readyTitle" hidden>
+        <img class="avatar own-avatar" alt="" hidden/>
         <h1 id="readyTitle" tabindex="-1"></h1>
         <p id="readyText"></p>
     </section>
@@ -114,6 +132,7 @@
     </section>
 
     <section id="quizEndPanel" class="panel status" aria-labelledby="quizResultText" hidden>
+        <img class="avatar own-avatar" alt="" hidden/>
         <h1 id="quizResultText" tabindex="-1" data-th-text="${t.player.gameOver}">Game over!</h1>
         <p id="playerPos" class="place"></p>
         <p id="playerScore"></p>

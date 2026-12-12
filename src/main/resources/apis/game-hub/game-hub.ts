@@ -27,6 +27,7 @@ import {
     type Game,
     type Question
 } from '/lib/xphoot/play';
+import {getAvatars, MAX_AVATAR_LENGTH, removeAvatar, setAvatar, toAvatar} from '/lib/xphoot/avatars';
 import {error} from '/lib/xphoot/http';
 import {normalize} from '/lib/xphoot/nick';
 import {leaveGroup, toGroup, toSession} from '/lib/xphoot/relay';
@@ -55,8 +56,8 @@ interface GameData {
     questions?: Question | Question[];
 }
 
-// The longest message read: a join or an answer fits many times over
-const MAX_MESSAGE_LENGTH = 16 * 1024;
+// The longest message read: a player's join with a photo; an answer fits many times over
+const MAX_MESSAGE_LENGTH = MAX_AVATAR_LENGTH + 1024;
 
 const PIN_PATTERN = /^\d{5}$/;
 
@@ -197,6 +198,7 @@ const joinRemote = (event: GameEvent, message: ClientMessage) => {
     const {game} = added;
     reply(sessionId, {action: 'joinAck', pin, name: game.name, gameId: game.gameId, screen: game.screen});
     reply(sessionId, {action: 'remoteState', pin, state: remoteState(game, Date.now())});
+    sendAvatars(sessionId, pin!, game); // no error: a pin
 };
 
 /** A big screen shows the game of a screen code: any number of them can. */
@@ -212,6 +214,7 @@ const joinScreen = (event: GameEvent, message: ClientMessage) => {
     addToGroup(screenGroup(pin), sessionId);
     reply(sessionId, {action: 'joinAck', pin, name: game.name, gameId: game.gameId});
     reply(sessionId, {action: 'state', pin, state: screenState(game, pin, Date.now())});
+    sendAvatars(sessionId, pin, game);
     toRemote(pin, game); // with one more big screen
 };
 
@@ -250,6 +253,14 @@ const joinPlayer = (event: GameEvent, message: ClientMessage) => {
     addToGroup(pin, sessionId);
     reply(sessionId, {action: 'joinAck', pin, nick: player.nick, sessionId});
     if (!player.reconnect) {
+        // a photo comes with the first join only; the big screens and the remote control get it before the player
+        const avatar = toAvatar(message.avatar);
+        if (avatar) {
+            setAvatar(pin, player.nick, avatar);
+            announceAvatar(pin, player.game, player.nick, avatar);
+        } else {
+            removeAvatar(pin, player.nick);
+        }
         publish(pin, player.game);
     }
     catchUp(player.game, pin, player.reconnect, Date.now()).forEach((msg) => reply(sessionId, msg));
@@ -286,6 +297,9 @@ const command = (event: GameEvent, message: ClientMessage) => {
     }
     if (name === 'remove') {
         const removed = removeGamePlayer(pin, String(message.nick));
+        if (removed) {
+            removeAvatar(pin, String(message.nick));
+        }
         if (removed?.sessionId) {
             sendToClient(removed.sessionId, {action: 'removed', pin});
             leaveGroup(pin, removed.sessionId);
@@ -341,6 +355,20 @@ const moveOn = (event: GameEvent, pin: string, changed: {before: Game; after: Ga
 const publish = (pin: string, game: Game) => {
     toGroup(screenGroup(pin), JSON.stringify({action: 'state', pin, state: screenState(game, pin, Date.now())}));
     toRemote(pin, game);
+};
+
+/** A player's photo, to the big screens and the remote control. */
+const announceAvatar = (pin: string, game: Game, nick: string, avatar: string) => {
+    const news = {action: 'avatar', pin, nick, avatar};
+    toGroup(screenGroup(pin), JSON.stringify(news));
+    sendToClient(game.remote, news);
+};
+
+/** The players' photos, one message each, to a big screen or remote control that has just joined. */
+const sendAvatars = (sessionId: string, pin: string, game: Game) => {
+    for (const [nick, avatar] of getAvatars(pin, game.nicks)) {
+        reply(sessionId, {action: 'avatar', pin, nick, avatar});
+    }
 };
 
 const toRemote = (pin: string, game: Game) => {
