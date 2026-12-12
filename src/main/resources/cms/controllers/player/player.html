@@ -66,6 +66,8 @@
                 <button type="button" id="changeAnswer" class="change-answer" hidden data-th-text="${t.player.changeAnswer}">Change answer</button>
             </div>
         </header>
+        <!-- the time left to answer, as on the big screen -->
+        <div class="time-left" aria-hidden="true" hidden><div id="timeLeftBar" class="time-left-bar"></div></div>
         <div id="answer-grid" class="answer-grid answer-grid-4" role="group" aria-labelledby="questionText">
             <button type="button" id="answerRed" class="answer answerRed" data-color="red">
                 <svg class="shape" aria-hidden="true" focusable="false"><use href="#shape-red"/></svg>

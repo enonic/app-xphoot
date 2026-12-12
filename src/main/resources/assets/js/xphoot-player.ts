@@ -64,6 +64,8 @@ interface JoinAck {
 interface QuestBegin {
     question: Question;
     number?: number | null;
+    /** Milliseconds to answer. */
+    time?: number;
     elapsed?: number;
 }
 interface QuestEnd {
@@ -117,6 +119,7 @@ let currentQuestion: Question | undefined, currentAnswer: Color | null | undefin
 let questionNumber: number | null = null, resultNumber: number | null = null;
 let acceptingAnswers = false;
 let paused = false, pausedAt = 0; // the host paused the open question
+let timeBar: Animation | null = null; // the time left to answer
 let answerUnsent = false; // the answer was picked while the connection was down
 let currentPanel: HTMLElement | null = null;
 let wasDisconnected = false;
@@ -286,7 +289,7 @@ function showRemoved() {
 }
 
 /** A new question, or the open one sent again after reconnecting (with the time already gone). */
-function handleQuestionBegin({question, number = null, elapsed = 0}: QuestBegin) {
+function handleQuestionBegin({question, number = null, time = 0, elapsed = 0}: QuestBegin) {
     if (number !== null && number === questionNumber) {
         return; // still on screen, maybe already answered
     }
@@ -312,6 +315,20 @@ function handleQuestionBegin({question, number = null, elapsed = 0}: QuestBegin)
     showPanel($('#questStartPanel'));
     acceptingAnswers = true;
     startTime = performance.now() - elapsed;
+    startTimeBar(time, elapsed);
+}
+
+/** The bar under the question shrinks as the time to answer runs out. */
+function startTimeBar(time: number, elapsed: number) {
+    timeBar?.cancel();
+    timeBar = null;
+    const bar = $('#timeLeftBar');
+    const shown = typeof time === 'number' && time > 0;
+    (bar.parentElement as HTMLElement).hidden = !shown;
+    if (shown) {
+        timeBar = bar.animate([{transform: 'scaleX(1)'}, {transform: 'scaleX(0)'}], {duration: time, easing: 'linear', fill: 'forwards'});
+        timeBar.currentTime = Math.min(Math.max(0, Number(elapsed) || 0), time);
+    }
 }
 
 /** The host paused the question: answers wait, and the clock stops. */
@@ -321,6 +338,7 @@ function handlePause({number = null}: PauseOrResume) {
     }
     paused = true;
     pausedAt = performance.now();
+    timeBar?.pause();
     answerGrid.classList.add('paused');
     changeButton.hidden = true;
     for (const color of COLORS) {
@@ -335,6 +353,7 @@ function handleResume({number = null}: PauseOrResume) {
     }
     paused = false;
     startTime += performance.now() - pausedAt; // the time paused does not count
+    timeBar?.play();
     answerGrid.classList.remove('paused');
     if (currentAnswer && !acceptingAnswers) {
         lockAnswers();

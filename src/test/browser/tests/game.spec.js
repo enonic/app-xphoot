@@ -97,8 +97,21 @@ test('player joins, answers and sees the result', async ({browser}) => {
     await expect(player.locator('#readyPanel')).toBeVisible();
     await expect(player.locator('#readyTitle')).toHaveText("You're in, alice!");
 
-    await server.receive({action: 'questBegin', number: 1, question: {question: 'Q', red: 'A', blue: 'B', green: 'C'}});
+    await server.receive({action: 'questBegin', number: 1, question: {question: 'Q', red: 'A', blue: 'B', green: 'C'}, time: 20000, elapsed: 5000});
     await expect(player.locator('#answer-grid')).toHaveClass(/answer-grid-3/);
+    // the time left, as a bar under the question: three quarters of it, 5 s of 20 s gone
+    await expect(player.locator('.time-left')).toBeVisible();
+    const timeLeft = () => player.evaluate(() => {
+        const bar = document.querySelector('#timeLeftBar');
+        return bar.getBoundingClientRect().width / bar.parentElement.getBoundingClientRect().width;
+    });
+    expect(await timeLeft()).toBeGreaterThan(0.7);
+    expect(await timeLeft()).toBeLessThanOrEqual(0.75);
+    await server.receive({action: 'pause', number: 1});
+    const paused = await timeLeft();
+    await player.waitForTimeout(300);
+    expect(await timeLeft(), 'it stops while the host pauses').toBe(paused);
+    await server.receive({action: 'resume', number: 1});
     await expect(player.locator('#answerYellow')).toBeHidden();
     // no answer: wrong
     await server.receive({action: 'questEnd', number: 1, correctAnswer: 'red'});

@@ -294,6 +294,22 @@ button {
     visibility: hidden;
 }
 
+/* The time left to answer: a strip under the question that empties from the right */
+.time-left {
+    height: 0.625rem;
+    background: var(--paper);
+}
+
+.time-left[hidden] {
+    display: none;
+}
+
+.time-left-bar {
+    height: 100%;
+    background: var(--ink);
+    transform-origin: left center;
+}
+
 .answer-grid {
     flex: 1;
     display: grid;

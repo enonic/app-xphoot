@@ -342,7 +342,7 @@ export const catchUp = (game: Game, pin: string, reconnect: boolean, now: number
         return [{action: 'quizEnd', pin, scores: game.totals}];
     }
     if (step.phase === 'question') {
-        const begin = {action: 'questBegin', pin, number: game.number, question: playerQuestion(game.questions[game.number - 1]), elapsed: elapsed(step, now)};
+        const begin = {action: 'questBegin', pin, number: game.number, question: playerQuestion(game.questions[game.number - 1]), time: game.questionTime, elapsed: elapsed(step, now)};
         return step.pausedAt ? [begin, {action: 'pause', pin, number: game.number}] : [begin];
     }
     if (game.number > 0 && reconnect) {
@@ -362,7 +362,7 @@ export const playerNews = (before: Game, after: Game, pin: string): object[] => 
         return [];
     }
     if (step.phase === 'question') {
-        return [{action: 'questBegin', pin, number: after.number, question: playerQuestion(after.questions[after.number - 1]), elapsed: 0}];
+        return [{action: 'questBegin', pin, number: after.number, question: playerQuestion(after.questions[after.number - 1]), time: after.questionTime, elapsed: 0}];
     }
     if (step.phase === 'answers') {
         return [{action: 'questEnd', pin, number: after.number, correctAnswer: after.questions[after.number - 1]?.answer, results: after.results}];

@@ -147,6 +147,7 @@ exports.testPlaying = () => {
     const begin = grouped(out, pin)[0];
     ok(begin?.action === 'questBegin' && begin.number === 1 && begin.question.question === 'Q1' && begin.elapsed === 0,
         'Go! sends the first question to the players', out);
+    ok(begin.time === 20000, 'with the time to answer it, for the bar on their phones', begin);
     ok(!('answer' in begin.question), 'without its answer', begin);
     let screen = screens(out, pin)[0];
     ok(screen?.phase === 'question' && screen.number === 1 && screen.question.question === 'Q1' && !('answer' in screen.question)
@@ -374,7 +375,7 @@ exports.testPause = () => {
     // a phone back while paused gets the question, the time gone before the pause, and the pause
     out = msg('z-alice2', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'z-alice'});
     const begin = sent(out, 'z-alice2').find((m) => m.action === 'questBegin');
-    ok(begin && begin.elapsed >= 4000 && begin.elapsed < 4500, 'catch-up counts the time up to the pause', begin);
+    ok(begin && begin.elapsed >= 4000 && begin.elapsed < 4500 && begin.time > 0, 'catch-up counts the time up to the pause', begin);
     ok(sent(out, 'z-alice2').some((m) => m.action === 'pause'), 'and says it is paused', out);
 
     // paused a while: the clock goes on from where it stopped
