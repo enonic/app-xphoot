@@ -13,6 +13,11 @@ interface HostConfig {
     games: GameChoice[];
     /** The id of the game picked for the page, or ''. */
     selectedGame: string;
+    /**
+     * Opened from a big screen link, <host page>/<screen code>: the game a remote control started, for
+     * this page to join as its host, or null if the code leads to no game that can start.
+     */
+    screen?: {pin: string; key: string; game: string} | null;
     lang: string;
     t: HostPhrases;
 }
@@ -206,7 +211,7 @@ let closing = false; // everyone has answered; the question closes after a grace
 let paused = false;
 let questionTime = QUESTION_TIME;
 let saved = loadGame(); // a game to go on with after a reload, until the server answers
-// The link from a remote control that started the game: #pin=12345&key=<host key>&game=<id>
+// The big screen link from a remote control that started the game
 let screenLink = readScreenLink();
 
 const progressBar = createProgressBar($('#progressbar'), $<SVGElement>('#countdown .ring'));
@@ -242,6 +247,9 @@ const socket = createSocket<HostMessages>(data.wsUrl, {
 });
 
 loadGames();
+if (data.screen === null) {
+    showSelectError(t.host.screenLinkGone);
+}
 
 $('#joinStart').addEventListener('click', startQuiz);
 
@@ -1127,18 +1135,17 @@ function sendRemoteState() {
 }
 
 /**
- * The big screen link from the remote control that started the game, once: it leaves the address
- * at once, as the big screen is on show.
+ * The big screen link from the remote control that started the game, once: the code leaves the
+ * address at once, as the big screen is on show.
  */
 function readScreenLink() {
-    const link = new URLSearchParams(location.hash.substring(1));
-    const [pin, key, gameId] = [link.get('pin') ?? '', link.get('key') ?? '', link.get('game') ?? ''];
-    if (!location.hash) {
+    if (data.screen === undefined) {
         return null;
     }
-    history.replaceState(null, '', location.pathname + location.search);
-    return /^\d{5}$/.test(pin) && HOST_KEY_PATTERN.test(key) && data.games.some((g) => g.id === gameId)
-        ? {pin, key, game: gameId}
+    const link = data.screen;
+    history.replaceState(null, '', location.pathname.replace(/\/[^/]*$/, '')); // <host page>/<code> -> <host page>
+    return link && /^\d{5}$/.test(link.pin) && HOST_KEY_PATTERN.test(link.key) && data.games.some((g) => g.id === link.game)
+        ? link
         : null;
 }
 

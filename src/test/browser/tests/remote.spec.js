@@ -1,7 +1,7 @@
 // The remote control: the big screen shows no buttons while the host drives the game from a phone.
 // The test passes messages between the two pages, as the game server does.
 const {test, expect, devices} = require('@playwright/test');
-const {openPage, game, GAME, expectAccessible, fakeWebSocket} = require('../helpers');
+const {openPage, game, GAME, expectAccessible, fakeWebSocket, BASE} = require('../helpers');
 
 test('a phone drives the game while the big screen shows no buttons', async ({browser}) => {
     const host = await openPage(await browser.newContext(), '/host.html', {clock: true});
@@ -131,14 +131,17 @@ test('a game starts on the remote control, which opens the big screen in a new t
     await control.fill('#newHostPin', 'Quiz42');
     await control.press('#newHostPin', 'Enter');
     const start = await remote.last();
-    expect(start).toEqual({action: 'join', role: 'control', gameId: 'g1', hostPin: 'Quiz42', hostKey: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/)});
+    expect(start).toEqual({
+        action: 'join', role: 'control', gameId: 'g1', hostPin: 'Quiz42',
+        hostKey: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/), screen: expect.stringMatching(/^[a-hjkmnp-z2-9]{8}$/)
+    });
 
     await remote.receive({action: 'joinAck', pin: '12345', name: 'Nerd quiz', gameId: 'g1', created: true});
     await expect(control.locator('#status')).toBeHidden();
     const link = control.locator('#screenLink');
     await expect(link).toHaveAttribute('target', '_blank');
     const href = await link.getAttribute('href');
-    expect(href).toMatch(new RegExp(`/host\\.html#pin=12345&key=${start.hostKey}&game=g1$`));
+    expect(href, 'a short link: the host page and the screen code').toBe(`${BASE}/host.html/${start.screen}`);
     await expectAccessible(control, 'the remote control with the big screen link');
 
     // the big screen, in a new tab
@@ -147,9 +150,10 @@ test('a game starts on the remote control, which opens the big screen in a new t
     screen.errors = [];
     screen.on('pageerror', (e) => screen.errors.push(e.message));
     await screen.waitForLoadState();
-    await expect.poll(() => screen.evaluate(() => location.hash), 'the key leaves the address on the big screen').toBe('');
+    await expect.poll(() => screen.evaluate(() => location.pathname), 'the code leaves the address on the big screen').toBe('/host.html');
     const server = game(screen);
-    await expect.poll(() => server.sent()).toContainEqual({action: 'join', role: 'host', gameId: 'g1', pin: '12345', hostKey: start.hostKey});
+    // the host key of the game of the code, as the host page got it from the server
+    await expect.poll(() => server.sent()).toContainEqual({action: 'join', role: 'host', gameId: 'g1', pin: '12345', hostKey: 'screenkeyscreenkey1234'});
     await server.receive({action: 'joinAck', pin: '12345', game: GAME, players: ['alice'], current: null, remotes: 1});
     await expect(screen.locator('#joinPanel')).toBeVisible();
     await expect(screen.locator('#pin')).toHaveText('12345');
@@ -167,7 +171,14 @@ test('a game starts on the remote control, which opens the big screen in a new t
 });
 
 test('a big screen link to a game that is gone says so', async ({browser}) => {
-    const screen = await openPage(await browser.newContext(), '/host.html#pin=12345&key=abcdefghijklmnopqrstuv&game=g1');
+    // the server knows no game by that code
+    let screen = await openPage(await browser.newContext(), '/host.html/zzzzzzzz');
+    await expect(screen.locator('#selectError')).toContainText('no longer leads to a game');
+    await expect(screen.locator('#selectPanel')).toBeVisible();
+    await expect.poll(() => screen.evaluate(() => location.pathname)).toBe('/host.html');
+
+    // the game ended before the big screen joined it
+    screen = await openPage(await browser.newContext(), '/host.html/Ab3dEf7h');
     const server = game(screen);
     await expect.poll(() => server.count()).toBe(1);
     await server.receive({action: 'joinAck', error: 'Pick a host PIN', errorType: 'wrongHostPin'});

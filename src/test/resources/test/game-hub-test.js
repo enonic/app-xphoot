@@ -395,20 +395,37 @@ exports.testRemoteControl = () => {
 
 exports.testStartFromRemote = () => {
     drain();
-    let out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'g1', hostKey: KEY});
+    const SCREEN = 'k3x9p2m7';
+    let out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'g1', hostKey: KEY, screen: SCREEN});
     ok(sent(out, 'sc-phone')[0].errorType === 'wrongHostPin', 'starting needs a host PIN', out);
-    out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN});
+    out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, screen: SCREEN});
     ok(sent(out, 'sc-phone')[0].error, 'and a host key, for the big screen', out);
-    out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'notagame', hostPin: HOST_PIN, hostKey: KEY});
+    for (const screen of [undefined, 'short', 'K3X9P2M7', 'k3x9p2m7x']) {
+        out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, hostKey: KEY, screen});
+        ok(sent(out, 'sc-phone')[0].error, 'and a screen code of 8 lower case letters and digits', [screen, out]);
+    }
+    out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'notagame', hostPin: HOST_PIN, hostKey: KEY, screen: SCREEN});
     ok(sent(out, 'sc-phone')[0].errorType === 'wrongGame', 'and a quiz', out);
 
-    out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, hostKey: KEY});
+    out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, hostKey: KEY, screen: SCREEN});
     const ack = sent(out, 'sc-phone')[0];
     ok(/^\d{5}$/.test(ack.pin) && ack.created === true && ack.name === 'Nerd quiz' && ack.gameId === 'g1', 'a remote control starts a game', ack);
     ok(!ack.game, 'without the questions: only the big screen gets those', ack);
     ok(out.some((e) => e.ws === 'addToGroup' && e.group === `${ack.pin}/remote`), 'and controls it', out);
     const {pin} = ack;
     ok(gamesMap().get(pin).host === null && gamesMap().get(pin).remotes === 1, 'no big screen yet', gamesMap().get(pin));
+
+    const games = require('/lib/xphoot/games.js');
+    ok(JSON.stringify(games.findScreen(SCREEN)) === JSON.stringify({pin, game: 'g1', key: KEY}),
+        'the big screen link leads to the game', games.findScreen(SCREEN));
+    ok(games.findScreen('zzzzzzzz') === null, 'other codes lead nowhere');
+    const hostPage = (path) => JSON.parse(JSON.parse(require('/cms/controllers/host/host.js').get({path}).body).model.config);
+    ok(JSON.stringify(hostPage('/site/host/K3X9P2M7').screen) === JSON.stringify({pin, game: 'g1', key: KEY}),
+        'the host page at the link joins the game, whatever the case of the code', hostPage('/site/host/K3X9P2M7'));
+    ok(hostPage('/site/host/zzzzzzzz').screen === null && !('screen' in hostPage('/site/host')),
+        'a code that leads nowhere is told; the host page without one has none', hostPage('/site/host/zzzzzzzz'));
+    out = msg('sc-other', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, hostKey: KEY, screen: SCREEN});
+    ok(sent(out, 'sc-other')[0].errorType === 'notConnected', 'a code in use is not given to another game', out);
 
     out = msg('sc-player', {action: 'join', role: 'player', nick: 'alice', pin});
     ok(sent(out, 'sc-player')[0].nick === 'alice', 'players can join before the big screen is there', out);

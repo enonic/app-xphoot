@@ -71,6 +71,9 @@ const PIN_PATTERN = /^\d{5}$/;
 // The host page's secret for its game: 16 random bytes, base64url
 const HOST_KEY_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
+// The code of a big screen link: 8 letters and digits, in lower case
+const SCREEN_CODE_PATTERN = /^[a-z0-9]{8}$/;
+
 // A host PIN: letters and digits; upper and lower case are the same
 const HOST_PIN_PATTERN = /^[A-Za-z0-9]{4,32}$/;
 
@@ -232,7 +235,8 @@ const startFromRemote = (event: GameEvent, message: ClientMessage) => {
     const sessionId = getId(event);
     const hostPin = toHostPin(message.hostPin);
     const hostKey = toHostKey(message.hostKey);
-    if (!hostPin || !hostKey) {
+    const screen = typeof message.screen === 'string' && SCREEN_CODE_PATTERN.test(message.screen) ? message.screen : null;
+    if (!hostPin || !hostKey || !screen) {
         sendToClient(sessionId, {action: 'joinAck', error: 'Pick a host PIN', errorType: 'wrongHostPin'});
         return;
     }
@@ -241,7 +245,12 @@ const startFromRemote = (event: GameEvent, message: ClientMessage) => {
         sendToClient(sessionId, {action: 'joinAck', error: 'Game not found', errorType: 'wrongGame'});
         return;
     }
-    const pin = createFromRemote(sessionId, game.id, hostKey, hostPin);
+    const pin = createFromRemote(sessionId, game.id, hostKey, hostPin, screen);
+    if (!pin) {
+        // another game has the screen code: very unlikely, as the code is random; starting again makes another
+        sendToClient(sessionId, {action: 'joinAck', error: 'Try again', errorType: 'notConnected'});
+        return;
+    }
     addToGroup(remoteGroup(pin), sessionId);
     sendToClient(sessionId, {action: 'joinAck', pin, name: game.name, gameId: game.id, created: true});
 };

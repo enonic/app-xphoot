@@ -43,7 +43,8 @@ quizzes, and publishes them. In a local XP, the site is at http://localhost:8080
 * **`<site>/remote`** is where a host starts a game, on a laptop or phone (**Host a game** on the front page):
   pick a quiz and a **host PIN** (4 to 32 letters and digits; upper and lower case are the same), then
   **Open the big screen**: the lobby opens in a new tab, for the projector, and shows no buttons. Control the
-  game from the first tab. With the game PIN and the host PIN, the same page controls a running game from
+  game from the first tab. The big screen link is short, `<site>/host/<code>` with an 8-letter code, so it is
+  easy to type on the computer at the projector; the code leaves the address bar once the lobby is open. With the game PIN and the host PIN, the same page controls a running game from
   another device.
 * **`<site>/host`** is the big screen on its own, with its own buttons: pick a host PIN and a quiz there, and
   players join with the game PIN or the QR code. Press **Go!** when everyone is in.

@@ -36,6 +36,8 @@ export interface Game {
     hostKey?: string | null;
     // the PIN the host picked, in lower case: needed for remote controls
     hostPin?: string | null;
+    // a game started on a remote control: the code of its big screen link, <host page>/<code>
+    screen?: string | null;
     // wrong host PINs tried for a remote control; at MAX_PIN_TRIES, no more remotes can join
     pinTries?: number;
     // how many remote controls are connected
@@ -64,6 +66,8 @@ export type AddPlayerResult =
 
 // pin -> game
 const games = getMap<Record<string, Game>>(`${app.name}.games`);
+// big screen code -> pin
+const screens = getMap<Record<string, string>>(`${app.name}.screens`);
 // websocket session id -> session
 const sessions = getMap<Record<string, Session>>(`${app.name}.sessions`);
 
@@ -85,15 +89,41 @@ export const create = (hostId: string, gameId: string, hostKey: string | null, h
 };
 
 /**
- * Starts a game from a remote control, before it has a big screen: the screen joins it as its host with
- * the host key (see reconnectHost). The remote control is in the game from the start. Returns the pin.
+ * Starts a game from a remote control, before it has a big screen: the screen opens the link with the
+ * screen code, and joins as its host with the host key it finds there (see findScreen and reconnectHost).
+ * The remote control is in the game from the start. Returns the pin, or null if the code is taken.
  */
-export const createFromRemote = (remoteId: string, gameId: string, hostKey: string, hostPin: string) => {
-    const pin = newGame({
-        gameId, host: null, hostKey, hostPin: hostPin.toLowerCase(), remotes: 1, nicks: [], ids: {}, current: null
+export const createFromRemote = (remoteId: string, gameId: string, hostKey: string, hostPin: string, screen: string) => {
+    let taken = false;
+    screens.modify({
+        key: screen,
+        func: (existing) => {
+            taken = !!existing;
+            return existing || '';
+        },
+        ttlSeconds: TTL_SECONDS
     });
+    if (taken) {
+        return null;
+    }
+    const pin = newGame({
+        gameId, host: null, hostKey, hostPin: hostPin.toLowerCase(), screen, remotes: 1, nicks: [], ids: {}, current: null
+    });
+    screens.set({key: screen, value: pin, ttlSeconds: TTL_SECONDS});
     setSession(remoteId, {pin, remote: true});
     return pin;
+};
+
+/**
+ * The game a big screen link leads to, while it runs: its pin, quiz and host key, for the big screen
+ * to join as its host. Null if there is none.
+ */
+export const findScreen = (screen: string) => {
+    const pin = screens.get(screen);
+    const game = pin ? games.get(pin) : null;
+    return pin && game && !game.ended && game.screen === screen && game.hostKey
+        ? {pin, game: game.gameId, key: game.hostKey}
+        : null;
 };
 
 /** Puts a game on a free pin and returns the pin. */

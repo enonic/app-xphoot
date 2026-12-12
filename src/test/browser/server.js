@@ -30,6 +30,9 @@ const PWA = {
     themeColor: '#51a8fa'
 };
 
+// the host key of the game every big screen link leads to
+const SCREEN_KEY = 'screenkeyscreenkey1234';
+
 const HOST_CONFIG = {
     wsUrl: 'ws://localhost/ws',
     mediaUrl: '/media',
@@ -158,6 +161,14 @@ const send = (res, status, type, body, csp) => {
 const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const route = url.pathname === '/' ? '/index.html' : url.pathname;
+    // a big screen link, /host.html/<screen code>: the host controller finds the game of the code; here,
+    // the codes zzzzzzzz leads to none and every other to game 12345 of quiz g1, with the host key SCREEN_KEY
+    const screen = /^\/host\.html\/([A-Za-z0-9]{8})$/.exec(route)?.[1]?.toLowerCase();
+    if (screen) {
+        const host = page('cms/controllers/host/host.html', ['host', 'shape'], {css: 'css/xphoot-host.css', js: 'js/xphoot-host.js'},
+            {...HOST_CONFIG, screen: screen === 'zzzzzzzz' ? null : {pin: '12345', key: SCREEN_KEY, game: 'g1'}}, {music: true});
+        return send(res, 200, 'text/html', host(language(req)), host.csp);
+    }
     if (PAGES[route]) {
         return send(res, 200, 'text/html', PAGES[route](language(req)), PAGES[route].csp);
     }

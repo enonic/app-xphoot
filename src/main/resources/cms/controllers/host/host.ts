@@ -8,6 +8,7 @@ import {PAGE} from '/lib/xphoot/http';
 import {pageModel} from '/lib/xphoot/pwa';
 import {language, phrases} from '/lib/xphoot/i18n';
 import {page} from '/lib/xphoot/csp';
+import {findScreen} from '/lib/xphoot/games';
 
 /** The game content fields read here. */
 interface GameData {
@@ -16,11 +17,18 @@ interface GameData {
 
 const view = resolve('host.html');
 
-/** The host screen, shown on the big screen. ?game=<id> picks a game, ready to start. */
-export const get = (req?: Request): Response => render(req?.params?.game, req);
+/**
+ * The host screen, shown on the big screen. ?game=<id> picks a game, ready to start. At
+ * <host page>/<screen code>, the big screen link of a game started on a remote control, the page joins
+ * that game.
+ */
+export const get = (req?: Request): Response => render(req?.params?.game, req, screenCode(req));
 
-/** The host screen, with the given game picked if there is one by that id. */
-const render = (gameId: string | string[] | undefined, req?: Request): Response => {
+/** The code of a big screen link in the request's path, in lower case; undefined without one. */
+const screenCode = (req?: Request) => /\/host\/([A-Za-z0-9]{8})$/.exec(req?.path ?? '')?.[1]?.toLowerCase();
+
+/** The host screen, with the given game picked if there is one by that id, or joining the game of a big screen code. */
+const render = (gameId: string | string[] | undefined, req?: Request, code?: string): Response => {
     const lang = language(req);
     const t = phrases(lang, ['host', 'shape']);
     const games = getGames();
@@ -32,6 +40,7 @@ const render = (gameId: string | string[] | undefined, req?: Request): Response 
         remoteUrl: `${getSiteUrl()}/remote`,
         games,
         selectedGame: games.some((g) => g.id === gameId) ? gameId : '',
+        ...(code ? {screen: findScreen(code)} : {}),
         lang,
         t
     };

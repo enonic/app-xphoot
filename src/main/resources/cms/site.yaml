@@ -3,6 +3,10 @@ mappings:
   - controller: "/cms/controllers/host/host.js"
     order: 50
     pattern: "/host"
+  # a big screen link: the host page for a game started on a remote control
+  - controller: "/cms/controllers/host/host.js"
+    order: 50
+    pattern: "/host/[A-Za-z0-9]{8}"
   - controller: "/cms/controllers/player/player.js"
     order: 50
     pattern: "/player"

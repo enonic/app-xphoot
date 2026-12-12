@@ -223,6 +223,20 @@ export const createSocket = <M>(url: string, {onOpen, onClose, handlers}: Socket
  * A game's host key: 16 random bytes, base64url. The big screen takes its game (back) with it, e.g.
  * after a reload or from the link the remote control opens.
  */
+/** Letters and digits of big screen codes: none that look alike (0 and o, 1, i and l). */
+const SCREEN_CODE_LETTERS = '23456789abcdefghjkmnpqrstuvwxyz';
+
+/** A new, random big screen code. */
+export const newScreenCode = () => {
+    let code = '';
+    while (code.length < 8) {
+        // 256 is no multiple of 31: the few top values are skipped, so every letter is as likely
+        const byte = crypto.getRandomValues(new Uint8Array(1))[0];
+        code += byte < 248 ? SCREEN_CODE_LETTERS[byte % SCREEN_CODE_LETTERS.length] : '';
+    }
+    return code;
+};
+
 export const newHostKey = () => {
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

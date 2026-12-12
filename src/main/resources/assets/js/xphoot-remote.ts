@@ -1,11 +1,11 @@
-import {$, show, hide, createSocket, format, plural, newHostKey} from './xphoot-common.js';
+import {$, show, hide, createSocket, format, plural, newHostKey, newScreenCode} from './xphoot-common.js';
 import type {PluralPhrases} from './xphoot-common.js';
 import './xphoot-pwa.js';
 
 /** The page config, from the remote controller. */
 interface RemoteConfig {
     wsUrl: string;
-    /** The big screen; the game PIN, host key and quiz go in its fragment. */
+    /** The big screen: a game started here opens it at hostUrl/<screen code>. */
     hostUrl: string;
     games: {id: string; name: string}[];
     lang: string;
@@ -28,9 +28,8 @@ interface RemoteConfig {
 interface Controlled {
     pin: string;
     hostPin: string;
-    /** Only when this page started the game: for the big screen link. */
-    hostKey?: string;
-    gameId?: string;
+    /** Only when this page started the game: the code of the big screen link. */
+    screen?: string;
 }
 
 /** Where the game is, as the host screen sends it. From the network: checked before use. */
@@ -68,7 +67,7 @@ let controlled: Controlled | null = loadControlled(); // after a reload, the gam
 let joined = !!controlled; // a reload or a reconnect joins again
 let wasConnected = false;
 let pendingStart: {hostPin: string; gameId: string} | null = null; // a game this page asked to start
-let lastHostKey = ''; // the host key of that game
+let lastScreen = ''; // the big screen code of that game
 
 const socket = createSocket<RemoteMessages>(data.wsUrl, {
     onOpen() {
@@ -111,7 +110,9 @@ $('#startForm').addEventListener('submit', (event) => {
         invalid(quizSelect, t.remote.quizMissing);
     } else if (!HOST_PIN_PATTERN.test(hostPin)) {
         invalid(newHostPinInput, t.host.hostPinMissing);
-    } else if (!socket.send({action: 'join', role: 'control', gameId: quizSelect.value, hostPin, hostKey: (lastHostKey = newHostKey())})) {
+    } else if (!socket.send({
+        action: 'join', role: 'control', gameId: quizSelect.value, hostPin, hostKey: newHostKey(), screen: (lastScreen = newScreenCode())
+    })) {
         showError(t.remote.notConnected);
     } else {
         pendingStart = {hostPin, gameId: quizSelect.value};
@@ -174,7 +175,9 @@ function handleJoinAck(msg: RemoteMessages['joinAck']) {
         forgetControlled();
         hide($('#controlPanel'));
         show($('#connectPanel'));
-        if (starting) {
+        if (starting && msg.errorType === 'notConnected') {
+            showError(t.remote.notConnected); // the start did not take: start again
+        } else if (starting) {
             invalid(msg.errorType === 'wrongGame' ? quizSelect : newHostPinInput,
                 msg.errorType === 'wrongGame' ? t.remote.quizMissing : t.host.hostPinMissing);
         } else if (msg.errorType === 'wrongHostPin') {
@@ -188,9 +191,8 @@ function handleJoinAck(msg: RemoteMessages['joinAck']) {
     }
     const pin = String(msg.pin);
     if (starting && msg.created === true) {
-        // this page started the game: the big screen joins it with the host key
-        const hostKey = lastHostKey;
-        controlled = {pin, hostPin: starting.hostPin, hostKey, gameId: starting.gameId};
+        // this page started the game: the big screen joins it with the screen code
+        controlled = {pin, hostPin: starting.hostPin, screen: lastScreen};
     }
     if (!controlled || controlled.pin !== pin) {
         return; // not the game asked for
@@ -204,13 +206,11 @@ function handleJoinAck(msg: RemoteMessages['joinAck']) {
     $('#pin').textContent = pin;
 
     const screen = $('#screen');
-    if (controlled.hostKey && controlled.gameId) {
-        const link = $<HTMLAnchorElement>('#screenLink');
-        const fragment = new URLSearchParams({pin, key: controlled.hostKey, game: controlled.gameId});
-        link.href = `${data.hostUrl}#${fragment}`;
+    if (controlled.screen) {
+        $<HTMLAnchorElement>('#screenLink').href = `${data.hostUrl}/${controlled.screen}`;
         show(screen);
     }
-    if (!controlled.hostKey && !$('#status').textContent) {
+    if (!controlled.screen && !$('#status').textContent) {
         // until the big screen tells where the game is; a page that started the game has the button to open it
         $('#status').textContent = t.remote.waitingForHost;
     }
