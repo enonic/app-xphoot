@@ -1,5 +1,4 @@
 import type {Content, Request, Response, WebSocketEvent} from '@enonic-types/core';
-import {addToGroup, removeFromGroup, send, sendToGroup} from '/lib/xp/websocket';
 import {create, get as getContent, getSite, publish} from '/lib/xp/content';
 import {get as getContext, run} from '/lib/xp/context';
 import {
@@ -28,6 +27,9 @@ import {
 } from '/lib/xphoot/games';
 import {error} from '/lib/xphoot/http';
 import {normalize} from '/lib/xphoot/nick';
+import {leaveGroup, toGroup, toSession} from '/lib/xphoot/relay';
+// for the session whose message is handled, which is connected to this node; see relay for others
+import {addToGroup, removeFromGroup, send} from '/lib/xp/websocket';
 
 /** Kept with each connection: the site's project. */
 interface SocketData {
@@ -155,7 +157,7 @@ const handleMessage = (event: GameEvent) => {
         return;
     case 'ping':
         // lets clients find out that a connection silently died, e.g. while a phone slept
-        sendToClient(getId(event), {action: 'pong'});
+        reply(getId(event), {action: 'pong'});
         return;
     default:
         if (HOST_ACTIONS.includes(message.action as string)) { // includes only compares
@@ -168,7 +170,7 @@ const joinHost = (event: GameEvent, message: ClientMessage) => {
     const sessionId = getId(event);
     const game = fetchGame(event, toId(message.gameId));
     if (!game) {
-        sendToClient(sessionId, {action: 'joinAck', error: 'Game not found'});
+        reply(sessionId, {action: 'joinAck', error: 'Game not found'});
         return;
     }
 
@@ -181,13 +183,13 @@ const joinHost = (event: GameEvent, message: ClientMessage) => {
         // a new game: its host picks a PIN, for controlling it from another device
         const hostPin = toHostPin(message.hostPin);
         if (!hostPin) {
-            sendToClient(sessionId, {action: 'joinAck', error: 'Pick a host PIN', errorType: 'wrongHostPin'});
+            reply(sessionId, {action: 'joinAck', error: 'Pick a host PIN', errorType: 'wrongHostPin'});
             return;
         }
         pin = createGame(sessionId, game.id, hostKey, hostPin);
     }
     addToGroup(pin!, sessionId); // set either way
-    sendToClient(sessionId, reconnected
+    reply(sessionId, reconnected
         ? {action: 'joinAck', pin, game, players: getNicks(pin!), current: questionState(pin!), remotes: remoteCount(pin!)}
         : {action: 'joinAck', pin, game});
 };
@@ -218,11 +220,11 @@ const joinRemote = (event: GameEvent, message: ClientMessage) => {
     const pin = toPin(message.pin);
     const added = pin ? addRemote(pin, sessionId, toHostPin(message.hostPin)) : {error: 'wrongPin'} as const;
     if (added.error) {
-        sendToClient(sessionId, {action: 'joinAck', error: REMOTE_ERRORS[added.error], errorType: added.error});
+        reply(sessionId, {action: 'joinAck', error: REMOTE_ERRORS[added.error], errorType: added.error});
         return;
     }
     addToGroup(remoteGroup(pin!), sessionId); // added means a pin
-    sendToClient(sessionId, {action: 'joinAck', pin, name: fetchGame(event, added.game.gameId)?.name ?? ''});
+    reply(sessionId, {action: 'joinAck', pin, name: fetchGame(event, added.game.gameId)?.name ?? ''});
     // the host shows its buttons no more, and sends where the game is
     sendToClient(getHost(pin!), {action: 'remoteJoined', pin, remotes: remoteCount(pin!)});
 };
@@ -237,22 +239,22 @@ const startFromRemote = (event: GameEvent, message: ClientMessage) => {
     const hostKey = toHostKey(message.hostKey);
     const screen = typeof message.screen === 'string' && SCREEN_CODE_PATTERN.test(message.screen) ? message.screen : null;
     if (!hostPin || !hostKey || !screen) {
-        sendToClient(sessionId, {action: 'joinAck', error: 'Pick a host PIN', errorType: 'wrongHostPin'});
+        reply(sessionId, {action: 'joinAck', error: 'Pick a host PIN', errorType: 'wrongHostPin'});
         return;
     }
     const game = fetchGame(event, toId(message.gameId));
     if (!game) {
-        sendToClient(sessionId, {action: 'joinAck', error: 'Game not found', errorType: 'wrongGame'});
+        reply(sessionId, {action: 'joinAck', error: 'Game not found', errorType: 'wrongGame'});
         return;
     }
     const pin = createFromRemote(sessionId, game.id, hostKey, hostPin, screen);
     if (!pin) {
         // another game has the screen code: very unlikely, as the code is random; starting again makes another
-        sendToClient(sessionId, {action: 'joinAck', error: 'Try again', errorType: 'notConnected'});
+        reply(sessionId, {action: 'joinAck', error: 'Try again', errorType: 'notConnected'});
         return;
     }
     addToGroup(remoteGroup(pin), sessionId);
-    sendToClient(sessionId, {action: 'joinAck', pin, name: game.name, gameId: game.id, created: true});
+    reply(sessionId, {action: 'joinAck', pin, name: game.name, gameId: game.id, created: true});
 };
 
 /** Passes a remote control's command on to the host. */
@@ -273,7 +275,7 @@ const toRemotes = (event: GameEvent, message: ClientMessage) => {
     if (!pin || getHost(pin) !== getId(event)) {
         return;
     }
-    sendToGroup(remoteGroup(pin), JSON.stringify({action: 'remoteState', pin, state: message.state}));
+    toGroup(remoteGroup(pin), JSON.stringify({action: 'remoteState', pin, state: message.state}));
 };
 
 const joinPlayer = (event: GameEvent, message: ClientMessage) => {
@@ -282,25 +284,25 @@ const joinPlayer = (event: GameEvent, message: ClientMessage) => {
     const nick = normalize(message.nick);
 
     if (!pin) {
-        sendToClient(sessionId, {action: 'joinAck', error: 'Game pin is required', errorType: 'wrongPin'});
+        reply(sessionId, {action: 'joinAck', error: 'Game pin is required', errorType: 'wrongPin'});
         return;
     }
     if (!nick) {
-        sendToClient(sessionId, {action: 'joinAck', error: 'Nick is required', errorType: 'wrongNick'});
+        reply(sessionId, {action: 'joinAck', error: 'Nick is required', errorType: 'wrongNick'});
         return;
     }
 
     const player = addPlayer(pin, sessionId, nick, toId(message.reconnectId));
     if (player.error === 'removed') {
-        sendToClient(sessionId, {action: 'joinAck', error: 'Removed from the game by the host', errorType: 'removed'});
+        reply(sessionId, {action: 'joinAck', error: 'Removed from the game by the host', errorType: 'removed'});
         return;
     }
     if (player.error === 'wrongPin') {
-        sendToClient(sessionId, {action: 'joinAck', error: `Game with pin [${pin}] not found`, errorType: 'wrongPin'});
+        reply(sessionId, {action: 'joinAck', error: `Game with pin [${pin}] not found`, errorType: 'wrongPin'});
         return;
     }
     if (player.error) {
-        sendToClient(sessionId, {
+        reply(sessionId, {
             action: 'joinAck',
             error: `The nick '${nick}' is already in use for this game`,
             errorType: 'wrongNick'
@@ -309,7 +311,7 @@ const joinPlayer = (event: GameEvent, message: ClientMessage) => {
     }
 
     addToGroup(pin, sessionId);
-    sendToClient(sessionId, {action: 'joinAck', pin, nick: player.nick, sessionId});
+    reply(sessionId, {action: 'joinAck', pin, nick: player.nick, sessionId});
     if (!player.reconnect) {
         sendToClient(getHost(pin), {action: 'playerJoined', pin, nick: player.nick});
     }
@@ -324,17 +326,17 @@ const joinPlayer = (event: GameEvent, message: ClientMessage) => {
 const catchUp = (sessionId: string, pin: string, {game, reconnect}: {game: Game; reconnect: boolean}) => {
     const {current} = game;
     if (game.ended) {
-        sendToClient(sessionId, {action: 'quizEnd', pin, scores: game.scores});
+        reply(sessionId, {action: 'quizEnd', pin, scores: game.scores});
     } else if (current && current.correctAnswer === null) {
-        sendToClient(sessionId, {
+        reply(sessionId, {
             action: 'questBegin', pin, number: current.number, question: current.question,
             elapsed: Math.max(0, (current.pausedAt || Date.now()) - current.startedAt)
         });
         if (current.pausedAt) {
-            sendToClient(sessionId, {action: 'pause', pin, number: current.number});
+            reply(sessionId, {action: 'pause', pin, number: current.number});
         }
     } else if (current && reconnect) {
-        sendToClient(sessionId, {
+        reply(sessionId, {
             action: 'questEnd', pin, number: current.number, correctAnswer: current.correctAnswer,
             results: current.results ?? undefined
         });
@@ -386,15 +388,15 @@ const fromHost = (event: GameEvent, message: ClientMessage) => {
         message.number = question.number;
     }
     if (message.action !== 'quizEnd') {
-        sendToGroup(pin, JSON.stringify(message));
+        toGroup(pin, JSON.stringify(message));
         return;
     }
 
     // Validate scores against the joined players, then end the game and save the results
     const players = validScores(pin, message.scores);
     const scores = Object.fromEntries(players.map(({nick, score}) => [nick, score]));
-    sendToGroup(pin, JSON.stringify({action: 'quizEnd', pin, scores}));
-    sendToGroup(remoteGroup(pin), JSON.stringify({action: 'remoteState', pin, state: {phase: 'over'}}));
+    toGroup(pin, JSON.stringify({action: 'quizEnd', pin, scores}));
+    toGroup(remoteGroup(pin), JSON.stringify({action: 'remoteState', pin, state: {phase: 'over'}}));
 
     const gameId = end(pin, scores);
     if (gameId) {
@@ -411,7 +413,7 @@ const removePlayer = (event: GameEvent, message: ClientMessage) => {
     const removed = removeGamePlayer(pin, String(message.nick));
     if (removed?.sessionId) {
         sendToClient(removed.sessionId, {action: 'removed', pin});
-        removeFromGroup(pin, removed.sessionId);
+        leaveGroup(pin, removed.sessionId);
     }
 };
 
@@ -530,9 +532,13 @@ const runAsSystem = <T>(event: GameEvent, branch: string, callback: () => T) => 
     principals: ['role:system.admin']
 }, callback);
 
+/** Answers the session whose message is being handled: it is connected to this node. */
+const reply = (sessionId: string, message: object) => send(sessionId, JSON.stringify(message));
+
+/** Sends to a session that may be connected to another node of the cluster. */
 const sendToClient = (sessionId: string | null, message: object) => {
     if (sessionId) {
-        send(sessionId, JSON.stringify(message));
+        toSession(sessionId, JSON.stringify(message));
     }
 };
 

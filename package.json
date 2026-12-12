@@ -19,6 +19,7 @@
     "@enonic-types/lib-cluster": "8.1.4",
     "@enonic-types/lib-content": "8.1.4",
     "@enonic-types/lib-context": "8.1.4",
+    "@enonic-types/lib-event": "8.1.4",
     "@enonic-types/lib-export": "8.1.4",
     "@enonic-types/lib-grid": "8.1.4",
     "@enonic-types/lib-http-client": "4.0.1",

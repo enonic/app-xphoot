@@ -1,4 +1,4 @@
-const {drain, getMap, ok} = require('/test/mocks.js');
+const {drain, getMap, ok, eventListeners} = require('/test/mocks.js');
 const hub = require('/apis/game-hub/game-hub.js');
 
 const WS_DATA = {repository: 'com.enonic.cms.xphoot', branch: 'master'};
@@ -440,4 +440,42 @@ exports.testStartFromRemote = () => {
 
     out = msg('sc-phone', {action: 'remote', pin, command: 'go'});
     ok(sent(out, 'sc-screen')[0]?.command === 'go', 'the remote control drives the big screen', out);
+};
+
+exports.testCluster = () => {
+    drain();
+    // the host and the players may be connected to different nodes
+    let out = msg('cl-host', {action: 'join', role: 'host', gameId: 'g1', hostKey: KEY, hostPin: HOST_PIN});
+    const {pin} = sent(out, 'cl-host')[0];
+    ok(out.some((e) => e.ws) && !out.some((e) => e.event), 'the answer to the sender, and its group, stay on its node', out);
+    out = msg('cl-player', {action: 'join', role: 'player', nick: 'remy', pin});
+    const relayed = out.filter((e) => e.event === 'com.enonic.app.xphoot.websocket');
+    ok(relayed.length === 1 && relayed[0].distributed === true && relayed[0].data.op === 'send' && relayed[0].data.target === 'cl-host'
+        && JSON.parse(relayed[0].data.value).action === 'playerJoined', 'a message to the host goes to every node', out);
+    ok(sent(out, 'cl-host')[0].action === 'playerJoined', 'and is sent here too, in case the host is on this node', out);
+    // the host removes a player connected to another node
+    msg('cl-player2', {action: 'join', role: 'player', nick: 'rita', pin});
+    const removal = msg('cl-host', {action: 'removePlayer', pin, nick: 'rita'});
+    ok(removal.some((e) => e.event && e.data.op === 'remove' && e.data.target === pin && e.data.value === 'cl-player2')
+        && removal.some((e) => e.event && e.data.op === 'send' && e.data.target === 'cl-player2'),
+        'the node of the player hears of it, and takes the player out of the game group', removal);
+
+    out = msg('cl-host', {action: 'questBegin', pin, number: 1, question: {answer: 'red'}});
+    ok(out.some((e) => e.event && e.data.op === 'group' && e.data.target === pin), 'a message to all the players goes to every node too', out);
+
+    require('/lib/xphoot/relay.js').listen();
+    const {callback, type, localOnly} = eventListeners[eventListeners.length - 1];
+    ok(type === 'custom.com.enonic.app.xphoot.websocket' && localOnly === false, 'the listener hears the whole cluster', type);
+    const data = {op: 'group', target: pin, value: JSON.stringify({action: 'question', pin})};
+    callback({type, localOrigin: true, distributed: true, data});
+    ok(drain().length === 0, 'what this node relayed, it has already done');
+    callback({type, localOrigin: false, distributed: true, data});
+    let done = drain();
+    ok(done.length === 1 && done[0].ws === 'group' && done[0].group === pin && done[0].msg.action === 'question',
+        'what another node relays is done here, and not relayed again', done);
+    for (const [op, ws] of [['send', 'send'], ['remove', 'removeFromGroup']]) {
+        callback({type, localOrigin: false, distributed: true, data: {op, target: op === 'send' ? 's1' : pin, value: op === 'send' ? '{}' : 's1'}});
+        done = drain();
+        ok(done.length === 1 && done[0].ws === ws, `relayed ${op}`, done);
+    }
 };

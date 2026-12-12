@@ -127,6 +127,22 @@ otherwise. The text is in `src/main/resources/i18n`: `phrases.properties` (Engli
 `phrases_no.properties`. To add a language, add a `phrases_<code>.properties` with the same keys and let
 `lib/xphoot/i18n.js` choose it.
 
+## Clusters
+
+The app runs on a cluster of XP nodes, and players, the big screen and remote controls may be connected
+to different nodes:
+
+* Running games are kept in shared maps (lib-grid), which every node sees; changes are locked across the
+  cluster.
+* XP sends a websocket message only to the sockets connected to the node that sends it, so messages for
+  other sessions also go to the other nodes in a distributed event (`lib/xphoot/relay.ts`); each node passes
+  them on to its own sockets.
+* Answer times are measured on the server, so keep the nodes' clocks in sync (e.g. with NTP); a few
+  seconds of slack are allowed.
+* A load balancer does not need sticky sessions. If a node goes down, its pages reconnect to another one
+  and go on with their game.
+* The sample project is created once, by the cluster leader.
+
 ## Security
 
 * **Content Security Policy**: every page sets a strict policy with XP 8.1's CSP API

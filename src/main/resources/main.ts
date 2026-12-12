@@ -1,10 +1,11 @@
-// Creates the xpHoot project with the sample site and quizzes the first time the app starts.
+// Relays websocket messages between cluster nodes, and creates the xpHoot project with the sample site and quizzes the first time the app starts.
 
 import {get as getContext, run} from '/lib/xp/context';
 import {publish} from '/lib/xp/content';
 import {isLeader} from '/lib/xp/cluster';
 import {importNodes} from '/lib/xp/export';
 import {create as createProject, get as getProject, type CreateProjectParams} from '/lib/xp/project';
+import {listen} from '/lib/xphoot/relay';
 
 const PROJECT: CreateProjectParams<Record<string, unknown>> = {
     id: 'xphoot',
@@ -67,6 +68,9 @@ const publishContent = () => {
         log.info(`Published ${result.pushedContents.length} content items`);
     }
 };
+
+// on every node: websocket messages for the sockets connected to this one
+listen();
 
 if (isLeader()) {
     try {

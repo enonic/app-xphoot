@@ -29,6 +29,9 @@ importers:
       '@enonic-types/lib-context':
         specifier: 8.1.4
         version: 8.1.4
+      '@enonic-types/lib-event':
+        specifier: 8.1.4
+        version: 8.1.4
       '@enonic-types/lib-export':
         specifier: 8.1.4
         version: 8.1.4
@@ -94,6 +97,9 @@ packages:
 
   '@enonic-types/lib-context@8.1.4':
     resolution: {integrity: sha512-+sZi5O9q6ZQXlcKb8IzVuGmKnSKdgpo+m1bpdvrTNZzl5qTGpvbIiWygXwrIUk0XZIkbIbxe6ljCFBpCL26BaQ==}
+
+  '@enonic-types/lib-event@8.1.4':
+    resolution: {integrity: sha512-RObZ0Z8nEAlWQIusKSKHdyHTcgtHxB6EkHZQcQvNqBXpRiNwqU9n4yykLcbh0R8lnoistLxRUEZJBHNutzCipg==}
 
   '@enonic-types/lib-export@8.1.4':
     resolution: {integrity: sha512-aVkHtFHxEvqGaLl/ROq+T5pUqDFUG1mLnO2nHAaHLNjf3WaXu1kQI918gbqqZcpQ6OOdSq2sS9I0Lm6t+dRkCA==}
@@ -376,6 +382,8 @@ snapshots:
   '@enonic-types/lib-context@8.1.4':
     dependencies:
       '@enonic-types/core': 8.1.4
+
+  '@enonic-types/lib-event@8.1.4': {}
 
   '@enonic-types/lib-export@8.1.4':
     dependencies:

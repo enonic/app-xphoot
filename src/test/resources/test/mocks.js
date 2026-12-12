@@ -94,6 +94,13 @@ t.mock('/lib/xp/websocket.js', {
     removeFromGroup: (group, id) => record({ws: 'removeFromGroup', group, id})
 });
 
+// events for the other nodes of a cluster are recorded; listeners are kept, for tests to call
+const eventListeners = [];
+t.mock('/lib/xp/event.js', {
+    send: ({type, distributed, data}) => record({event: type, distributed, data}),
+    listener: (params) => eventListeners.push(params)
+});
+
 t.mock('/lib/xp/content.js', {
     get: ({key}) => fixtures.content[key] || null,
     getSite: ({key}) => (fixtures.content[key] ? fixtures.site : null),
@@ -189,4 +196,5 @@ exports.drain = drain;
 exports.fixtures = fixtures;
 exports.state = state;
 exports.getMap = getMap;
+exports.eventListeners = eventListeners;
 exports.ok = ok;

@@ -55,7 +55,18 @@ t.mock('/lib/xp/content.js', {
     }
 });
 
+const listeners = [];
+t.mock('/lib/xp/event.js', {
+    listener: (params) => listeners.push(params)
+});
+
 require('/main.js');
+
+exports.testListensToOtherNodes = () => {
+    t.assertEquals(1, listeners.length, 'one listener, for websocket messages from other cluster nodes');
+    t.assertEquals('custom.com.enonic.app.xphoot.websocket', listeners[0].type, 'listener type');
+    t.assertTrue(listeners[0].localOnly === false, 'events from the whole cluster');
+};
 
 exports.testInitImportsContentWhenProjectMissing = () => {
     t.assertEquals(1, calls.projectGet, 'getProject should be called once');

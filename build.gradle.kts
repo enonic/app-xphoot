@@ -18,6 +18,7 @@ dependencies {
     include(xplibs.io)
     include(xplibs.portal)
     include(xplibs.websocket)
+    include(xplibs.event)
     include(libs.lib.thymeleaf)
     include(libs.lib.cache)
     include(libs.lib.httpClient)
