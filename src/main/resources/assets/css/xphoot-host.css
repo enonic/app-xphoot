@@ -210,7 +210,8 @@ select {
 }
 
 #joinPinPin {
-
+    margin: 0;
+    font: inherit;
 }
 
 #pin {
@@ -316,7 +317,9 @@ select {
 }
 
 #joinPlayersTitle {
+    margin: 0;
     font-size: 3vw;
+    font-weight: normal;
 }
 
 /* ellipsis animation*/
