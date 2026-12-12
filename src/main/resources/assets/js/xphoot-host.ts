@@ -675,10 +675,13 @@ function setMuted(muted: boolean) {
     }
 }
 
-/** A sound from the remote control, over the music: sleigh bells or cheers. Again from the start if it is still on. */
+/**
+ * A sound from the remote control, over the game music: sleigh bells or cheers. Again from the start if it
+ * is still on. A question's music comes first: no sound while it plays.
+ */
 function playSound(name: unknown) {
     const url = typeof name === 'string' && Object.hasOwn(data.sounds, name) ? data.sounds[name] : '';
-    if (!joined || !url) {
+    if (!joined || !url || questionAudioPlaying) {
         return;
     }
     if (soundAudio.getAttribute('src') !== url) {
@@ -686,6 +689,14 @@ function playSound(name: unknown) {
     }
     soundAudio.currentTime = 0;
     soundAudio.play().catch(() => undefined);
+}
+
+/** Stops a sound from the remote control at once. */
+function stopSound() {
+    soundAudio.pause();
+    if (soundAudio.src) {
+        soundAudio.currentTime = 0;
+    }
 }
 
 function playQuestionAudio(audio: QuestionAudio) {
@@ -699,6 +710,7 @@ function playQuestionAudio(audio: QuestionAudio) {
         return;
     }
     questionAudioPlaying = true;
+    stopSound(); // the question's music comes first
     const tryNext = (): Promise<string | null | undefined> | null => {
         const next = sources.shift();
         return next ? next().catch((): AudioUrl => ({})).then((result) => result.url || tryNext()) : null;

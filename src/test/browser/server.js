@@ -130,8 +130,7 @@ const PAGES = {
             wsUrl: 'ws://localhost/ws',
             hostUrl: `http://localhost:${PORT}/host.html`,
             games: [{id: 'g1', name: 'Nerd quiz'}, {id: 'g2', name: 'Music quiz'}],
-            selectedGame: ['g1', 'g2'].includes(url.searchParams.get('game')) ? url.searchParams.get('game') : '',
-            sound: LOGO.includes('christmas') ? 'bells' : 'cheers'
+            selectedGame: ['g1', 'g2'].includes(url.searchParams.get('game')) ? url.searchParams.get('game') : ''
         })),
     '/index.html': page('cms/pages/default/default.html', ['front'], {css: 'css/main.css'}),
     // with the sample content of the template

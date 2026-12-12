@@ -1,6 +1,6 @@
 // Question audio: the first source that has something to play.
 const {test, expect} = require('@playwright/test');
-const {openScreen, createGame} = require('../helpers');
+const {openScreen, createGame, game, PIN} = require('../helpers');
 
 const startQuestion = async (browser, audio, previews, {blockAutoplay = false} = {}) => {
     const context = await browser.newContext({viewport: {width: 1280, height: 800}});
@@ -66,5 +66,40 @@ test('when the browser wants a click first, the first click on the big screen st
     expect(await host.evaluate(() => window.__played)).toBeUndefined();
     await host.mouse.dblclick(640, 400); // e.g. for full screen
     await expect.poll(() => host.evaluate(() => window.__played), 'the click plays the question music').toContain('questionAudio');
+    expect(host.errors.filter((e) => !/song\.m4a|Failed to load|NotSupported/.test(e))).toEqual([]);
+});
+
+test('a question\'s music comes before the remote control\'s sound', async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 1280, height: 800}});
+    // what plays and stops, by element; the samples are no real music
+    await context.addInitScript(() => {
+        window.__media = [];
+        HTMLMediaElement.prototype.play = function () {
+            window.__media.push(`play ${this.id}`);
+            return Promise.resolve();
+        };
+        HTMLMediaElement.prototype.pause = function () {
+            window.__media.push(`pause ${this.id}`);
+        };
+    });
+    const page = await context.newPage();
+    await page.route('**/song?*', (route) => route.fulfill({json: {url: '/sample/song.m4a'}}));
+    const host = await openScreen({newPage: async () => page}, {clock: false});
+    const server = game(host);
+    const quiz = createGame(host, {quiz: {id: 'g1', name: 'x', questions: [{question: 'Name the artist', red: 'A', blue: 'B', answer: 'red', audio: {songId: '111'}}]}, nicks: ['a']});
+    await quiz.show();
+    const media = () => host.evaluate(() => window.__media);
+
+    await server.receive({action: 'sound', pin: PIN, sound: 'cheers'});
+    await expect.poll(media, 'the lobby has no question music: the sound plays').toContain('play soundAudio');
+    await quiz.start();
+    await expect.poll(media).toContain('play questionAudio');
+    const played = await media();
+    expect(played.indexOf('pause soundAudio'), 'the question stops the sound first').toBeGreaterThan(played.indexOf('play soundAudio'));
+    expect(played.indexOf('pause soundAudio')).toBeLessThan(played.indexOf('play questionAudio'));
+
+    await server.receive({action: 'sound', pin: PIN, sound: 'cheers'});
+    await host.waitForTimeout(200);
+    expect((await media()).filter((m) => m === 'play soundAudio'), 'no sound over the question music').toHaveLength(1);
     expect(host.errors.filter((e) => !/song\.m4a|Failed to load|NotSupported/.test(e))).toEqual([]);
 });

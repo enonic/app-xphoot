@@ -10,13 +10,11 @@ interface RemoteConfig {
     games: {id: string; name: string}[];
     /** The quiz picked by the link, ?game=<id>, or ''. */
     selectedGame: string;
-    /** What the sound button plays on the big screens. */
-    sound: 'bells' | 'cheers';
     lang: string;
     t: {
         remote: Record<'connect' | 'noGame' | 'locked' | 'gamePinMissing' | 'hostPinMissing' | 'newHostPinMissing'
             | 'hostPinWrong' | 'notConnected' | 'quizMissing' | 'lobby' | 'question' | 'answers' | 'scores' | 'over'
-            | 'resume' | 'pause' | 'mute' | 'bells' | 'cheers' | 'remove' | 'connectionLost' | 'reconnected' | 'leave'
+            | 'resume' | 'pause' | 'mute' | 'remove' | 'connectionLost' | 'reconnected' | 'leave'
             | 'newGame' | 'replaced', string> & {answered: string; screens: PluralPhrases};
         host: {joined: PluralPhrases};
     };
@@ -148,7 +146,6 @@ $('#nextButton').addEventListener('click', () => command('next'));
 $('#muteButton').addEventListener('click', () => command('mute'));
 // a sound on the big screens, for fun: sleigh bells at Christmas, else cheers
 const soundButton = $<HTMLButtonElement>('#soundButton');
-soundButton.textContent = data.sound === 'bells' ? t.remote.bells : t.remote.cheers;
 soundButton.addEventListener('click', () => command('sound'));
 $('#leaveButton').addEventListener('click', leave);
 

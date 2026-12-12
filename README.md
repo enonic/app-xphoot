@@ -72,7 +72,7 @@ The remote control has the buttons:
 | Pause  | Stops the clock, the music and answering on phones. Press again to go on. |
 | Next   | Ends the question now, or moves on from the answers or scores. |
 | Mute   | Turns the sound off on all big screens, and on again. Also in the lobby. |
-| Cheers | Plays a crowd cheering on the big screens, over the music; **Sleigh bells** through December. |
+| Play sound | Plays a crowd cheering on the big screens, over the game music; sleigh bells through December. A question's music comes first: it stops the sound, and no sound plays over it. |
 
 In the lobby, the × next to a nickname removes that player, e.g. for an unfitting nickname. They can join
 again with another one.
