@@ -3,6 +3,7 @@ const portalLib = require('/lib/xp/portal');
 const siteLib = require('/lib/xphoot/site');
 const spotify = require('/lib/xphoot/spotify');
 const http = require('/lib/xphoot/http');
+const {parseIds, toInt} = require('/lib/xphoot/selector');
 
 // Selector options (as JSON) for tracks already looked up, by track id.
 // Values are strings so nothing engine specific is kept in the Java-side cache.
@@ -104,27 +105,3 @@ const notConfiguredOption = (id, icon) => ({
     description: 'Set up the Spotify integration in the site configuration.',
     iconUrl: icon
 });
-
-/** Selected ids come as a JSON array, a single id, or repeated parameters. */
-const parseIds = (ids) => {
-    if (!ids) {
-        return [];
-    }
-    if (Array.isArray(ids)) {
-        return ids.map(String);
-    }
-    const value = String(ids).trim();
-    if (value.startsWith('[')) {
-        try {
-            return JSON.parse(value).map(String);
-        } catch (e) {
-            return [];
-        }
-    }
-    return value.split(',').map((id) => id.trim()).filter(Boolean);
-};
-
-const toInt = (value, fallback) => {
-    const number = parseInt(value, 10);
-    return Number.isNaN(number) ? fallback : number;
-};

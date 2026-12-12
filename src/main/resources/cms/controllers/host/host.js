@@ -15,6 +15,7 @@ exports.get = () => {
         wsUrl: urls.apiUrl('game-hub', {type: 'websocket'}),
         mediaUrl: urls.apiUrl('media'),
         trackUrl: urls.apiUrl('spotify-track'),
+        songUrl: urls.apiUrl('song'),
         qrCodeUrl: urls.apiUrl('qrcode'),
         hostPinRequired: !!siteLib.getSiteConfig()?.hostPin,
         games: getGames()

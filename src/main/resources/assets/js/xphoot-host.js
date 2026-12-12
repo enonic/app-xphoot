@@ -424,18 +424,23 @@ function preloadQuestion(index) {
 // AUDIO
 
 function playQuestionAudio(audio) {
-    let request;
-    if (audio.trackId) {
-        request = getJson(data.trackUrl, {trackId: audio.trackId});
-    } else if (audio.audioId) {
-        request = getJson(data.mediaUrl, {audioId: audio.audioId});
-    } else {
+    // the first source with something to play: a song, an old Spotify track, or an uploaded file
+    const sources = [
+        audio.songId && (() => getJson(data.songUrl, {songId: audio.songId})),
+        audio.trackId && (() => getJson(data.trackUrl, {trackId: audio.trackId})),
+        audio.audioId && (() => getJson(data.mediaUrl, {audioId: audio.audioId}))
+    ].filter(Boolean);
+    if (!sources.length) {
         return;
     }
     questionAudioPlaying = true;
-    request.then((result) => {
-        if (result.url) {
-            questionAudio.src = result.url;
+    const tryNext = () => {
+        const next = sources.shift();
+        return next ? next().catch(() => ({})).then((result) => result.url || tryNext()) : null;
+    };
+    tryNext().then((url) => {
+        if (url) {
+            questionAudio.src = url;
             startAudio(questionAudio, 1500);
         }
     }).catch(console.error);

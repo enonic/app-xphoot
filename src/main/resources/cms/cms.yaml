@@ -14,14 +14,23 @@ form:
     occurrences:
       min: 0
       max: 1
+  - type: "TextLine"
+    name: "musicCountry"
+    label: "Music country"
+    helpText: "Two-letter country code of the Apple Music store that songs in questions come from, e.g. NO. US when empty."
+    occurrences:
+      min: 0
+      max: 1
+    config:
+      regexp: "^[A-Za-z]{2}$"
   - type: "FieldSet"
-    label: "Spotify Integration"
+    label: "Spotify Integration (old)"
     items:
       - type: "TextLine"
         name: "spotifyClientId"
         label: "Spotify API Client ID"
-        helpText: "Register at https://developer.spotify.com to get access to Spotify\
-          \ API."
+        helpText: "Only for questions with a Spotify track. Spotify plays previews only for apps\
+          \ registered before November 2024; new questions should use Song."
         occurrences:
           min: 0
           max: 1
