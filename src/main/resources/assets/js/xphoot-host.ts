@@ -323,11 +323,14 @@ function displayJoinQrCode(pin: string) {
     if (img.src === url.href) {
         return;
     }
-    img.onload = () => {
-        show(figure);
-        fitPlayers(); // the code takes room above the players
+    // the code's room is kept while it loads, so the address and the PIN do not move when it comes
+    figure.classList.add('loading');
+    show(figure);
+    img.onload = () => figure.classList.remove('loading');
+    img.onerror = () => {
+        hide(figure);
+        fitPlayers(); // the room is free for the players
     };
-    img.onerror = () => hide(figure);
     img.src = url.href;
 }
 

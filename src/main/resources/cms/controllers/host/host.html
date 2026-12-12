@@ -56,7 +56,7 @@
             <div id="joinPinUrl"><span data-th-text="${t.host.joinAt}">Join at</span> <span data-th-text="${joinUrl}">&lt; xpHoot URL&gt;</span></div>
             <h1 id="joinPinPin"><span data-th-text="${t.host.gamePin}">Game PIN:</span> <span id="pin">12345</span></h1>
         </div>
-        <figure id="joinQr" hidden>
+        <figure id="joinQr" class="loading">
             <img alt="QR code linking to the game" data-th-alt="${t.host.qrCode}"/>
             <figcaption data-th-text="${t.host.scanToJoin}">Scan to join</figcaption>
         </figure>

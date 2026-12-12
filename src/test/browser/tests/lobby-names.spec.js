@@ -57,3 +57,26 @@ for (const [width, height] of [[1920, 1080], [1280, 720], [700, 434]]) {
         expect(screen.errors).toEqual([]);
     });
 }
+
+for (const [width, height] of [[1280, 720], [400, 800]]) {
+    test(`lobby QR code at ${width}×${height}: its room is kept while it loads`, async ({browser}) => {
+        const context = await browser.newContext({viewport: {width, height}});
+        let release;
+        const held = new Promise((resolve) => (release = resolve));
+        await context.route('**/qrcode*', async (route) => {
+            await held;
+            await route.continue();
+        });
+        const screen = await openScreen(context);
+        const quiz = createGame(screen);
+        await quiz.join('sergey');
+        await expect(screen.locator('#joinPanel')).toBeVisible();
+        const text = screen.locator('#joinText');
+        const before = await text.boundingBox();
+        await expect(screen.locator('#joinQr img')).toBeHidden();
+        release();
+        await expect(screen.locator('#joinQr img')).toBeVisible();
+        expect(await text.boundingBox(), 'the address and the PIN stay where they were').toEqual(before);
+        expect(screen.errors).toEqual([]);
+    });
+}
