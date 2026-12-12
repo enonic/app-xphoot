@@ -45,7 +45,7 @@ quizzes, and publishes them. In a local XP, the site is at http://localhost:8080
   (**Host a game** on the front page): pick a quiz and a **host PIN** (4 to 32 letters and digits; upper and
   lower case are the same), then **Open the big screen**: the lobby opens in a new tab, for the projector.
   The big screen link is short, `<site>/host/<code>` with the game's 8-letter **screen code**, so it is easy
-  to type on the computer at the projector; the code leaves the address bar once the lobby is open.
+  to type on the computer at the projector.
 * **`<site>/host`** is a big screen: it asks for the screen code, which the remote control shows, and then
   shows that game. Any number of big screens can show one game, and players join with the game PIN or the
   QR code on any of them.

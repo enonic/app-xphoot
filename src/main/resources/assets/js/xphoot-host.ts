@@ -88,7 +88,6 @@ const FADE_OUT_TIME = 2000;
 const STANDINGS_CHANGE_DELAY = 2200; // ms: once the rows are in
 const STANDINGS_CHANGE_TIME = 1200; // ms
 const COLORS: Color[] = ['red', 'blue', 'green', 'yellow'];
-const SCREEN_KEY = 'xphoot-screen';
 const SCREEN_CODE_PATTERN = /^[A-Za-z0-9]{8}$/;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -103,7 +102,10 @@ const questionAudio = $<HTMLAudioElement>('#questionAudio');
 const gameAudio = $<HTMLAudioElement>('#gameAudio');
 const codeInput = $<HTMLInputElement>('#screenCode');
 
-let screenCode = readScreenCode(); // the game this screen shows
+// The big screen page, without a screen code
+const HOST_PATH = data.screen ? location.pathname.replace(/\/[^/]*$/, '') : location.pathname.replace(/\/$/, '');
+// the game this screen shows, from <host page>/<code>
+let screenCode = SCREEN_CODE_PATTERN.test(data.screen) ? data.screen.toLowerCase() : '';
 let joined = false;
 let shown: ScreenState | null = null; // the state on screen
 let tickTimer: ReturnType<typeof setTimeout> | undefined;
@@ -179,14 +181,15 @@ function handleJoinAck(msg: HostMessages['joinAck']) {
     if (msg.error) {
         // the code leads to no game, or its game is over and gone
         joined = false;
-        forgetScreenCode();
         screenCode = '';
+        history.replaceState(null, '', HOST_PATH);
         showOnly(panels, $('#selectPanel'));
         showCodeError(t.host.screenCodeWrong);
         return;
     }
     joined = true;
-    saveScreenCode(screenCode);
+    // in the address, so a reload or a bookmark shows the game again
+    history.replaceState(null, '', `${HOST_PATH}/${screenCode}`);
     hide($('#codeError'));
 }
 
@@ -717,40 +720,6 @@ function play(audio: HTMLMediaElement) {
             show($('#soundButton'));
         }
     });
-}
-
-// THE SCREEN CODE
-
-/**
- * The code of the game to show: from the address, which it leaves at once, as the big screen is on
- * show; or, after a reload, the one this tab showed.
- */
-function readScreenCode() {
-    if (data.screen) {
-        history.replaceState(null, '', location.pathname.replace(/\/[^/]*$/, '')); // <host page>/<code> -> <host page>
-        return SCREEN_CODE_PATTERN.test(data.screen) ? data.screen.toLowerCase() : '';
-    }
-    try {
-        return sessionStorage.getItem(SCREEN_KEY) || '';
-    } catch {
-        return '';
-    }
-}
-
-function saveScreenCode(code: string) {
-    try {
-        sessionStorage.setItem(SCREEN_KEY, code);
-    } catch {
-        // storage unavailable: a reload asks for the code
-    }
-}
-
-function forgetScreenCode() {
-    try {
-        sessionStorage.removeItem(SCREEN_KEY);
-    } catch {
-        // storage unavailable: nothing was saved
-    }
 }
 
 // UTILS

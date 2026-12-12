@@ -118,7 +118,6 @@ test('the remote control opens the big screen in a new tab, and a reload goes on
     screen.errors = [];
     screen.on('pageerror', (e) => screen.errors.push(e.message));
     await screen.waitForLoadState();
-    await expect.poll(() => screen.evaluate(() => location.pathname), 'the code leaves the address on the big screen').toBe('/host.html');
     await expect.poll(() => game(screen).sent()).toContainEqual({action: 'join', role: 'screen', screen: SCREEN});
 
     // a reload of the remote control goes on controlling the game

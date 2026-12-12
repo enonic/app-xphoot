@@ -1,13 +1,13 @@
 // A whole game on a big screen, and a player's view of one.
 const {test, expect} = require('@playwright/test');
-const {openPage, openScreen, createGame, game, PIN} = require('../helpers');
+const {openPage, openScreen, createGame, game, PIN, SCREEN} = require('../helpers');
 
 test('a big screen shows a game from the lobby to the final scoreboard', async ({browser}) => {
     const context = await browser.newContext({viewport: {width: 1280, height: 800}});
     const screen = await openScreen(context);
     const server = game(screen);
     const quiz = createGame(screen);
-    expect(new URL(screen.url()).pathname, 'the code leaves the address: the screen is on show').toBe('/host.html');
+    expect(new URL(screen.url()).pathname, 'the code stays in the address').toBe(`/host.html/${SCREEN}`);
 
     await quiz.join('alice', 'bob');
     await expect(screen.locator('#joinPanel')).toBeVisible();

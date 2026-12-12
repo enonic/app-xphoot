@@ -103,6 +103,7 @@ test('the page asks for the screen code of a game to show', async ({browser}) =>
     await createGame(screen).show();
     await expect(screen.locator('#joinPanel')).toBeVisible();
     await expect(screen.locator('#codeError')).toBeHidden();
+    expect(new URL(screen.url()).pathname, 'the code goes in the address, for a reload or a bookmark').toBe(`/host.html/${SCREEN}`);
     expect(screen.errors).toEqual([]);
 });
 
@@ -116,6 +117,7 @@ test('a big screen link to a game that is gone asks for another code', async ({b
     await expect(screen.locator('#screenCode')).toBeFocused();
 
     // and forgets it: a reload asks again
+    expect(new URL(screen.url()).pathname).toBe('/host.html');
     await screen.reload();
     await screen.waitForTimeout(200);
     expect(await server.sent()).toEqual([]);
