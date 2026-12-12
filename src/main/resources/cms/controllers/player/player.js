@@ -2,6 +2,7 @@ var thymeleafLib = require('/lib/thymeleaf');
 var urls = require('/lib/xphoot/urls');
 var assets = require('/lib/xphoot/assets');
 var http = require('/lib/xphoot/http');
+var pwa = require('/lib/xphoot/pwa');
 
 var view = resolve('player.html');
 
@@ -16,6 +17,7 @@ exports.get = function () {
         contentType: 'text/html',
         headers: http.NO_CACHE,
         body: thymeleafLib.render(view, {
+            pwa: pwa.pageModel(),
             config: JSON.stringify(config),
             assets: assets.assetUrls({
                 css: 'css/xphoot-player.css',

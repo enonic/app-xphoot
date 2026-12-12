@@ -4,11 +4,15 @@
     <title>xpHoot</title>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-    <meta name="theme-color" content="#51a8fa"/>
+    <meta name="theme-color" data-th-content="${pwa.themeColor}" content="#51a8fa"/>
+    <link rel="manifest" data-th-href="${pwa.manifestUrl}" href="/manifest.webmanifest"/>
+    <link rel="icon" type="image/svg+xml" data-th-href="${pwa.icon}" href="../../../assets/img/icon.svg"/>
+    <link rel="apple-touch-icon" data-th-href="${pwa.touchIcon}" href="../../../assets/img/apple-touch-icon.png"/>
+    <meta name="apple-mobile-web-app-title" content="xpHoot"/>
     <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/main.css"
           type="text/css"/>
 </head>
-<body data-portal-component-type="page">
+<body data-portal-component-type="page" data-th-data-sw-url="${pwa.swUrl}" data-th-data-sw-scope="${pwa.swScope}">
 
 <main class="siteContent">
     <div data-portal-region="main" class="main-container">
@@ -23,5 +27,6 @@
     <a class="start-master" href="#" data-th-href="${masterUrl}">Host a new game</a>
 </footer>
 
+<script type="module" data-th-src="${assets.pwa}" src="../../../assets/js/xphoot-pwa.js"></script>
 </body>
 </html>

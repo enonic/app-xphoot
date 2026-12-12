@@ -6,6 +6,12 @@ mappings:
   - controller: "/cms/controllers/player/player.js"
     order: 50
     pattern: "/player"
+  - controller: "/cms/controllers/pwa/manifest.js"
+    order: 50
+    pattern: "/manifest.webmanifest"
+  - controller: "/cms/controllers/pwa/sw.js"
+    order: 50
+    pattern: "/sw.js"
 apis:
   - "asset"
   - "game-hub"

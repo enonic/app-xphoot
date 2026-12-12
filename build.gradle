@@ -11,6 +11,7 @@ dependencies {
     include xplibs.project
     include xplibs.export
     include xplibs.grid
+    include xplibs.io
     include xplibs.portal
     include xplibs.websocket
     include libs.lib.thymeleaf

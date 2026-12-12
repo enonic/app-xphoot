@@ -4,11 +4,15 @@
     <meta charset="utf-8"/>
     <title>Join game – xpHoot</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-    <meta name="theme-color" content="#51a8fa"/>
+    <meta name="theme-color" data-th-content="${pwa.themeColor}" content="#51a8fa"/>
+    <link rel="manifest" data-th-href="${pwa.manifestUrl}" href="/manifest.webmanifest"/>
+    <link rel="icon" type="image/svg+xml" data-th-href="${pwa.icon}" href="../../../assets/img/icon.svg"/>
+    <link rel="apple-touch-icon" data-th-href="${pwa.touchIcon}" href="../../../assets/img/apple-touch-icon.png"/>
+    <meta name="apple-mobile-web-app-title" content="xpHoot"/>
     <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/xphoot-player.css"
           type="text/css"/>
 </head>
-<body class="playerview" data-th-data-config="${config}">
+<body class="playerview" data-th-data-config="${config}" data-th-data-sw-url="${pwa.swUrl}" data-th-data-sw-scope="${pwa.swScope}">
 
 <!-- Shapes used on the answer buttons, so colour is never the only cue -->
 <svg xmlns="http://www.w3.org/2000/svg" class="shape-defs" aria-hidden="true">

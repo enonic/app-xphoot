@@ -1,4 +1,5 @@
 import {$, $$, show, hide, showOnly, getJson, fadeOpacity, fadeVolume, createSocket} from './xphoot-common.js';
+import './xphoot-pwa.js';
 
 const data = JSON.parse(document.body.dataset.config);
 const role = 'master';

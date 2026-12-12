@@ -2,12 +2,17 @@
 <html lang="en">
 <head>
     <meta charset="utf-8"/>
-    <title>XPHoot - Master</title>
+    <title>Host a game – xpHoot</title>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <meta name="theme-color" data-th-content="${pwa.themeColor}" content="#51a8fa"/>
+    <link rel="manifest" data-th-href="${pwa.manifestUrl}" href="/manifest.webmanifest"/>
+    <link rel="icon" type="image/svg+xml" data-th-href="${pwa.icon}" href="../../../assets/img/icon.svg"/>
+    <link rel="apple-touch-icon" data-th-href="${pwa.touchIcon}" href="../../../assets/img/apple-touch-icon.png"/>
+    <meta name="apple-mobile-web-app-title" content="xpHoot"/>
     <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/xphoot-master.css"
           type="text/css"/>
 </head>
-<body class="masterview" data-th-data-config="${config}">
+<body class="masterview" data-th-data-config="${config}" data-th-data-sw-url="${pwa.swUrl}" data-th-data-sw-scope="${pwa.swScope}">
 
 <!-- Same shapes as on the players' phones, so colour is never the only cue -->
 <svg xmlns="http://www.w3.org/2000/svg" class="shape-defs" aria-hidden="true">
