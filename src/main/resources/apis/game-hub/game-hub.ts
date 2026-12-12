@@ -13,7 +13,6 @@ import {
     removePlayer as removeGamePlayer
 } from '/lib/xphoot/games';
 import {
-    MAX_QUESTION_SCORE,
     answer as answerRule,
     catchUp,
     next,
@@ -272,7 +271,7 @@ const playerAnswer = (event: GameEvent, message: ClientMessage) => {
     if (!session?.nick) {
         return;
     }
-    const changed = change(session.pin, (game, now) => answerRule(game, session.nick!, message.answer, message.timeUsed, now));
+    const changed = change(session.pin, (game, now) => answerRule(game, session.nick!, message.answer, message.timeUsed, message.number, now));
     if (changed) {
         publish(session.pin, changed.after); // how many have answered; maybe everyone
     }
@@ -421,8 +420,6 @@ const saveResults = (event: GameEvent, gameId: string, players: PlayerScore[]) =
                 return;
             }
 
-            // a site means there is a game
-            const maxScore = MAX_QUESTION_SCORE * ([] as unknown[]).concat(game!.data.questions ?? []).length;
             const result = create({
                 parentPath: `${site._path}/results`,
                 displayName: `${game.displayName} ${new Date().toISOString().substring(0, 16).replace('T', ' ')}`,
@@ -430,7 +427,8 @@ const saveResults = (event: GameEvent, gameId: string, players: PlayerScore[]) =
                 data: {
                     description: game.displayName,
                     game: gameId,
-                    players: players.map(({nick, score}) => ({nick, score: Math.min(score, maxScore)}))
+                    // the scores the game counted, from the questions it was played with, which the quiz may no longer have
+                    players: players.map(({nick, score}) => ({nick, score}))
                 }
             });
             publishContent({keys: [result._id], includeDependencies: false});

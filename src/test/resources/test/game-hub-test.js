@@ -140,7 +140,7 @@ exports.testPlaying = () => {
 
     out = msg('g-alice', {action: 'remote', pin, command: 'go'});
     ok(out.length === 0, 'players cannot drive the game', out);
-    out = msg('g-alice', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 0});
+    out = msg('g-alice', {action: 'playerAnswer', pin, number: 1, answer: 'red', timeUsed: 0});
     ok(out.length === 0, 'no answers before a question', out);
 
     out = msg('g-remote', {action: 'remote', pin, command: 'go'});
@@ -157,27 +157,27 @@ exports.testPlaying = () => {
 
     // answers: the time comes from the server; a phone's report counts if a little less
     stepStartedAgo(pin, 10000);
-    out = msg('g-alice', {action: 'playerAnswer', pin, nick: 'bob', answer: 'blue', timeUsed: 0});
+    out = msg('g-alice', {action: 'playerAnswer', pin, number: 1, nick: 'bob', answer: 'blue', timeUsed: 0});
     let answer = gamesMap().get(pin).answers.alice;
     ok(answer?.answer === 'blue' && !gamesMap().get(pin).answers.bob, 'a player answers for itself only', gamesMap().get(pin).answers);
     ok(answer.timeUsed >= 7000 && answer.timeUsed <= 7100, 'a faked quick answer counts as at most 3 s less than measured', answer);
     ok(screens(out, pin)[0]?.answered === 1 && !('answers' in screens(out, pin)[0]), 'the big screens show how many answered, not what', out);
-    out = msg('g-alice', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 8200});
+    out = msg('g-alice', {action: 'playerAnswer', pin, number: 1, answer: 'red', timeUsed: 8200});
     answer = gamesMap().get(pin).answers.alice;
     ok(answer.answer === 'red' && answer.timeUsed === 8200, 'a player may change its answer; a time within the measured one is kept', answer);
-    out = msg('g-alice', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 60000});
+    out = msg('g-alice', {action: 'playerAnswer', pin, number: 1, answer: 'red', timeUsed: 60000});
     ok(gamesMap().get(pin).answers.alice.timeUsed < 10100, 'a reported time over the measured time is cut', gamesMap().get(pin).answers);
     for (const bad of ['question', 'green', null]) {
-        out = msg('g-bob', {action: 'playerAnswer', pin, answer: bad, timeUsed: 1});
+        out = msg('g-bob', {action: 'playerAnswer', pin, number: 1, answer: bad, timeUsed: 1});
         ok(out.length === 0 && !gamesMap().get(pin).answers.bob, `answers the question does not have are dropped: ${bad}`, out);
     }
-    out = msg('g-stranger', {action: 'playerAnswer', pin, nick: 'bob', answer: 'red', timeUsed: 1});
+    out = msg('g-stranger', {action: 'playerAnswer', pin, number: 1, nick: 'bob', answer: 'red', timeUsed: 1});
     ok(out.length === 0, 'answers from outside the game are dropped', out);
-    out = msg('g-remote', {action: 'playerAnswer', pin, nick: 'bob', answer: 'red', timeUsed: 1});
+    out = msg('g-remote', {action: 'playerAnswer', pin, number: 1, nick: 'bob', answer: 'red', timeUsed: 1});
     ok(out.length === 0, 'the remote control cannot answer', out);
 
     // everyone has answered: a short grace period, then the question closes
-    out = msg('g-bob', {action: 'playerAnswer', pin, answer: 'blue', timeUsed: 10000});
+    out = msg('g-bob', {action: 'playerAnswer', pin, number: 1, answer: 'blue', timeUsed: 10000});
     screen = screens(out, pin)[0];
     ok(screen?.closing === true && screen.remaining <= 2000, 'when everyone has answered, the question closes shortly', screen);
 
@@ -200,7 +200,7 @@ exports.testPlaying = () => {
         'the big screens show the right answer and how many picked each', screen);
     out = msg('g-remote', {action: 'tick', pin, step: step.id});
     ok(grouped(out).length === 0 && remoteStates(out, 'g-remote')[0]?.phase === 'answers', 'a second tick does nothing', out);
-    out = msg('g-bob', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 1});
+    out = msg('g-bob', {action: 'playerAnswer', pin, number: 1, answer: 'red', timeUsed: 1});
     ok(out.length === 0, 'answers after the question closed are dropped', out);
 
     out = timeUp(pin, 'g-remote'); // the remote control ticks too, also with no big screen
@@ -214,7 +214,9 @@ exports.testPlaying = () => {
     out = msg('g-remote', {action: 'remote', pin, command: 'next'});
     ok(grouped(out, pin)[0]?.action === 'questBegin' && grouped(out, pin)[0].number === 2, 'Next goes on at once: question 2', out);
 
-    msg('g-alice', {action: 'playerAnswer', pin, answer: 'green', timeUsed: 1000});
+    out = msg('g-alice', {action: 'playerAnswer', pin, number: 1, answer: 'green', timeUsed: 1000});
+    ok(out.length === 0 && !gamesMap().get(pin).answers.alice, 'an answer to an earlier question, kept while offline, does not count', out);
+    msg('g-alice', {action: 'playerAnswer', pin, number: 2, answer: 'green', timeUsed: 1000});
     out = msg('g-remote', {action: 'remote', pin, command: 'next'});
     ok(grouped(out, pin)[0]?.action === 'questEnd', 'Next closes the question', out);
     out = msg('g-remote', {action: 'remote', pin, command: 'next'});
@@ -298,7 +300,8 @@ exports.testRemovePlayer = () => {
     drain();
     const pin = startGame('k-remote');
     msg('k-alice', {action: 'join', role: 'player', nick: 'alice', pin});
-    msg('k-troll', {action: 'join', role: 'player', nick: 'troll', pin});
+    msg('k-troll0', {action: 'join', role: 'player', nick: 'troll', pin});
+    msg('k-troll', {action: 'join', role: 'player', nick: 'troll', pin, reconnectId: 'k-troll0'});
 
     let out = msg('k-alice', {action: 'remote', pin, command: 'remove', nick: 'troll'});
     ok(out.length === 0 && gamesMap().get(pin).nicks.includes('troll'), 'only the remote control can remove a player', out);
@@ -312,6 +315,8 @@ exports.testRemovePlayer = () => {
 
     out = msg('k-troll2', {action: 'join', role: 'player', nick: 'troll', pin, reconnectId: 'k-troll'});
     ok(sent(out, 'k-troll2')[0]?.errorType === 'removed', 'it cannot rejoin with its old session', out);
+    out = msg('k-troll3', {action: 'join', role: 'player', nick: 'troll', pin, reconnectId: 'k-troll0'});
+    ok(sent(out, 'k-troll3')[0]?.errorType === 'removed', 'nor with the one before that', out);
     out = msg('k-new', {action: 'join', role: 'player', nick: 'troll', pin});
     ok(sent(out, 'k-new')[0]?.nick === 'troll', 'the nick is free for someone else', out);
 
@@ -373,12 +378,16 @@ exports.testReconnecting = () => {
     ok(grouped(out).length === 0 && remoteStates(out, 'r-remote').length === 0, 'nobody is told twice', out);
     out = msg('r-bob2', {action: 'join', role: 'player', nick: 'imposter', pin, reconnectId: 'r-bob'});
     ok(sent(out, 'r-bob2')[0].nick === 'bob', 'a rejoining player keeps its nick', out);
-    out = msg('r-eve', {action: 'join', role: 'player', nick: 'bob', pin, reconnectId: 'r-alice'});
-    ok(sent(out, 'r-eve')[0].errorType === 'wrongNick', "someone else's session cannot be reused", out);
+    // the reply to the reconnect got lost: the phone tries again with the session it had
+    out = msg('r-alice2b', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'r-alice'});
+    ok(sent(out, 'r-alice2b')[0].nick === 'alice' && sent(out, 'r-alice2b')[0].sessionId === 'r-alice2b',
+        'a reconnect can be tried again with the same session', out);
+    out = msg('r-eve', {action: 'join', role: 'player', nick: 'bob', pin, reconnectId: 'r-alice2'});
+    ok(sent(out, 'r-eve')[0].errorType === 'wrongNick', 'a session the player has moved on from cannot be reused', out);
 
-    msg('r-alice2', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 1000});
+    msg('r-alice2b', {action: 'playerAnswer', pin, number: 1, answer: 'red', timeUsed: 1000});
     msg('r-remote', {action: 'remote', pin, command: 'next'});
-    out = msg('r-alice3', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'r-alice2'});
+    out = msg('r-alice3', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'r-alice2b'});
     const missed = sent(out, 'r-alice3')[1];
     ok(missed?.action === 'questEnd' && missed.number === 1 && missed.correctAnswer === 'red' && missed.results.alice.points > 0,
         'a player back after the question closed gets its result', sent(out, 'r-alice3'));
@@ -413,7 +422,7 @@ exports.testPause = () => {
     ok(screens(out, pin).length === 0 || screens(out, pin)[0].paused === true, 'and the big screens', out);
     ok(remoteStates(out, 'z-remote')[0]?.paused === true, 'and the remote control', out);
 
-    out = msg('z-alice', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 100});
+    out = msg('z-alice', {action: 'playerAnswer', pin, number: 1, answer: 'red', timeUsed: 100});
     ok(!gamesMap().get(pin).answers.alice, 'no answers while paused', out);
     const {step} = gamesMap().get(pin);
     stepStartedAgo(pin, 60000);
@@ -433,7 +442,7 @@ exports.testPause = () => {
     })});
     out = msg('z-remote', {action: 'remote', pin, command: 'pause'});
     ok(grouped(out, pin)[0]?.action === 'resume', 'the resume goes to the phones', out);
-    msg('z-alice2', {action: 'playerAnswer', pin, answer: 'red', timeUsed: 999999});
+    msg('z-alice2', {action: 'playerAnswer', pin, number: 1, answer: 'red', timeUsed: 999999});
     const answer = gamesMap().get(pin).answers.alice;
     ok(answer && answer.timeUsed >= 4000 && answer.timeUsed < 4500, 'the paused time does not count', answer);
     out = msg('z-remote', {action: 'remote', pin, command: 'next'});
@@ -488,7 +497,7 @@ exports.testUserInput = () => {
     // odd nicks score like any other
     msg('u-remote', {action: 'remote', pin, command: 'go'});
     for (const session of ['u1', 'u5', 'u6', 'u7']) {
-        msg(session, {action: 'playerAnswer', pin, answer: 'red', timeUsed: 0});
+        msg(session, {action: 'playerAnswer', pin, number: 1, answer: 'red', timeUsed: 0});
     }
     out = msg('u-remote', {action: 'remote', pin, command: 'next'});
     const results = grouped(out, pin)[0]?.results;

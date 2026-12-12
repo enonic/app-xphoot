@@ -14,6 +14,8 @@ interface Session {
     pin: string;
     nick?: string;
     removed?: true;
+    /** A player's session that a reconnect replaced: the session that did */
+    replacedBy?: string;
     remote?: true;
     screen?: true;
 }
@@ -154,6 +156,9 @@ export const getSession = (sessionId: string) => sessions.get(sessionId) ?? null
 /**
  * Adds a player to a game. A player rejoining with its previous session keeps its nick, also after the
  * game is over. A player the host removed cannot rejoin with its previous session.
+ *
+ * The previous session is the player's current one, or the one that current session replaced: a phone that
+ * lost the reply to its reconnect does not know its new session, and tries again with the one before.
  */
 export const addPlayer = (pin: string, playerId: string, nick: string, previousId: string | null): AddPlayerResult => {
     const previous = previousId ? sessions.get(previousId) : null;
@@ -166,7 +171,7 @@ export const addPlayer = (pin: string, playerId: string, nick: string, previousI
     }
 
     // set by the modifier; the assertion keeps TypeScript from taking it for always null
-    let error = null as 'wrongPin' | 'wrongNick' | null;
+    let error = null as 'wrongPin' | 'wrongNick' | 'removed' | null;
     const game = modifyGame(pin, (existing) => {
         error = null;
         if (!existing) {
@@ -176,6 +181,14 @@ export const addPlayer = (pin: string, playerId: string, nick: string, previousI
         if (existing.ended) {
             error = reconnect ? null : 'wrongPin';
             return existing;
+        }
+        if (reconnect) {
+            const current = Object.hasOwn(existing.ids, nick) ? existing.ids[nick] : undefined;
+            if (!current || (current !== previousId && current !== previous!.replacedBy)) {
+                // removed by the host, or an older session than the phone has had since
+                error = existing.nicks.includes(nick) ? 'wrongNick' : 'removed';
+                return existing;
+            }
         }
         const ids = {...existing.ids, [nick]: playerId};
         // also Alice when alice is in: they would look the same on the scoreboard
@@ -190,7 +203,8 @@ export const addPlayer = (pin: string, playerId: string, nick: string, previousI
         return {error};
     }
     if (reconnect) {
-        sessions.delete(previousId!);
+        // kept, so the phone can try again if the reply to this reconnect does not reach it
+        setSession(previousId!, {...previous!, replacedBy: playerId});
     }
     setSession(playerId, {pin, nick});
     return {nick, reconnect, game: game!}; // no error: there is a game

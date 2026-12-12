@@ -327,7 +327,11 @@ function showRemoved() {
 /** A new question, or the open one sent again after reconnecting (with the time already gone). */
 function handleQuestionBegin({question, number = null, time = 0, elapsed = 0}: QuestBegin) {
     if (number !== null && number === questionNumber) {
-        return; // still on screen, maybe already answered
+        // still on screen, maybe already answered: only the clock and the pause come from the server
+        if (currentPanel === $('#questStartPanel')) {
+            catchUpQuestion(time, elapsed);
+        }
+        return;
     }
     questionNumber = number;
     currentAnswer = null;
@@ -352,6 +356,20 @@ function handleQuestionBegin({question, number = null, time = 0, elapsed = 0}: Q
     acceptingAnswers = true;
     startTime = performance.now() - elapsed;
     startTimeBar(time, elapsed);
+}
+
+/**
+ * The open question again after reconnecting. The host may have resumed meanwhile: the server sends the
+ * pause after the question if it still holds, so the question is taken as running until then. The answer
+ * picked stays.
+ */
+function catchUpQuestion(time: number, elapsed: number) {
+    startTime = performance.now() - elapsed;
+    startTimeBar(time, elapsed);
+    if (paused) {
+        pausedAt = performance.now(); // the server's time gone already leaves the pause out
+        handleResume({number: questionNumber});
+    }
 }
 
 /** The bar under the question shrinks as the time to answer runs out. */

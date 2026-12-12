@@ -154,7 +154,7 @@ const createGame = (page, {quiz = GAME, nicks = []} = {}) => {
         },
         join: (...names) => change({...current, nicks: [...current.nicks, ...names]}),
         start: () => change(play.start(current, now)),
-        answer: (nick, color) => change(play.answer(current, nick, color, undefined, now)),
+        answer: (nick, color) => change(play.answer(current, nick, color, undefined, current.number, now)),
         /** The step's time is up, or Next. */
         next: () => change(play.next(current, now)),
         pause: () => change(play.togglePause(current, now)),

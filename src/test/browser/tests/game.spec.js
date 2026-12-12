@@ -148,3 +148,44 @@ test('player joins, answers and sees the result', async ({browser}) => {
     await expect(player.locator('body')).toHaveCSS('background-color', 'rgb(201, 206, 214)');
     expect(player.errors).toEqual([]);
 });
+
+test('a phone back after the host resumed is not left paused', async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 390, height: 760}});
+    const player = await openPage(context, '/player.html');
+    const server = game(player);
+    await player.fill('#pin', '12345');
+    await player.fill('#nick', 'alice');
+    await player.press('#nick', 'Enter');
+    await server.receive({action: 'joinAck', pin: '12345', nick: 'alice', sessionId: 's1'});
+    const question = {question: 'Q', red: 'A', blue: 'B', green: 'C', yellow: 'D'};
+    await server.receive({action: 'questBegin', number: 1, question, time: 20000, elapsed: 2000});
+    await player.click('#answerBlue');
+    await server.receive({action: 'pause', number: 1});
+    await expect(player.locator('#answerRed')).toHaveAttribute('aria-disabled', 'true');
+
+    // offline while the host resumes; back, the server sends the open question and no pause
+    await server.drop();
+    await expect.poll(async () => (await server.last())?.reconnectId).toBe('s1');
+    await server.receive({action: 'joinAck', pin: '12345', nick: 'alice', sessionId: 's2'});
+    await server.receive({action: 'questBegin', number: 1, question, time: 20000, elapsed: 6000});
+    await expect(player.locator('#answer-grid')).not.toHaveClass(/paused/);
+    await expect(player.locator('#answerStatus')).not.toHaveText(/paused/i);
+    // the answer stays picked; changing it is possible again
+    await expect(player.locator('#answerBlue')).toHaveAttribute('aria-pressed', 'true');
+    await expect(player.locator('#changeAnswer')).toBeVisible();
+    const timeLeft = await player.evaluate(() => {
+        const bar = document.querySelector('#timeLeftBar');
+        return bar.getBoundingClientRect().width / bar.parentElement.getBoundingClientRect().width;
+    });
+    expect(timeLeft, 'the clock follows the server: 6 s of 20 s gone').toBeGreaterThan(0.6);
+    expect(timeLeft).toBeLessThanOrEqual(0.7);
+
+    // back while the host still pauses: the pause follows the question
+    await server.drop();
+    await expect.poll(async () => (await server.last())?.reconnectId).toBe('s2');
+    await server.receive({action: 'joinAck', pin: '12345', nick: 'alice', sessionId: 's3'});
+    await server.receive({action: 'questBegin', number: 1, question, time: 20000, elapsed: 7000});
+    await server.receive({action: 'pause', number: 1});
+    await expect(player.locator('#answer-grid')).toHaveClass(/paused/);
+    expect(player.errors).toEqual([]);
+});

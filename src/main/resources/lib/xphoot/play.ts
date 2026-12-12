@@ -164,10 +164,11 @@ export const start = (game: Game, now: number) =>
  * answer replaces the previous one, and its time counts. Once everyone has answered, the question
  * closes after a short grace period, so the last one can still change it.
  */
-export const answer = (game: Game, nick: string, color: unknown, reported: unknown, now: number) => {
+export const answer = (game: Game, nick: string, color: unknown, reported: unknown, number: unknown, now: number) => {
     const {step} = game;
     const question = game.questions[game.number - 1];
-    if (step.phase !== 'question' || step.pausedAt || !game.nicks.includes(nick)
+    // the number of the question the player answered: an answer a phone kept while offline may be for an earlier one
+    if (Number(number) !== game.number || step.phase !== 'question' || step.pausedAt || !game.nicks.includes(nick)
         || !COLORS.includes(color as Color) || !question?.[color as Color]) {
         return null;
     }
