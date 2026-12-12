@@ -1,7 +1,6 @@
 var webSocketLib = require('/lib/xp/websocket');
 var contentLib = require('/lib/xp/content');
 var contextLib = require('/lib/xp/context');
-var gridLib = require('/lib/xp/grid');
 var games = require('/lib/xphoot/games');
 var http = require('/lib/xphoot/http');
 var siteLib = require('/lib/xphoot/site');
@@ -10,11 +9,6 @@ var siteLib = require('/lib/xphoot/site');
 var MASTER_ACTIONS = ['questBegin', 'questEnd', 'showScores', 'quizEnd'];
 
 var ANSWERS = ['red', 'blue', 'green', 'yellow'];
-
-// Wrong host PINs allowed from one address before it has to wait
-var HOST_PIN_ATTEMPTS = 10;
-var HOST_PIN_LOCK_SECONDS = 10 * 60;
-var hostPinFailures = gridLib.getMap(app.name + '.hostPinFailures');
 
 // Highest score a player can get for one question (see calculateScore in xphoot-host.js)
 var MAX_QUESTION_SCORE = 1000;
@@ -40,8 +34,7 @@ exports.get = function (req) {
             data: {
                 repository: context.repository,
                 branch: context.branch,
-                hostPin: siteConfig.hostPin ? String(siteConfig.hostPin).trim() : '',
-                address: req.remoteAddress || ''
+                hostPin: siteConfig.hostPin ? String(siteConfig.hostPin).trim() : ''
             },
             subProtocols: ['game']
         }
@@ -117,21 +110,9 @@ function checkHostPin(event, hostPin) {
     if (!expected) {
         return null;
     }
-    var key = event.data.address || 'unknown';
-    var failures = hostPinFailures.get(key) || 0;
-    if (failures >= HOST_PIN_ATTEMPTS) {
-        return 'Too many wrong host PINs. Try again in a few minutes.';
-    }
     if (String(hostPin || '').trim() === expected) {
         return null;
     }
-    hostPinFailures.modify({
-        key: key,
-        ttlSeconds: HOST_PIN_LOCK_SECONDS,
-        func: function (count) {
-            return (count || 0) + 1;
-        }
-    });
     return hostPin ? 'Wrong host PIN.' : 'Enter the host PIN.';
 }
 
