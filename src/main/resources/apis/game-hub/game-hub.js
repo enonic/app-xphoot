@@ -2,11 +2,13 @@ var webSocketLib = require('/lib/xp/websocket');
 var contentLib = require('/lib/xp/content');
 var contextLib = require('/lib/xp/context');
 
-var masters = {};
-var players = {};
+var repositoryId = 'com.enonic.cms.xphoot';
 
-var branch = "draft";
-var repositoryId = 'com.enonic.cms.xphoot'
+// Game state lives in Java, shared by all script contexts (module state is per context on GraalJS)
+var registry = __.newBean('com.enonic.app.xphoot.GameRegistry');
+
+// Messages the master sends to drive the game; forwarded to everyone in the game
+var MASTER_ACTIONS = ['questBegin', 'questEnd', 'showScores', 'quizEnd'];
 
 function handleGet(req) {
     if (!req.webSocket) {
@@ -15,189 +17,165 @@ function handleGet(req) {
         };
     }
 
-    branch = req.branch;
-
     return {
         webSocket: {
-            data: {},
-            subProtocols: ["game"]
+            data: {
+                branch: req.branch || 'draft'
+            },
+            subProtocols: ['game']
         }
     };
 }
 
-function createPin(min, max) {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
 function handleEvent(event) {
-
-    if (event.type == 'open') {
+    if (event.type === 'open') {
         sendToClient(getId(event), {action: 'Connected'});
-    }
-
-    if (event.type == 'message') {
+    } else if (event.type === 'message') {
         handleMessage(event);
-    }
-
-    if (event.type == 'close') {
+    } else if (event.type === 'close') {
         leave(event);
     }
 }
 
 function handleMessage(event) {
+    var message;
+    try {
+        message = JSON.parse(event.message);
+    } catch (e) {
+        return;
+    }
 
-    var message = JSON.parse(event.message);
-    if (message.action == 'join') {
+    switch (message.action) {
+    case 'KeepAlive':
+        return;
+    case 'join':
         join(event, message);
         return;
-    }
-
-    if (message.action == 'playerAnswer') {
+    case 'playerAnswer':
         playerAnswer(event, message);
         return;
+    default:
+        forwardFromMaster(event, message);
     }
-
-    return forwardEvent(message);
 }
 
 function playerAnswer(event, message) {
-    var sessionId = getId(event);
+    var pin = toKey(message.pin);
+    var master = pin && registry.getMaster(pin);
 
-    var pin = message.pin;
-
-    if (!masters.hasOwnProperty(pin)) {
-        sendToClient(sessionId, {action: 'answerAck', error: 'not able to submit to game with pin [' + message.pin + ']'});
+    if (!master) {
+        sendToClient(getId(event), {action: 'answerAck', error: 'not able to submit to game with pin [' + pin + ']'});
         return;
     }
 
-    sendToClient(masters[pin], message);
+    sendToClient(master, message);
 }
 
 function join(event, message) {
-    var role = message.role;
     var sessionId = getId(event);
-    var pin, nick, gameId, game, oldSessionId, player;
+    var pin, nick, game, oldSessionId;
 
-    if (role == 'master') {
-        gameId = message.gameId;
-        if (!message.pin) {
-            pin = createPin(10000, 99999);
-        } else { // reconnecting
-            pin = message.pin;
-        }
-        addMaster(pin, sessionId);
+    if (message.role === 'master') {
+        pin = message.pin ? toKey(message.pin) : createPin(); // a pin means the master is reconnecting
+        registry.setMaster(pin, sessionId);
         webSocketLib.addToGroup(pin, sessionId);
 
-        game = fetchGame(gameId);
+        game = fetchGame(message.gameId, event.data && event.data.branch);
         sendToClient(sessionId, {action: 'joinAck', pin: pin, game: game});
 
-    } else if (role == 'player') {
-        pin = message.pin;
-        nick = message.nick;
-        oldSessionId = message.reconnectId;
+    } else if (message.role === 'player') {
+        pin = toKey(message.pin);
+        nick = String(message.nick || '').trim();
+        oldSessionId = message.reconnectId ? toKey(message.reconnectId) : null;
 
-        if (!masters[pin]) {
+        if (!pin || !registry.hasGame(pin)) {
             sendToClient(sessionId, {action: 'joinAck', error: 'Game with pin [' + pin + '] not found', errorType: 'wrongPin'});
             return;
         }
+        if (!nick) {
+            sendToClient(sessionId, {action: 'joinAck', error: 'Nick is required', errorType: 'wrongNick'});
+            return;
+        }
 
-        player = oldSessionId ? getPlayer(oldSessionId) : null;
-        if (player && String(player.pin) === String(pin)) {
+        if (oldSessionId && registry.getPlayerPin(oldSessionId) === pin) {
             // reconnect
-            delete players[oldSessionId];
-            addPlayer(pin, sessionId, nick);
+            registry.removePlayer(oldSessionId);
+            registry.addPlayer(sessionId, pin, nick);
             webSocketLib.addToGroup(pin, sessionId);
             sendToClient(sessionId, {action: 'joinAck', pin: pin, nick: nick, sessionId: sessionId});
-        } else {
-            // new player
-            if (isNickInUse(pin, nick)) {
-                sendToClient(sessionId, {
-                    action: 'joinAck',
-                    error: "The nick '" + nick + "' is already in use for this game", errorType: 'wrongNick'
-                });
-                return;
-            }
-
-            addPlayer(pin, sessionId, nick);
-            webSocketLib.addToGroup(pin, sessionId);
-            sendToClient(sessionId, {action: 'joinAck', pin: pin, nick: nick, sessionId: sessionId});
-            sendToClient(masters[pin], {action: 'playerJoined', pin: pin, nick: nick});
+            return;
         }
 
-    }
-
-    return;
-}
-
-function addMaster(pin, sessionId) {
-    masters[pin] = sessionId;
-}
-
-function addPlayer(pin, sessionId, nick) {
-    players[sessionId] = {pin: pin, nick: nick};
-}
-
-function getPlayer(sessionId) {
-    return players[sessionId];
-}
-
-function getMasterPin(sessionId) {
-    for (var pin in masters) {
-        if (masters[pin] == sessionId) {
-            return pin;
+        // new player
+        if (registry.isNickInUse(pin, nick)) {
+            sendToClient(sessionId, {
+                action: 'joinAck',
+                error: "The nick '" + nick + "' is already in use for this game", errorType: 'wrongNick'
+            });
+            return;
         }
-    }
-    return undefined;
-}
 
-function isNickInUse(pin, nick) {
-    var player;
-    for (var sessionId in players) {
-        player = players[sessionId];
-        if (player.pin === pin && player.nick === nick) {
-            return true;
-        }
+        registry.addPlayer(sessionId, pin, nick);
+        webSocketLib.addToGroup(pin, sessionId);
+        sendToClient(sessionId, {action: 'joinAck', pin: pin, nick: nick, sessionId: sessionId});
+        sendToClient(registry.getMaster(pin), {action: 'playerJoined', pin: pin, nick: nick});
     }
-    return false;
 }
 
 function leave(event) {
     var id = getId(event);
-    var pin = getMasterPin(id);
+    var pin = registry.removeMasterSession(id);
     if (pin) {
-        delete masters[pin];
         webSocketLib.removeFromGroup(pin, id);
-        webSocketLib.send(getId(event), "Left");
     }
 }
 
-function forwardEvent(message) {
-    webSocketLib.sendToGroup(message.pin, JSON.stringify(message));
+/** Forwards game-driving messages to the game's group, but only when they come from its master. */
+function forwardFromMaster(event, message) {
+    var pin = toKey(message.pin);
+    if (!pin || MASTER_ACTIONS.indexOf(message.action) === -1 || registry.getMaster(pin) !== getId(event)) {
+        return;
+    }
+    webSocketLib.sendToGroup(pin, JSON.stringify(message));
 }
 
 function sendToClient(sessionId, message) {
-    var msg = JSON.stringify(message);
-    webSocketLib.send(sessionId, msg);
+    if (sessionId) {
+        webSocketLib.send(sessionId, JSON.stringify(message));
+    }
+}
+
+function createPin() {
+    var pin;
+    do {
+        pin = String(Math.floor(Math.random() * 90000) + 10000);
+    } while (registry.hasGame(pin));
+    return pin;
+}
+
+/** Java methods take strings; GraalJS does not coerce numbers to strings. */
+function toKey(value) {
+    return value === undefined || value === null || value === '' ? null : String(value);
 }
 
 function getId(event) {
-    return event.session.id;
+    return String(event.session.id);
 }
 
-function fetchGame(id) {
+function fetchGame(id, branch) {
     var content = contextLib.run({
         repository: repositoryId,
-        branch: branch,
-        principals: ["role:system.admin"]
-    }, () => {
+        branch: branch || 'draft',
+        principals: ['role:system.admin']
+    }, function () {
         return contentLib.get({key: id});
-    })
+    });
 
     return {
         name: content.displayName,
         id: content._id,
         questions: [].concat(content.data.questions)
-    }
+    };
 }
 
 exports.webSocketEvent = handleEvent;

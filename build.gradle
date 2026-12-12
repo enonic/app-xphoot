@@ -34,6 +34,12 @@ test {
     useJUnitPlatform()
 }
 
+app {
+    // Requires XP 8.1 or later (GraalJS is available from XP 8.1)
+    systemVersion = '[8.1,9)'
+    scriptEngine = 'GraalJS'
+}
+
 xp {
-    scriptEngines = ['Nashorn', 'GraalJS']
+    scriptEngines = ['GraalJS']
 }
