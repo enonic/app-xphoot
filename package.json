@@ -5,7 +5,7 @@
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "build": "node -e \"fs.rmSync('build/compiled', {recursive: true, force: true})\" && pnpm run build:server && pnpm run build:client && pnpm run build:css",
-    "build:server": "tsc -p tsconfig.server.json",
+    "build:server": "tsc -p tsconfig.json",
     "build:client": "tsc -p src/main/resources/assets/js/tsconfig.json && tsc -p src/main/resources/assets/js/tsconfig.sw.json",
     "build:css": "node build-css.mjs",
     "test:browser": "playwright test -c src/test/browser",

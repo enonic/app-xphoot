@@ -165,7 +165,7 @@ The server code (controllers, APIs, `lib/xphoot`) and the page scripts (`assets/
 stylesheets (`assets/css`) are Less, with the colours shared in `_palette.less`. They sit next to the other
 resources in `src/main/resources` and are compiled to `build/compiled`:
 
-* server code to CommonJS for XP's GraalJS engine (`tsconfig.server.json`), with the XP library types from
+* server code to CommonJS for XP's GraalJS engine (`tsconfig.json`), with the XP library types from
   `@enonic-types`, e.g. `import {csp} from '/lib/xp/portal'`;
 * page scripts to ES modules the browser loads as they are (`assets/js/tsconfig.json`), and the service worker
   as a classic worker script (`assets/js/tsconfig.sw.json`);

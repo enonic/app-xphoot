@@ -48,7 +48,7 @@ val compileFrontend = tasks.register<com.github.gradle.node.pnpm.task.PnpmTask>(
     dependsOn(tasks.pnpmInstall)
     args = listOf("run", "build")
     inputs.files(fileTree("src/main/resources") { include("**/*.ts", "**/*.less", "**/tsconfig*.json") })
-    inputs.files("package.json", "pnpm-lock.yaml", "tsconfig.server.json", "build-css.mjs")
+    inputs.files("package.json", "pnpm-lock.yaml", "tsconfig.json", "build-css.mjs")
     outputs.dir(layout.buildDirectory.dir("compiled"))
 }
 
