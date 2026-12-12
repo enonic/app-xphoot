@@ -18,6 +18,7 @@ test('host removes a player, pauses, skips and mutes', async ({browser}) => {
     const server = game(host);
     await host.clock.runFor(100);
 
+    await host.fill('#hostPin', 'Quiz42');
     await host.selectOption('#games', 'g1');
     await server.receive({action: 'joinAck', game: TIMED_GAME, pin: '12345'});
     for (const nick of ['alice', 'bob', 'troll']) {
@@ -100,6 +101,7 @@ test('a question without its own time has 20 seconds', async ({browser}) => {
     const host = await openPage(await browser.newContext(), '/host.html', {clock: true});
     const server = game(host);
     await host.clock.runFor(100);
+    await host.fill('#hostPin', 'Quiz42');
     await host.selectOption('#games', 'g1');
     await server.receive({action: 'joinAck', game: {...TIMED_GAME, questions: TIMED_GAME.questions.slice(1)}, pin: '12345'});
     await server.receive({action: 'playerJoined', nick: 'alice'});

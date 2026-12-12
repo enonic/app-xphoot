@@ -4,7 +4,6 @@ import {apiUrl} from '/lib/xphoot/urls';
 import {assetUrls} from '/lib/xphoot/assets';
 import {PAGE} from '/lib/xphoot/http';
 import {pageModel} from '/lib/xphoot/pwa';
-import {getSiteConfig} from '/lib/xphoot/site';
 import {language, phrases} from '/lib/xphoot/i18n';
 import {page} from '/lib/xphoot/csp';
 
@@ -19,7 +18,6 @@ export const get = (req: Request): Response => {
     const t = phrases(lang, ['remote', 'host']);
     const config = {
         wsUrl: apiUrl('game-hub', {type: 'websocket'}),
-        hostPinRequired: !!getSiteConfig()?.hostPin,
         lang,
         t
     };

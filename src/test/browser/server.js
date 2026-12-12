@@ -36,7 +36,6 @@ const HOST_CONFIG = {
     songUrl: '/song',
     qrCodeUrl: '/qrcode',
     remoteUrl: 'http://localhost/remote.html',
-    hostPinRequired: false,
     games: [{id: 'g1', name: 'Nerd quiz', musicUrl: ''}]
 };
 
@@ -94,6 +93,9 @@ const render = (template, {config, assets, lang, t}) => {
     html = html.replace(/ data-th-text="(\|[^"|]*\$\{t\.[^"|]*\||\$\{t\.[\w.]+\})"([^>]*)>[^<]*</g, (m, expr, rest) => `${rest}>${escapeText(value(expr))}<`);
     html = html.replace(/([\w-]+)="[^"]*" data-th-\1="\$\{t\.([\w.]+)\}"/g, (m, attr, key) => `${attr}="${escapeAttr(phrase(key))}"`);
     html = html.replace(/lang="en" data-th-lang="\$\{lang\}"/, `lang="${lang}"`);
+    if (config?.remoteUrl) {
+        html = html.replace(/href="[^"]*" data-th-href="\$\{remoteUrl\}"/, `href="${escapeAttr(config.remoteUrl)}"`);
+    }
     if (config) {
         html = html.replace('data-th-data-config="${config}"', `data-config="${escapeAttr(JSON.stringify(config))}"`);
     }
@@ -118,7 +120,7 @@ const PAGES = {
     '/player.html': page('cms/controllers/player/player.html', ['player', 'shape'],
         {css: 'css/xphoot-player.css', js: 'js/xphoot-player.js'}, {wsUrl: 'ws://localhost/ws'}),
     '/remote.html': page('cms/controllers/remote/remote.html', ['remote', 'host'],
-        {css: 'css/xphoot-remote.css', js: 'js/xphoot-remote.js'}, {wsUrl: 'ws://localhost/ws', hostPinRequired: false}),
+        {css: 'css/xphoot-remote.css', js: 'js/xphoot-remote.js'}, {wsUrl: 'ws://localhost/ws'}),
     '/index.html': page('cms/pages/default/default.html', ['front'], {css: 'css/main.css'}),
     // with the sample content of the template
     '/result.html': page('cms/controllers/result/result.html', ['result'], {css: 'css/xphoot-result.css'})

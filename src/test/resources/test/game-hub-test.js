@@ -1,7 +1,7 @@
 const {drain, getMap, ok} = require('/test/mocks.js');
 const hub = require('/apis/game-hub/game-hub.js');
 
-const WS_DATA = {repository: 'com.enonic.cms.xphoot', branch: 'master', hostPin: ''};
+const WS_DATA = {repository: 'com.enonic.cms.xphoot', branch: 'master'};
 
 const msg = (session, message, data = WS_DATA) => {
     hub.webSocketEvent({type: 'message', session: {id: session}, data, message: JSON.stringify(message)});
@@ -16,9 +16,11 @@ const grouped = (entries) => entries.filter((e) => e.ws === 'group');
 const gamesMap = () => getMap('com.enonic.app.xphoot.games');
 
 const KEY = 'abcdefghijklmnopqrstuv'; // a host key: 22 base64url characters
+const HOST_PIN = 'Quiz42'; // the PIN a host picks for its game
 
 /** Starts a game of g1 with a host and returns its pin. */
-const hostGame = (host, hostKey = KEY) => sent(msg(host, {action: 'join', role: 'host', gameId: 'g1', hostKey}), host)[0].pin;
+const hostGame = (host, hostKey = KEY) =>
+    sent(msg(host, {action: 'join', role: 'host', gameId: 'g1', hostKey, hostPin: HOST_PIN}), host)[0].pin;
 
 /** Pretends the open question started some time ago. */
 const questionStartedAgo = (pin, ms) => gamesMap().modify({
@@ -29,22 +31,21 @@ exports.testHandshake = () => {
     const handshake = hub.get({webSocket: {}});
     ok(handshake.webSocket.data.repository === 'com.enonic.cms.xphoot' && handshake.webSocket.data.branch === 'master',
         'handshake keeps repository and branch', handshake);
-    ok(handshake.webSocket.data.hostPin === '', 'no host PIN configured: anyone may host', handshake);
     ok(hub.get({}).status === 404, 'no websocket: 404');
     drain();
 };
 
 exports.testHostingAndJoining = () => {
     drain();
-    let out = msg('m1', {action: 'join', role: 'host', gameId: 'g1'});
+    let out = msg('m1', {action: 'join', role: 'host', gameId: 'g1', hostPin: HOST_PIN});
     const ack = sent(out, 'm1')[0];
     ok(ack && typeof ack.pin === 'string' && /^\d{5}$/.test(ack.pin), 'host gets joinAck with a 5 digit string pin', ack);
     ok(ack.game.questions.length === 2 && ack.game.name === 'Nerd quiz', 'host gets the game with its questions', ack);
     const {pin} = ack;
 
-    out = msg('m2', {action: 'join', role: 'host', gameId: 'notagame'});
+    out = msg('m2', {action: 'join', role: 'host', gameId: 'notagame', hostPin: HOST_PIN});
     ok(sent(out, 'm2')[0].error === 'Game not found', 'unknown game is rejected', out);
-    out = msg('m3', {action: 'join', role: 'host', gameId: 'g2'});
+    out = msg('m3', {action: 'join', role: 'host', gameId: 'g2', hostPin: HOST_PIN});
     ok(sent(out, 'm3')[0].game.questions.length === 1, 'single-question game becomes a list', out);
 
     out = msg('p1', {action: 'join', role: 'player', nick: 'alice', pin: Number(pin)});
@@ -122,9 +123,9 @@ exports.testReconnecting = () => {
     ok(out.some((e) => e.ws === 'removeFromGroup'), 'host leaving keeps the game', out);
     out = msg('r-bob', {action: 'playerAnswer', pin, answer: 'blue', timeUsed: 1});
     ok(out.length === 0, 'answers while the host is away are dropped', out);
-    out = msg('r-thief', {action: 'join', role: 'host', gameId: 'g1', pin});
+    out = msg('r-thief', {action: 'join', role: 'host', gameId: 'g1', pin, hostPin: HOST_PIN});
     ok(sent(out, 'r-thief')[0].pin !== pin, 'without the host key, nobody takes the game over', out);
-    out = msg('r-thief2', {action: 'join', role: 'host', gameId: 'g1', pin, hostKey: 'ABCDEFGHIJKLMNOPQRSTUV'});
+    out = msg('r-thief2', {action: 'join', role: 'host', gameId: 'g1', pin, hostKey: 'ABCDEFGHIJKLMNOPQRSTUV', hostPin: HOST_PIN});
     ok(sent(out, 'r-thief2')[0].pin !== pin, 'nor with another key', out);
     out = msg('r-host2', {action: 'join', role: 'host', gameId: 'g1', pin, hostKey: KEY});
     ok(sent(out, 'r-host2')[0].pin === pin, 'host reconnects to the same pin', out);
@@ -132,12 +133,12 @@ exports.testReconnecting = () => {
     ok(JSON.stringify(rejoined.players) === '["alice","bob"]', 'the host gets everyone who joined', rejoined);
     ok(rejoined.current?.number === 1 && rejoined.current.open === true && rejoined.current.paused === false
         && rejoined.current.elapsed >= 0, 'and where the game is', rejoined);
-    out = msg('r-new-host', {action: 'join', role: 'host', gameId: 'g1'});
+    out = msg('r-new-host', {action: 'join', role: 'host', gameId: 'g1', hostPin: HOST_PIN});
     ok(!('players' in sent(out, 'r-new-host')[0]), 'a new game has nothing to catch up on', out);
     ok(gamesMap().ttls[pin] === 21600, 'game is in the shared map with a TTL', gamesMap().ttls[pin]);
     ok(getMap('com.enonic.app.xphoot.sessions').ttls['r-bob'] === 21600, 'sessions expire too');
 
-    out = msg('r-other', {action: 'join', role: 'host', gameId: 'g2', pin, hostKey: KEY});
+    out = msg('r-other', {action: 'join', role: 'host', gameId: 'g2', pin, hostKey: KEY, hostPin: HOST_PIN});
     ok(sent(out, 'r-other')[0].pin !== pin, 'another quiz cannot take over the pin', out);
 
     out = msg('r-bob2', {action: 'join', role: 'player', nick: 'imposter', pin, reconnectId: 'r-bob'});
@@ -198,30 +199,37 @@ exports.testQuizEnd = () => {
 
 exports.testHostPin = () => {
     drain();
-    const data = {...WS_DATA, hostPin: 'S3cRET'};
-    let out = msg('h1', {action: 'join', role: 'host', gameId: 'g1'}, data);
-    ok(sent(out, 'h1')[0].errorType === 'wrongHostPin' && !sent(out, 'h1')[0].game, 'hosting without the PIN is refused', out);
-    out = msg('h1', {action: 'join', role: 'host', gameId: 'g1', hostPin: 'guess'}, data);
-    ok(sent(out, 'h1')[0].error === 'Wrong host PIN.', 'a wrong PIN is refused', out);
-    out = msg('h1', {action: 'join', role: 'host', gameId: 'g1', hostPin: ' S3cret ', hostKey: KEY}, data);
-    const ack = sent(out, 'h1')[0];
-    ok(ack.pin && ack.game, 'the right PIN hosts the game, in any case', out);
-    close('h1');
-    out = msg('h2', {action: 'join', role: 'host', gameId: 'g1', pin: ack.pin, hostKey: KEY}, data);
-    ok(sent(out, 'h2')[0].errorType === 'wrongHostPin', 'taking over a running game needs the PIN too', out);
-    out = msg('h2', {action: 'join', role: 'host', gameId: 'g1', pin: ack.pin, hostPin: 's3cret', hostKey: KEY}, data);
-    ok(sent(out, 'h2')[0].pin === ack.pin, 'the host rejoins its game with the PIN', out);
-    out = msg('hr', {action: 'join', role: 'remote', pin: ack.pin, hostKey: KEY}, data);
-    ok(sent(out, 'hr')[0].errorType === 'wrongHostPin', 'a remote control needs the host PIN too', out);
-    out = msg('hr', {action: 'join', role: 'remote', pin: ack.pin, hostKey: KEY, hostPin: 's3cret'}, data);
-    ok(sent(out, 'hr')[0].pin === ack.pin, 'and joins with it', out);
-    out = msg('hp', {action: 'join', role: 'player', nick: 'zed', pin: ack.pin}, data);
-    ok(sent(out, 'hp')[0].nick === 'zed', 'players need no host PIN', out);
-    for (let i = 0; i < 50; i++) {
-        msg('h3', {action: 'join', role: 'host', gameId: 'g1', hostPin: `guess${i}`}, data);
+    let out = msg('h1', {action: 'join', role: 'host', gameId: 'g1', hostKey: KEY});
+    ok(sent(out, 'h1')[0].errorType === 'wrongHostPin' && !sent(out, 'h1')[0].game, 'a new game needs a host PIN', out);
+    for (const hostPin of ['abc', 'with space', 'tøys', 'x'.repeat(33), 42424]) {
+        out = msg('h1', {action: 'join', role: 'host', gameId: 'g1', hostKey: KEY, hostPin});
+        ok(sent(out, 'h1')[0].errorType === 'wrongHostPin', `letters and digits, 4 to 32: ${hostPin}`, out);
     }
-    out = msg('h3', {action: 'join', role: 'host', gameId: 'g1', hostPin: 's3cret'}, data);
-    ok(sent(out, 'h3')[0].game, 'no lockout: the right PIN works after many wrong ones', out);
+    out = msg('h1', {action: 'join', role: 'host', gameId: 'g1', hostKey: KEY, hostPin: ' S3cRET '});
+    const ack = sent(out, 'h1')[0];
+    ok(ack.pin && ack.game, 'a host PIN starts the game', out);
+    ok(gamesMap().get(ack.pin).hostPin === 's3cret', 'kept in lower case', gamesMap().get(ack.pin));
+    close('h1');
+    out = msg('h2', {action: 'join', role: 'host', gameId: 'g1', pin: ack.pin, hostKey: KEY});
+    ok(sent(out, 'h2')[0].pin === ack.pin, 'a reloaded host page takes its game back with its key alone', out);
+
+    out = msg('hr', {action: 'join', role: 'remote', pin: ack.pin});
+    ok(sent(out, 'hr')[0].errorType === 'wrongHostPin', 'a remote control needs the host PIN', out);
+    out = msg('hr', {action: 'join', role: 'remote', pin: ack.pin, hostPin: 's3cret'});
+    ok(sent(out, 'hr')[0].pin === ack.pin, 'and joins with it, in any case', out);
+    out = msg('hp', {action: 'join', role: 'player', nick: 'zed', pin: ack.pin});
+    ok(sent(out, 'hp')[0].nick === 'zed', 'players need no host PIN', out);
+
+    for (let i = 0; i < 8; i++) { // with the one without a PIN: 9 wrong ones
+        msg('hg', {action: 'join', role: 'remote', pin: ack.pin, hostPin: `guess${i}`});
+    }
+    out = msg('hr2', {action: 'join', role: 'remote', pin: ack.pin, hostPin: 'S3CRET'});
+    ok(sent(out, 'hr2')[0].pin === ack.pin, 'the right PIN still works after 9 wrong ones', out);
+    msg('hg', {action: 'join', role: 'remote', pin: ack.pin, hostPin: 'guess9'});
+    out = msg('hr3', {action: 'join', role: 'remote', pin: ack.pin, hostPin: 's3cret'});
+    ok(sent(out, 'hr3')[0].errorType === 'locked', 'after 10 wrong ones, no more remotes', out);
+    out = msg('hr4', {action: 'join', role: 'remote', pin: '00000', hostPin: 's3cret'});
+    ok(sent(out, 'hr4')[0].errorType === 'wrongPin', 'a game that is not there', out);
 };
 
 exports.testRemovePlayer = () => {
@@ -348,12 +356,13 @@ exports.testRemoteControl = () => {
     const pin = hostGame('rc-host');
     msg('rc-alice', {action: 'join', role: 'player', nick: 'alice', pin});
 
-    let out = msg('rc-phone', {action: 'join', role: 'remote', pin, hostKey: 'ABCDEFGHIJKLMNOPQRSTUV'});
-    ok(sent(out, 'rc-phone')[0].error && !out.some((e) => e.ws === 'addToGroup'), 'a remote needs the host key', out);
-    out = msg('rc-phone', {action: 'join', role: 'remote', pin: '00000', hostKey: KEY});
+    let out = msg('rc-phone', {action: 'join', role: 'remote', pin, hostKey: KEY});
+    ok(sent(out, 'rc-phone')[0].errorType === 'wrongHostPin' && !out.some((e) => e.ws === 'addToGroup'),
+        'the host key does not let a remote in: the host PIN does', out);
+    out = msg('rc-phone', {action: 'join', role: 'remote', pin: '00000', hostPin: HOST_PIN});
     ok(sent(out, 'rc-phone')[0].errorType === 'wrongPin', 'and a running game', out);
-    out = msg('rc-phone', {action: 'join', role: 'remote', pin, hostKey: KEY});
-    ok(sent(out, 'rc-phone')[0].pin === pin && sent(out, 'rc-phone')[0].name === 'Nerd quiz', 'a remote joins with the key', out);
+    out = msg('rc-phone', {action: 'join', role: 'remote', pin, hostPin: HOST_PIN});
+    ok(sent(out, 'rc-phone')[0].pin === pin && sent(out, 'rc-phone')[0].name === 'Nerd quiz', 'a remote joins with the host PIN', out);
     ok(out.some((e) => e.ws === 'addToGroup' && e.group === `${pin}/remote`), 'in the remote group, not the players', out);
     ok(sent(out, 'rc-host')[0]?.action === 'remoteJoined' && sent(out, 'rc-host')[0].remotes === 1, 'the host is told', out);
 
@@ -377,12 +386,9 @@ exports.testRemoteControl = () => {
     ok(grouped(out).some((e) => e.group === `${pin}/remote` && e.msg.state.phase === 'over'), 'the remotes learn the game is over', out);
 
     const pin2 = hostGame('rc-host2');
-    msg('rc-phone2', {action: 'join', role: 'remote', pin: pin2, hostKey: KEY});
+    msg('rc-phone2', {action: 'join', role: 'remote', pin: pin2, hostPin: HOST_PIN});
     out = close('rc-phone2');
     ok(out.some((e) => e.ws === 'removeFromGroup' && e.group === `${pin2}/remote`), 'a remote leaves its group', out);
     ok(sent(out, 'rc-host2')[0]?.action === 'remoteLeft' && sent(out, 'rc-host2')[0].remotes === 0, 'the host shows its buttons again', out);
 
-    const keyless = sent(msg('rc-host3', {action: 'join', role: 'host', gameId: 'g1'}), 'rc-host3')[0].pin;
-    out = msg('rc-phone3', {action: 'join', role: 'remote', pin: keyless, hostKey: KEY});
-    ok(sent(out, 'rc-phone3')[0].error, 'a game without a host key has no remotes', out);
 };

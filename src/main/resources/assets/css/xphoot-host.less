@@ -117,6 +117,27 @@ body.hostview {
     color: @ink;
 }
 
+#hostPinHint {
+    max-width: 350px;
+    font-size: 16px;
+    font-weight: normal;
+}
+
+#controlRunning {
+    margin: 1.5em 0 0;
+    font-size: 18px;
+
+    a {
+        color: @ink;
+        font-weight: bold;
+    }
+
+    a:focus-visible {
+        outline: 3px solid @ink;
+        outline-offset: 2px;
+    }
+}
+
 #hostPin {
     width: 45vw;
     min-width: 250px;

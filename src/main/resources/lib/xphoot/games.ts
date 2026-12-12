@@ -32,8 +32,12 @@ export interface Game {
     gameId: string;
     // host session id, or null while it reconnects
     host: string | null;
-    // the host page's secret: needed to take the game over again (after a reload) and for remote controls
+    // the host page's secret: needed to take the game over again, e.g. after a reload
     hostKey?: string | null;
+    // the PIN the host picked, in lower case: needed for remote controls
+    hostPin?: string | null;
+    // wrong host PINs tried for a remote control; at MAX_PIN_TRIES, no more remotes can join
+    pinTries?: number;
     // how many remote controls are connected
     remotes?: number;
     nicks: string[];
@@ -67,16 +71,20 @@ const sessions = getMap<Record<string, Session>>(`${app.name}.sessions`);
 const TTL_SECONDS = 6 * 60 * 60;
 // How long the final scores stay available to players who reconnect
 const ENDED_TTL_SECONDS = 10 * 60;
+// Wrong host PINs a game takes from remote controls, so a short PIN cannot be guessed by trying them all
+const MAX_PIN_TRIES = 10;
 
 /**
  * Starts a game on a new pin for the host session and returns the pin. Without a host key, the game
- * cannot be taken over again or controlled remotely.
+ * cannot be taken over again; the host PIN lets remote controls in.
  */
-export const create = (hostId: string, gameId: string, hostKey: string | null) => {
+export const create = (hostId: string, gameId: string, hostKey: string | null, hostPin: string) => {
     let pin: string, game: Game | null;
     do {
         pin = String(Math.floor(Math.random() * 90000) + 10000);
-        game = modifyGame(pin, (existing) => existing || {gameId, host: hostId, hostKey, nicks: [], ids: {}, current: null});
+        game = modifyGame(pin, (existing) => existing || {
+            gameId, host: hostId, hostKey, hostPin: hostPin.toLowerCase(), nicks: [], ids: {}, current: null
+        });
     } while (game!.host !== hostId); // the modifier always returns a game
     setSession(hostId, {pin, host: true});
     return pin;
@@ -100,20 +108,35 @@ export const reconnectHost = (pin: string, hostId: string, gameId: string, hostK
     return true;
 };
 
+export type AddRemoteResult = {game: Game; error?: undefined} | {error: 'wrongPin' | 'wrongHostPin' | 'locked'};
+
 /**
- * Adds a remote control to a running game; it needs the game's host key. Returns the game, or null.
+ * Adds a remote control to a running game; it needs the PIN its host picked, in any case. After
+ * MAX_PIN_TRIES wrong ones, the game takes no more remotes. Returns {game} or {error}.
  */
-export const addRemote = (pin: string, remoteId: string, hostKey: string | null) => {
-    let added = false;
+export const addRemote = (pin: string, remoteId: string, hostPin: string | null): AddRemoteResult => {
+    let error = null as 'wrongPin' | 'wrongHostPin' | 'locked' | null;
     const game = modifyGame(pin, (existing) => {
-        added = !!existing && !existing.ended && sameKey(existing.hostKey, hostKey);
-        return added ? {...existing!, remotes: (existing!.remotes ?? 0) + 1} : existing; // added means a game
+        error = null;
+        if (!existing || existing.ended) {
+            error = 'wrongPin';
+            return existing;
+        }
+        if ((existing.pinTries ?? 0) >= MAX_PIN_TRIES) {
+            error = 'locked';
+            return existing;
+        }
+        if (!sameKey(existing.hostPin, hostPin?.toLowerCase() ?? null)) {
+            error = 'wrongHostPin';
+            return {...existing, pinTries: (existing.pinTries ?? 0) + 1};
+        }
+        return {...existing, remotes: (existing.remotes ?? 0) + 1};
     });
-    if (!added) {
-        return null;
+    if (error) {
+        return {error};
     }
     setSession(remoteId, {pin, remote: true});
-    return game;
+    return {game: game!}; // no error: there is a game
 };
 
 /** Whether a session is a remote control of the game. */
@@ -308,7 +331,7 @@ export const leave = (sessionId: string) => {
 /** Remote controls connected to the game. */
 export const remoteCount = (pin: string) => games.get(pin)?.remotes ?? 0;
 
-/** Compares keys in the same time however much of them matches. A game without a key matches none. */
+/** Compares keys or PINs in the same time however much of them matches. A missing one matches none. */
 const sameKey = (expected: string | null | undefined, given: string | null) => {
     if (!expected || !given || expected.length !== given.length) {
         return false;

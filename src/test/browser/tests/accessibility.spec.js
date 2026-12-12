@@ -80,6 +80,7 @@ test('joining from the QR code', async ({browser}) => {
     const host = await openPage(await browser.newContext({viewport: {width: 1280, height: 800}}), '/host.html');
     const qrRequests = [];
     host.on('request', (r) => r.url().includes('/qrcode') && qrRequests.push(new URL(r.url()).search));
+    await host.fill('#hostPin', 'Quiz42');
     await host.selectOption('#games', 'g1');
     await game(host).receive({action: 'joinAck', game: {id: 'g1', name: 'x', questions: []}, pin: '54321'});
     await expect(host.locator('#joinQr')).toBeVisible();
@@ -106,6 +107,7 @@ test('joining from the QR code', async ({browser}) => {
 test('host question screen', async ({browser}) => {
     const host = await openPage(await browser.newContext({viewport: {width: 1280, height: 800}}), '/host.html');
     const server = game(host);
+    await host.fill('#hostPin', 'Quiz42');
     await host.selectOption('#games', 'g1');
     await server.receive({action: 'joinAck', pin: '12345', game: {id: 'g1', name: 'x', questions: [
         {question: 'Which planet is known as the Red Planet?', red: 'Venus', blue: 'Mars', green: 'Jupiter', yellow: 'Saturn', answer: 'blue'}]}});

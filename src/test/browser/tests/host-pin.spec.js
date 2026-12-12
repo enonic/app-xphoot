@@ -1,66 +1,36 @@
-// Host PIN on the master screen.
-const {test, expect, devices} = require('@playwright/test');
-const {fakeWebSocket: mockWs, BASE, axeSource: axeSrc} = require('../helpers');
-const ok = (name, cond, detail) => expect.soft(!!cond, detail === undefined ? name : `${name} -> ${JSON.stringify(detail)}`).toBe(true);
+// The host PIN: picked by the host for each game, needed to control it from another device
+const {test, expect} = require('@playwright/test');
+const {openPage, game, GAME, expectAccessible} = require('../helpers');
 
-test('host PIN', async ({browser}) => {
-  test.setTimeout(120000);
-  const b = browser;
-  const errors = [];
-  const open = async (required) => {
-    const m = await b.newPage({viewport: {width: 1280, height: 720}, deviceScaleFactor: 2, reducedMotion: 'reduce'});
-    m.on('pageerror', e => errors.push(e.message));
-    await m.addInitScript(mockWs);
-    if (required) {
-      await m.route('**/host.html', async route => {
-        const res = await route.fetch();
-        const html = (await res.text()).replace('&quot;hostPinRequired&quot;:false', '&quot;hostPinRequired&quot;:true');
-        route.fulfill({response: res, body: html});
-      });
+test('a game starts once its host has picked a host PIN', async ({browser}) => {
+    const host = await openPage(await browser.newContext({viewport: {width: 1280, height: 720}}), '/host.html');
+    const server = game(host);
+    await expect(host.getByLabel('Host PIN')).toBeVisible();
+    expect(await host.getAttribute('#hostPin', 'type'), 'masked').toBe('password');
+    await expect(host.locator('#hostPinHint')).toContainText('4 to 32 letters and digits');
+    await expect(host.getByRole('link', {name: 'Control a running game'})).toHaveAttribute('href', 'http://localhost/remote.html');
+
+    // a quiz picked without a PIN waits for one
+    await host.selectOption('#games', 'g1');
+    await expect(host.locator('#selectError')).toHaveText('Pick a host PIN for this game: 4 to 32 letters and digits.');
+    await expect(host.locator('#hostPin')).toBeFocused();
+    await expect(host.locator('#hostPin')).toHaveAttribute('aria-invalid', 'true');
+    await expect(host.locator('#games'), 'the quiz stays picked').toHaveValue('g1');
+    await expect(host.locator('#startSelected')).toBeVisible();
+    expect(await server.sent(), 'nothing is started').toEqual([]);
+    await expectAccessible(host, 'the host PIN asked for');
+
+    for (const pin of ['abc', 'no spaces']) {
+        await host.fill('#hostPin', pin);
+        await host.press('#hostPin', 'Enter');
+        expect(await server.sent(), `not a host PIN: ${pin}`).toEqual([]);
     }
-    await m.goto(BASE + '/host.html');
-    await m.waitForTimeout(100);
-    return m;
-  };
 
-  const plain = await open(false);
-  ok('no PIN field when the site has no host PIN', await plain.locator('#hostPinField').isHidden());
-
-  const m = await open(true);
-  ok('PIN field shown when the site has a host PIN', await m.locator('#hostPin').isVisible());
-  ok('PIN field is labelled', await m.getByLabel('Host PIN').count() === 1);
-  ok('PIN is masked', await m.getAttribute('#hostPin', 'type') === 'password');
-  await m.screenshot({path: test.info().outputPath('host-pin.png')});
-
-  await m.fill('#hostPin', 'guess');
-  await m.press('#hostPin', 'Enter');
-  ok('Enter moves on to the game list', await m.evaluate(() => document.activeElement.id) === 'games');
-  await m.selectOption('#games', 'g1');
-  const join = await m.evaluate(() => __sent.find(x => x.action === 'join'));
-  ok('join carries the PIN', join && join.hostPin === 'guess', join);
-
-  await m.evaluate(() => __ws.receive({action: 'joinAck', error: 'Wrong host PIN.', errorType: 'wrongHostPin'}));
-  ok('wrong PIN is reported', await m.textContent('#selectError') === 'Wrong host PIN.');
-  ok('focus back on the PIN', await m.evaluate(() => document.activeElement.id) === 'hostPin');
-  ok('PIN marked invalid', await m.getAttribute('#hostPin', 'aria-invalid') === 'true');
-  ok('game choice reset', await m.inputValue('#games') === '');
-  await m.screenshot({path: test.info().outputPath('host-pin-wrong.png')});
-  await m.evaluate(axeSrc);
-  const axe = await m.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']}));
-  ok('axe: no violations', axe.violations.length === 0, axe.violations.map(v => v.id + ': ' + v.nodes.map(n => n.target).join(' ')));
-
-  await m.fill('#hostPin', 's3cret');
-  ok('typing clears the invalid mark', !(await m.getAttribute('#hostPin', 'aria-invalid')));
-  await m.evaluate(() => { __sent.length = 0; });
-  await m.selectOption('#games', 'g1');
-  ok('second try carries the new PIN', (await m.evaluate(() => __sent[0])).hostPin === 's3cret');
-  await m.evaluate(() => __ws.receive({action: 'joinAck', pin: '12345', game: {id: 'g1', name: 'x', questions: [{question: 'Q', red: 'A', blue: 'B', answer: 'red'}]}}));
-  ok('game hosted', await m.locator('#joinPanel').isVisible());
-
-  await m.evaluate(() => { __sent.length = 0; __ws.drop(); });
-  await m.waitForTimeout(2300);
-  const rejoin = await m.evaluate(() => __sent.find(x => x.action === 'join'));
-  ok('rejoin after a lost connection carries the PIN', rejoin && rejoin.hostPin === 's3cret' && rejoin.pin === '12345', rejoin);
-
-  ok('no page errors', errors.length === 0, errors);
+    await host.fill('#hostPin', 'Quiz42');
+    await expect(host.locator('#hostPin'), 'typing clears the invalid mark').not.toHaveAttribute('aria-invalid');
+    await host.press('#hostPin', 'Enter');
+    expect(await server.last()).toEqual({action: 'join', role: 'host', gameId: 'g1', hostPin: 'Quiz42', hostKey: expect.any(String)});
+    await server.receive({action: 'joinAck', game: GAME, pin: '12345'});
+    await expect(host.locator('#joinPanel')).toBeVisible();
+    expect(host.errors).toEqual([]);
 });

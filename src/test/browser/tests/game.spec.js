@@ -8,8 +8,9 @@ test('host runs a game from joining to the final scoreboard', async ({browser}) 
     const server = game(host);
     await host.clock.runFor(100);
 
+    await host.fill('#hostPin', 'Quiz42');
     await host.selectOption('#games', 'g1');
-    expect(await server.sent()).toEqual([{action: 'join', role: 'host', gameId: 'g1', hostPin: '', hostKey: expect.any(String)}]);
+    expect(await server.sent()).toEqual([{action: 'join', role: 'host', gameId: 'g1', hostPin: 'Quiz42', hostKey: expect.any(String)}]);
     await server.receive({action: 'joinAck', game: GAME, pin: '12345'});
     await server.receive({action: 'playerJoined', nick: 'alice'});
     await server.receive({action: 'playerJoined', nick: 'bob'});

@@ -6,7 +6,6 @@ import {apiUrl, getSiteUrl} from '/lib/xphoot/urls';
 import {assetUrls, logo} from '/lib/xphoot/assets';
 import {PAGE} from '/lib/xphoot/http';
 import {pageModel} from '/lib/xphoot/pwa';
-import {getSiteConfig} from '/lib/xphoot/site';
 import {language, phrases} from '/lib/xphoot/i18n';
 import {page} from '/lib/xphoot/csp';
 
@@ -31,7 +30,6 @@ const render = (gameId: string | string[] | undefined, req?: Request): Response 
         songUrl: apiUrl('song'),
         qrCodeUrl: apiUrl('qrcode'),
         remoteUrl: `${getSiteUrl()}/remote`,
-        hostPinRequired: !!getSiteConfig()?.hostPin,
         games,
         selectedGame: games.some((g) => g.id === gameId) ? gameId : '',
         lang,
@@ -50,6 +48,7 @@ const render = (gameId: string | string[] | undefined, req?: Request): Response 
             t,
             config: JSON.stringify(config),
             joinUrl: getSiteUrl().replace(/^[a-z]+:\/\//i, ''),
+            remoteUrl: config.remoteUrl,
             assets: assetUrls({
                 css: 'css/xphoot-host.css',
                 logo: logo(),

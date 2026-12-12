@@ -7,6 +7,7 @@ const startGame = async (context) => {
     const host = await openPage(context, '/host.html', {clock: true});
     const server = game(host);
     await host.clock.runFor(100);
+    await host.fill('#hostPin', 'Quiz42');
     await host.selectOption('#games', 'g1');
     await server.receive({action: 'joinAck', game: GAME, pin: '12345'});
     await server.receive({action: 'playerJoined', nick: 'alice'});

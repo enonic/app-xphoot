@@ -7,17 +7,6 @@ form:
       min: 0
       max: 1
   - type: "TextLine"
-    name: "hostPin"
-    label: "Host PIN"
-    helpText: "Letters and digits, 4 to 32 of them; upper and lower case are the same. Needed to host a game on the host\
-      \ page (<site>/host) and to use its remote control. Leave empty to let anyone host. Hosts see all answers,\
-      \ so use one players cannot guess."
-    occurrences:
-      min: 0
-      max: 1
-    config:
-      regexp: "^[A-Za-z0-9]{4,32}$"
-  - type: "TextLine"
     name: "musicCountry"
     label: "Music country"
     helpText: "Two-letter country code of the Apple Music store that songs in questions come from, e.g. NO. US when empty."

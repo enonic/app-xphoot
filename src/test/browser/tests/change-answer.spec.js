@@ -59,6 +59,7 @@ test('changing an answer', async ({browser}) => {
   await p.addInitScript(mockWs);
   await p.goto(BASE + '/host.html');
   await p.clock.runFor(100);
+  await p.fill('#hostPin', 'Quiz42');
   await p.selectOption('#games', 'g1');
   const game = {id: 'g1', name: 'Nerd quiz', questions: [{question: 'Q1?', red: 'A', blue: 'B', answer: 'blue'}]};
   const mx = m => p.evaluate(m => __ws.receive(m), m);

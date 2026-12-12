@@ -11,13 +11,9 @@ exports.testHostPage = () => {
     ok(config.wsUrl === 'ws://quiz.example.com/site/xphoot/_/com.enonic.app.xphoot:game-hub', 'host config has the websocket url', config);
     ok(config.songUrl === '/site/xphoot/_/com.enonic.app.xphoot:song', 'host config has the song url', config);
     ok(config.games.length === 2 && config.games[0].musicUrl === '/att/snd1' && config.games[1].musicUrl === '', 'host config has the games', config.games);
-    ok(config.hostPinRequired === false, 'no host PIN asked when the site has none', config);
     ok(model.joinUrl === 'quiz.example.com/site', 'host join url without protocol', model.joinUrl);
     ok(model.assets.js === '/_/asset/fp/js/xphoot-host.js', 'host assets via lib-asset', model.assets);
-    state.portalSiteConfig = {hostPin: '1234'};
-    ok(JSON.parse(render('/cms/controllers/host/host.js').model.config).hostPinRequired === true, 'host PIN asked when the site has one');
-    ok(!render('/cms/controllers/host/host.js').model.config.includes('1234'), 'the host PIN itself is never sent to the page');
-    state.portalSiteConfig = null;
+    ok(model.remoteUrl === 'https://quiz.example.com/site/remote', 'the host page links to the remote control', model.remoteUrl);
     drain();
 };
 

@@ -5,13 +5,12 @@ import './xphoot-pwa.js';
 /** The page config, from the remote controller. */
 interface RemoteConfig {
     wsUrl: string;
-    hostPinRequired: boolean;
     lang: string;
     t: {
-        remote: Record<'connect' | 'waitingForHost' | 'badLink' | 'lobby' | 'question' | 'answers' | 'scores' | 'over'
+        remote: Record<'connect' | 'waitingForHost' | 'noGame' | 'locked' | 'gamePinMissing' | 'hostPinMissing'
+            | 'notConnected' | 'lobby' | 'question' | 'answers' | 'scores' | 'over'
             | 'resume' | 'unmute' | 'connectionLost' | 'reconnected', string> & {answered: string};
         host: {
-            hostPinMissing: string;
             hostPinWrong: string;
             joined: PluralPhrases;
             remove: string;
@@ -42,17 +41,16 @@ interface RemoteMessages {
 const data: RemoteConfig = JSON.parse(document.body.dataset.config!);
 const {lang, t} = data;
 
-// The link from the host screen: #pin=12345&key=<host key>. The fragment never reaches the server.
-const link = new URLSearchParams(location.hash.substring(1));
-const pin = link.get('pin') ?? '';
-const hostKey = link.get('key') ?? '';
-const validLink = /^\d{5}$/.test(pin) && /^[A-Za-z0-9_-]{22}$/.test(hostKey);
+const PIN_PATTERN = /^\d{5}$/;
+const HOST_PIN_PATTERN = /^[A-Za-z0-9]{4,32}$/;
 
 const message = $('#message');
 const connection = $('#connection');
+const gamePinInput = $<HTMLInputElement>('#gamePin');
 const hostPinInput = $<HTMLInputElement>('#hostPin');
+let pin = '';
 let hostPin = '';
-let joined = false;
+let joined = false; // kept on a reconnect, which joins again
 let wasConnected = false;
 
 const socket = createSocket<RemoteMessages>(data.wsUrl, {
@@ -61,7 +59,7 @@ const socket = createSocket<RemoteMessages>(data.wsUrl, {
             connection.textContent = t.remote.reconnected;
         }
         wasConnected = true;
-        if (joined || (validLink && (!data.hostPinRequired || hostPin))) {
+        if (joined) {
             join();
         }
     },
@@ -74,21 +72,28 @@ const socket = createSocket<RemoteMessages>(data.wsUrl, {
     }
 });
 
-if (!validLink) {
-    message.textContent = t.remote.badLink;
-} else if (data.hostPinRequired) {
-    show($('#hostPinForm'));
+// The link from the host screen has the game PIN: #pin=12345. Only the host PIN is left to enter.
+const linked = new URLSearchParams(location.hash.substring(1)).get('pin') ?? '';
+if (PIN_PATTERN.test(linked)) {
+    gamePinInput.value = linked;
     hostPinInput.focus();
+} else {
+    gamePinInput.focus();
 }
 
-$('#hostPinForm').addEventListener('submit', (event) => {
+$('#connectForm').addEventListener('submit', (event) => {
     event.preventDefault();
+    pin = gamePinInput.value.trim();
     hostPin = hostPinInput.value.trim();
-    hostPinInput.removeAttribute('aria-invalid');
-    if (!hostPin) {
-        showError(t.host.hostPinMissing);
-    } else {
-        join();
+    for (const input of [gamePinInput, hostPinInput]) {
+        input.removeAttribute('aria-invalid');
+    }
+    if (!PIN_PATTERN.test(pin)) {
+        invalid(gamePinInput, t.remote.gamePinMissing);
+    } else if (!HOST_PIN_PATTERN.test(hostPin)) {
+        invalid(hostPinInput, hostPin ? t.host.hostPinWrong : t.remote.hostPinMissing);
+    } else if (!join()) {
+        showError(t.remote.notConnected);
     }
 });
 
@@ -98,30 +103,37 @@ $('#nextButton').addEventListener('click', () => command('next'));
 $('#muteButton').addEventListener('click', () => command('mute'));
 
 function join() {
-    socket.send({action: 'join', role: 'remote', pin, hostKey, hostPin});
+    return socket.send({action: 'join', role: 'remote', pin, hostPin});
 }
 
 function command(name: string, nick?: string) {
     socket.send({action: 'remote', pin, command: name, nick});
 }
 
+function invalid(input: HTMLInputElement, text: string) {
+    input.setAttribute('aria-invalid', 'true');
+    input.select();
+    input.focus();
+    showError(text);
+}
+
 function handleJoinAck(msg: RemoteMessages['joinAck']) {
-    if (msg.errorType === 'wrongHostPin') {
-        show($('#hostPinForm'));
-        hostPinInput.setAttribute('aria-invalid', 'true');
-        hostPinInput.select();
-        showError(hostPin ? t.host.hostPinWrong : t.host.hostPinMissing);
-        return;
-    }
     if (msg.error) {
+        // e.g. the game ended while the phone slept: back to the form
         joined = false;
         hide($('#controlPanel'));
         show($('#connectPanel'));
-        hide($('#hostPinForm'));
-        showError(t.remote.badLink);
+        if (msg.errorType === 'wrongHostPin') {
+            invalid(hostPinInput, t.host.hostPinWrong);
+        } else if (msg.errorType === 'locked') {
+            showError(t.remote.locked);
+        } else {
+            invalid(gamePinInput, t.remote.noGame);
+        }
         return;
     }
     joined = true;
+    showError('');
     hide($('#connectPanel'));
     show($('#controlPanel'));
     $('#gameName').textContent = typeof msg.name === 'string' ? msg.name : '';

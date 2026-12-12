@@ -15,6 +15,7 @@ const startQuestion = async (browser, audio, previews) => {
         });
     }
     const server = game(host);
+    await host.fill('#hostPin', 'Quiz42');
     await host.selectOption('#games', 'g1');
     await server.receive({action: 'joinAck', pin: '12345', game: {id: 'g1', name: 'x', questions: [
         {question: 'Name the artist', red: 'A', blue: 'B', answer: 'red', audio}]}});

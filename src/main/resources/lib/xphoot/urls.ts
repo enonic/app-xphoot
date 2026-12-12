@@ -16,11 +16,10 @@ const getSiteUrl = () => {
 const getPlayerUrl = (pin?: string) => `${getSiteUrl()}/player${pin ? `?pin=${encodeURIComponent(pin)}` : ''}`;
 
 /**
- * Absolute URL of the remote control of a game. The pin and the host key are in the fragment, which
- * browsers do not send to the server.
+ * Absolute URL of the remote control, optionally for a game: its pin goes in the fragment, which the
+ * page reads. The remote control asks for the game's host PIN.
  */
-const getRemoteUrl = (pin: string, hostKey: string) =>
-    `${getSiteUrl()}/remote#pin=${encodeURIComponent(pin)}&key=${encodeURIComponent(hostKey)}`;
+const getRemoteUrl = (pin?: string) => `${getSiteUrl()}/remote${pin ? `#pin=${encodeURIComponent(pin)}` : ''}`;
 
 /**
  * URL of one of this app's APIs, mounted on the site (see apis in cms/site.yaml).

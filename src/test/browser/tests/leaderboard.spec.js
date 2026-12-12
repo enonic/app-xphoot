@@ -11,6 +11,7 @@ test('the scoreboard moves from the old standings to the new ones', async ({brow
     const server = game(host);
     await host.clock.runFor(100);
 
+    await host.fill('#hostPin', 'Quiz42');
     await host.selectOption('#games', 'g1');
     await server.receive({action: 'joinAck', game: GAME, pin: '12345'});
     for (const nick of ['alice', 'bob', 'carol']) {
@@ -60,6 +61,7 @@ test('with reduced motion the new standings come at once', async ({browser}) => 
     const host = await openPage(context, '/host.html', {clock: true});
     const server = game(host);
     await host.clock.runFor(100);
+    await host.fill('#hostPin', 'Quiz42');
     await host.selectOption('#games', 'g1');
     await server.receive({action: 'joinAck', game: GAME, pin: '12345'});
     await server.receive({action: 'playerJoined', nick: 'alice'});
@@ -84,6 +86,7 @@ test('the scoreboard reads well on a phone', async ({browser}) => {
     const host = await openPage(context, '/host.html', {clock: true});
     const server = game(host);
     await host.clock.runFor(100);
+    await host.fill('#hostPin', 'Quiz42');
     await host.selectOption('#games', 'g1');
     await server.receive({action: 'joinAck', game: GAME, pin: '12345'});
     await server.receive({action: 'playerJoined', nick: 'alice'});

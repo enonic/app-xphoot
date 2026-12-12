@@ -8,6 +8,7 @@ test('players called "__proto__" and "constructor" are scored', async ({browser}
     const server = game(host);
     await host.clock.runFor(100);
 
+    await host.fill('#hostPin', 'Quiz42');
     await host.selectOption('#games', 'g1');
     await server.receive({action: 'joinAck', game: GAME, pin: '12345'});
     for (const nick of ['__proto__', 'constructor', 'toString']) {

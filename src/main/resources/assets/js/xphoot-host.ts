@@ -10,7 +10,6 @@ interface HostConfig {
     qrCodeUrl: string;
     /** The remote control page; the game PIN and host key go in its fragment. */
     remoteUrl: string;
-    hostPinRequired: boolean;
     games: GameChoice[];
     /** The id of the game picked for the page, or ''. */
     selectedGame: string;
@@ -29,7 +28,6 @@ interface GameChoice {
 interface HostPhrases {
     host: {
         hostPinMissing: string;
-        hostPinWrong: string;
         gameNotStarted: string;
         notConnected: string;
         go: string;
@@ -163,6 +161,7 @@ const COLORS: Color[] = ['red', 'blue', 'green', 'yellow'];
 const MUTED_KEY = 'xphoot-muted';
 const GAME_KEY = 'xphoot-host-game';
 const HOST_KEY_PATTERN = /^[A-Za-z0-9_-]{22}$/;
+const HOST_PIN_PATTERN = /^[A-Za-z0-9]{4,32}$/;
 
 const answerEls: Record<Color, HTMLElement> = {
     red: $('#answerRed'),
@@ -195,7 +194,7 @@ const imageUrls = new Map<string, Promise<string>>(); // image id and height -> 
 let inGame = false;
 let unsent: GameMessage[] = [];
 let hostPin = ''; // kept for rejoining after a lost connection
-let hostKey = ''; // the game's secret: for rejoining it, and for its remote controls
+let hostKey = ''; // the game's secret: for rejoining it after a reload
 let remotes = 0; // remote controls connected; while there are any, this screen shows no buttons
 let started = false; // past the lobby
 const playerItems = new Map<string, HTMLLIElement>(); // the lobby's list, by nick
@@ -301,12 +300,7 @@ function handleJoinAck(msg: JoinAck) {
             }
         }
         if (msg.errorType === 'wrongHostPin') {
-            showSelectError(hostPin ? t.host.hostPinWrong : t.host.hostPinMissing);
-            const input = $<HTMLInputElement>('#hostPin');
-            show($('#hostPinField'));
-            input.setAttribute('aria-invalid', 'true');
-            input.select();
-            input.focus();
+            askForHostPin();
         } else if (msg.error) {
             showSelectError(t.host.gameNotStarted);
         } else {
@@ -919,9 +913,14 @@ function send(msg: GameMessage) {
     }
 }
 
+/** Starts the game, once the host has picked a PIN for it. */
 function sendJoin(gameId: string) {
     hide($('#selectError'));
     hostPin = $<HTMLInputElement>('#hostPin').value.trim();
+    if (!HOST_PIN_PATTERN.test(hostPin)) {
+        askForHostPin();
+        return;
+    }
     hostKey = newHostKey();
     if (!socket.send({action: 'join', role, gameId, hostPin, hostKey})) {
         showSelectError(t.host.notConnected);
@@ -1031,23 +1030,23 @@ function startActionTimer(duration: number, action: () => void) {
 
 // REMOTE CONTROL
 
-/** 16 random bytes, base64url: the game's secret, in the remote control link. */
+/** 16 random bytes, base64url: the game's secret, for taking it over again after a reload. */
 function newHostKey() {
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 function showRemoteDialog() {
-    if (!gamePin || !hostKey) {
+    if (!gamePin) {
         return;
     }
-    const url = `${data.remoteUrl}#pin=${gamePin}&key=${hostKey}`;
+    const url = `${data.remoteUrl}#pin=${gamePin}`;
     const link = $<HTMLAnchorElement>('#remoteLink');
     link.href = url;
     link.textContent = url;
     const qr = new URL(data.qrCodeUrl, location.href);
     qr.searchParams.set('pin', gamePin);
-    qr.searchParams.set('key', hostKey);
+    qr.searchParams.set('remote', 'true');
     qr.searchParams.set('size', '600');
     $<HTMLImageElement>('#remoteQr').src = qr.href;
     $<HTMLDialogElement>('#remoteDialog').showModal();
@@ -1225,22 +1224,32 @@ function forgetGame() {
     }
 }
 
-function loadGames() {
-    if (data.hostPinRequired) {
-        show($('#hostPinField'));
-        const input = $('#hostPin');
-        input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
-        input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault(); // else the same Enter also opens the game list
-                if ($('#startSelected').hidden) {
-                    $('#games').focus();
-                } else {
-                    sendJoin($<HTMLSelectElement>('#games').value);
-                }
-            }
-        });
+/** The game cannot start without a host PIN: the game stays picked, to start once there is one. */
+function askForHostPin() {
+    if ($<HTMLSelectElement>('#games').value) {
+        show($('#startSelected')); // the picked game starts from here
     }
+    showSelectError(t.host.hostPinMissing);
+    const input = $<HTMLInputElement>('#hostPin');
+    input.setAttribute('aria-invalid', 'true');
+    input.select();
+    input.focus();
+}
+
+function loadGames() {
+    const input = $('#hostPin');
+    input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault(); // else the same Enter also opens the game list
+            if ($<HTMLSelectElement>('#games').value) {
+                sendJoin($<HTMLSelectElement>('#games').value);
+            } else {
+                $('#games').focus();
+            }
+        }
+    });
+    $('#startSelected').addEventListener('click', () => sendJoin($<HTMLSelectElement>('#games').value));
     const select = $<HTMLSelectElement>('#games');
     for (const g of data.games) {
         select.add(new Option(g.name, g.id));
@@ -1260,10 +1269,8 @@ function loadGames() {
     // a preview that reloads on every save does not open a game each time
     if (data.selectedGame) {
         select.value = data.selectedGame;
-        const start = $('#startSelected');
-        show(start);
-        start.addEventListener('click', () => sendJoin(select.value));
-        (data.hostPinRequired ? $('#hostPin') : start).focus();
+        show($('#startSelected'));
+        $('#hostPin').focus();
     }
 }
 

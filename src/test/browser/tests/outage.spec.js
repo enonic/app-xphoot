@@ -19,12 +19,14 @@ test('connection loss at awkward moments', async ({browser}) => {
   const sent = () => m.evaluate(() => __sent);
   const clear = () => m.evaluate(() => { __sent.length = 0; });
 
+  await m.fill('#hostPin', 'Quiz42');
   await m.selectOption('#games', 'g1');
   await rx({action: 'joinAck', error: 'Game not found'});
   ok('a game that cannot start shows an error', await m.locator('#selectError').isVisible() && await m.locator('#selectPanel').isVisible(),
      await m.textContent('#selectError'));
   ok('the error is announced', await m.getAttribute('#selectError', 'role') === 'alert');
 
+  await m.fill('#hostPin', 'Quiz42');
   await m.selectOption('#games', 'g1');
   ok('picking again clears the error', await m.locator('#selectError').isHidden());
   const game = {id: 'g1', name: 'Nerd quiz', questions: [
@@ -79,6 +81,7 @@ test('connection loss at awkward moments', async ({browser}) => {
   await m2.route('**/media**', async route => { await new Promise(r => releaseImage = r); route.fulfill({json: {url: '/sample/a500.jpg'}}); });
   await m2.goto(BASE + '/host.html');
   await m2.clock.runFor(100);
+  await m2.fill('#hostPin', 'Quiz42');
   await m2.selectOption('#games', 'g1');
   await m2.evaluate(g => __ws.receive({action: 'joinAck', game: g, pin: '12345'}),
     {id: 'g1', name: 'x', questions: [{question: 'Q1?', red: 'A', blue: 'B', answer: 'blue', image: 'img1'}]});

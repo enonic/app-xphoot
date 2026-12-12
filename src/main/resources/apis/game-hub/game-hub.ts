@@ -26,14 +26,12 @@ import {
     type QuestionResult
 } from '/lib/xphoot/games';
 import {error} from '/lib/xphoot/http';
-import {getSiteConfig} from '/lib/xphoot/site';
 import {normalize} from '/lib/xphoot/nick';
 
-/** Kept with each connection: the site's project, and its host PIN ('' for none). */
+/** Kept with each connection: the site's project. */
 interface SocketData {
     repository: string;
     branch: string;
-    hostPin: string;
 }
 
 type GameEvent = WebSocketEvent<SocketData>;
@@ -72,13 +70,22 @@ const PIN_PATTERN = /^\d{5}$/;
 // The host page's secret for its game: 16 random bytes, base64url
 const HOST_KEY_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
+// A host PIN: letters and digits; upper and lower case are the same
+const HOST_PIN_PATTERN = /^[A-Za-z0-9]{4,32}$/;
+
+const REMOTE_ERRORS = {
+    wrongPin: 'Game not found',
+    wrongHostPin: 'Wrong host PIN',
+    locked: 'Too many wrong host PINs'
+};
+
 // What a remote control can ask the host to do
 const REMOTE_COMMANDS = ['go', 'pause', 'next', 'mute', 'remove'];
 
 /**
  * Opens the game websocket. The repository and branch of the request (the site's project) are kept
- * with the connection, since websocket events run without a request context, and so is the site's
- * host PIN. The data stays on the server.
+ * with the connection, since websocket events run without a request context. The data stays on the
+ * server.
  */
 export const get = (req: Request): Response => {
     if (!req.webSocket) {
@@ -87,14 +94,9 @@ export const get = (req: Request): Response => {
 
     // requests to the API on the site run in the site's project
     const {repository, branch} = getContext() as {repository: string; branch: string};
-    const hostPin = getSiteConfig()?.hostPin;
     return {
         webSocket: {
-            data: {
-                repository,
-                branch,
-                hostPin: hostPin ? String(hostPin).trim() : ''
-            },
+            data: {repository, branch},
             subProtocols: ['game']
         }
     };
@@ -158,11 +160,6 @@ const handleMessage = (event: GameEvent) => {
 
 const joinHost = (event: GameEvent, message: ClientMessage) => {
     const sessionId = getId(event);
-    const hostPinError = checkHostPin(event, message.hostPin);
-    if (hostPinError) {
-        sendToClient(sessionId, {action: 'joinAck', error: hostPinError, errorType: 'wrongHostPin'});
-        return;
-    }
     const game = fetchGame(event, toId(message.gameId));
     if (!game) {
         sendToClient(sessionId, {action: 'joinAck', error: 'Game not found'});
@@ -175,7 +172,13 @@ const joinHost = (event: GameEvent, message: ClientMessage) => {
     let pin = toPin(message.pin);
     const reconnected = !!pin && reconnectHost(pin, sessionId, game.id, hostKey);
     if (!reconnected) {
-        pin = createGame(sessionId, game.id, hostKey);
+        // a new game: its host picks a PIN, for controlling it from another device
+        const hostPin = toHostPin(message.hostPin);
+        if (!hostPin) {
+            sendToClient(sessionId, {action: 'joinAck', error: 'Pick a host PIN', errorType: 'wrongHostPin'});
+            return;
+        }
+        pin = createGame(sessionId, game.id, hostKey, hostPin);
     }
     addToGroup(pin!, sessionId); // set either way
     sendToClient(sessionId, reconnected
@@ -201,46 +204,19 @@ const questionState = (pin: string) => {
 };
 
 /**
- * Hosts see every answer, so when the site has a host PIN, every host join needs it, also the rejoin
- * after a lost connection. Upper and lower case are the same. Returns an error message, or null when
- * the host may join.
- */
-const checkHostPin = (event: GameEvent, hostPin: unknown) => {
-    const expected = event.data.hostPin.toLowerCase();
-    if (!expected || sameText(String(hostPin ?? '').trim().toLowerCase(), expected)) {
-        return null;
-    }
-    return hostPin ? 'Wrong host PIN.' : 'Enter the host PIN.';
-};
-
-/** Compares in the same time however much of the text matches, so timing does not give a PIN away. */
-const sameText = (a: string, b: string) => {
-    let difference = a.length ^ b.length;
-    for (let i = 0; i < b.length; i++) {
-        difference |= (a.charCodeAt(i % (a.length || 1)) || 0) ^ b.charCodeAt(i);
-    }
-    return difference === 0;
-};
-
-/**
  * A remote control joins a running game, to drive it from a phone while the big screen shows no
- * buttons. It needs the game's host key, from the link the host page shows, and the site's host PIN.
+ * buttons. It needs the game PIN and the host PIN its host picked.
  */
 const joinRemote = (event: GameEvent, message: ClientMessage) => {
     const sessionId = getId(event);
-    const hostPinError = checkHostPin(event, message.hostPin);
-    if (hostPinError) {
-        sendToClient(sessionId, {action: 'joinAck', error: hostPinError, errorType: 'wrongHostPin'});
-        return;
-    }
     const pin = toPin(message.pin);
-    const game = pin && addRemote(pin, sessionId, toHostKey(message.hostKey));
-    if (!game) {
-        sendToClient(sessionId, {action: 'joinAck', error: 'Game not found', errorType: 'wrongPin'});
+    const added = pin ? addRemote(pin, sessionId, toHostPin(message.hostPin)) : {error: 'wrongPin'} as const;
+    if (added.error) {
+        sendToClient(sessionId, {action: 'joinAck', error: REMOTE_ERRORS[added.error], errorType: added.error});
         return;
     }
-    addToGroup(remoteGroup(pin!), sessionId); // a game means a pin
-    sendToClient(sessionId, {action: 'joinAck', pin, name: fetchGame(event, game.gameId)?.name ?? ''});
+    addToGroup(remoteGroup(pin!), sessionId); // added means a pin
+    sendToClient(sessionId, {action: 'joinAck', pin, name: fetchGame(event, added.game.gameId)?.name ?? ''});
     // the host shows its buttons no more, and sends where the game is
     sendToClient(getHost(pin!), {action: 'remoteJoined', pin, remotes: remoteCount(pin!)});
 };
@@ -536,6 +512,12 @@ const toPin = (value: unknown) => {
 };
 
 /** A session or content id the client sends back: an ordinary key, or null. */
+/** A host PIN: the pattern, or null. */
+const toHostPin = (value: unknown) => {
+    const pin = typeof value === 'string' ? value.trim() : '';
+    return HOST_PIN_PATTERN.test(pin) ? pin : null;
+};
+
 /** A host key: the pattern, or null. */
 const toHostKey = (value: unknown) => (typeof value === 'string' && HOST_KEY_PATTERN.test(value) ? value : null);
 

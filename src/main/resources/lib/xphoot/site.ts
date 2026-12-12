@@ -5,7 +5,6 @@ import {run} from '/lib/xp/context';
 /** The xpHoot site config (form in cms/cms.yaml). Every field may be missing. */
 export interface SiteConfig {
     playerUrl?: string;
-    hostPin?: string;
     musicCountry?: string;
 }
 

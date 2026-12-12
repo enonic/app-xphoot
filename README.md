@@ -40,8 +40,9 @@ Install the app. The first time it starts, it creates the **xpHoot** project wit
 quizzes, and publishes them. In a local XP, the site is at http://localhost:8080/site/xphoot/master/xphoot.
 
 * The front page lets players join and hosts start a game.
-* **`<site>/host`** is the big screen: pick a quiz, and players join with the game PIN or the QR code.
-  Press **Go!** when everyone is in.
+* **`<site>/host`** is the big screen: pick a **host PIN** for the game (4 to 32 letters and digits; upper and
+  lower case are the same) and a quiz, and players join with the game PIN or the QR code. Press **Go!** when
+  everyone is in. The host PIN is needed to control the game from another device.
 * **`<site>/player`** is where players join on their phones.
 
 In Content Studio, the preview of a quiz is the host screen with that quiz picked: press **Start game** to try
@@ -63,16 +64,20 @@ The host screen has buttons, and keys, to control the game:
 | N   | Next   | Ends the question now, or moves on from the answers or scores. |
 | M   | Mute   | Turns the sound off or on. The choice is remembered. |
 
+In the lobby, the × next to a nickname removes that player, e.g. for an unfitting nickname. They can join
+again with another one.
+
 ### Remote control
 
 To keep buttons off the projector, drive the game from your phone: press **Remote control** in the corner of
-the host screen and scan the code, or open the link, on your phone. While a remote control is connected, the
-big screen shows no buttons, and the phone has Go!, Pause, Next, Mute and the players to remove. The link
-holds a secret made by the host screen for its game, and the site's host PIN is asked for too when it has
-one. The buttons come back on the big screen when the phone leaves.
+the host screen and scan the code, or open the link, on your phone, then enter the host PIN. Or open
+**Control a running game** under the quiz list, and enter the game PIN and the host PIN. While a remote
+control is connected, the big screen shows no buttons, and the phone has Go!, Pause, Next, Mute and the
+players to remove. The buttons come back on the big screen when the phone leaves.
 
-In the lobby, the × next to a nickname removes that player, e.g. for an unfitting nickname. They can join
-again with another one.
+Only someone with the host PIN can control the game: after 10 wrong host PINs, a game takes no more remote
+controls. A reloaded host screen takes its game back with a secret it keeps for the game, so nobody else can
+take a running game over.
 
 ### Scoring
 
@@ -85,9 +90,6 @@ Edit the xpHoot site in Content Studio and open the app's settings:
 
 * **Base public URL**: the address players see on the big screen and in the QR code, e.g. when XP is behind
   a proxy. The address of the request is used when empty.
-* **Host PIN**: letters and digits, 4 to 32 of them; upper and lower case are the same. Needed to host a game, and
-  to use its remote control. Hosts see every answer, so use one players cannot guess. Anyone can host when it
-  is empty.
 * **Music country**: the two-letter code of the Apple Music store that songs come from, e.g. NO. The US store
   is used when empty, and for songs the store does not have.
 

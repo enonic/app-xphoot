@@ -33,6 +33,7 @@ test('scripts and question images load early', async ({browser}) => {
   await m.route('**/media**', route => { { const q = new URL(route.request().url()).searchParams; media.push(q.get('imageId')); heights.push(q.get('height')); } route.fulfill({json: {url: '/sample/a500.jpg?' + media.length}}); });
   await m.goto(BASE + '/host.html');
   await m.clock.runFor(100);
+  await m.fill('#hostPin', 'Quiz42');
   await m.selectOption('#games', 'g1');
   await m.evaluate(() => __ws.receive({action: 'joinAck', pin: '12345', game: {id: 'g1', name: 'x', questions: [
     {question: 'Q1?', red: 'A', blue: 'B', answer: 'red', image: 'img1'},

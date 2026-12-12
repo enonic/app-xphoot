@@ -46,6 +46,7 @@ test('host page in Norwegian', async ({browser}) => {
     const server = game(host);
     await expect(host.locator('html')).toHaveAttribute('lang', 'no');
     await expect(host.locator('#games option').first()).toHaveText('Velg et spill å starte');
+    await host.fill('#hostPin', 'Quiz42');
     await host.selectOption('#games', 'g1');
     await server.receive({action: 'joinAck', pin: '12345', game: {id: 'g1', name: 'x', questions: [
         {question: 'Hvilken planet er rød?', red: 'Venus', blue: 'Mars', answer: 'blue'}]}});

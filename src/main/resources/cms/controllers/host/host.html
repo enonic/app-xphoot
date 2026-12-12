@@ -35,15 +35,18 @@
     </h1>
     <div id="selectGame">
         <div>
-            <p id="hostPinField" hidden>
+            <p id="hostPinField">
                 <label for="hostPin" data-th-text="${t.host.hostPin}">Host PIN</label>
-                <input type="password" id="hostPin" autocomplete="current-password" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="32"/>
+                <input type="password" id="hostPin" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off"
+                       minlength="4" maxlength="32" aria-describedby="hostPinHint"/>
+                <span id="hostPinHint" data-th-text="${t.host.hostPinHint}">Pick one for this game: 4 to 32 letters and digits. You need it to control the game from your phone.</span>
             </p>
             <select name="games" id="games" aria-label="Game" data-th-aria-label="${t.host.game}">
                 <option value="" selected data-th-text="${t.host.selectGame}">Select a game to start</option>
             </select>
             <button type="button" id="startSelected" hidden data-th-text="${t.host.start}">Start game</button>
             <p id="selectError" role="alert" hidden></p>
+            <p id="controlRunning"><a href="/remote" data-th-href="${remoteUrl}" data-th-text="${t.host.controlRunning}">Control a running game</a></p>
         </div>
     </div>
 
@@ -138,7 +141,7 @@
 <dialog id="remoteDialog" aria-labelledby="remoteDialogTitle">
     <h2 id="remoteDialogTitle" data-th-text="${t.host.remoteTitle}">Control the game from your phone</h2>
     <img id="remoteQr" alt="" width="300" height="300"/>
-    <p data-th-text="${t.host.remoteHelp}">Scan the code with your phone, or open the link.</p>
+    <p data-th-text="${t.host.remoteHelp}">Scan the code with your phone, or open the link, and enter the host PIN.</p>
     <p><a id="remoteLink" target="_blank" rel="noopener"></a></p>
     <button type="button" id="remoteClose" data-th-text="${t.host.close}">Close</button>
 </dialog>
