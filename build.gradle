@@ -5,14 +5,13 @@ plugins {
 }
 
 dependencies {
-    implementation xplibs.api.script
     include xplibs.content
     include xplibs.context
     include xplibs.cluster
     include xplibs.project
     include xplibs.export
+    include xplibs.grid
     include xplibs.portal
-    include xplibs.task
     include xplibs.websocket
     include libs.lib.thymeleaf
     include libs.lib.cache

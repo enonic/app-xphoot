@@ -1,9 +1,7 @@
 var webSocketLib = require('/lib/xp/websocket');
 var contentLib = require('/lib/xp/content');
 var contextLib = require('/lib/xp/context');
-
-// Game state lives in Java, shared by all script contexts (module state is per context on GraalJS)
-var registry = __.newBean('com.enonic.app.xphoot.GameRegistry');
+var games = require('/lib/xphoot/games');
 
 // Messages the master sends to drive the game; forwarded to everyone in the game
 var MASTER_ACTIONS = ['questBegin', 'questEnd', 'showScores', 'quizEnd'];
@@ -79,9 +77,8 @@ function joinMaster(event, message) {
 
     // a pin means the master is reconnecting to its running game
     var pin = toKey(message.pin);
-    if (!pin || !registry.startGame(pin, sessionId, game.id)) {
-        pin = createPin();
-        registry.startGame(pin, sessionId, game.id);
+    if (!pin || !games.reconnectMaster(pin, sessionId, game.id)) {
+        pin = games.create(sessionId, game.id);
     }
     webSocketLib.addToGroup(pin, sessionId);
     sendToClient(sessionId, {action: 'joinAck', pin: pin, game: game});
@@ -91,9 +88,8 @@ function joinPlayer(event, message) {
     var sessionId = getId(event);
     var pin = toKey(message.pin);
     var nick = String(message.nick || '').trim().substring(0, 20);
-    var oldSessionId = toKey(message.reconnectId);
 
-    if (!pin || !registry.hasGame(pin)) {
+    if (!pin || !games.exists(pin)) {
         sendToClient(sessionId, {action: 'joinAck', error: 'Game with pin [' + pin + '] not found', errorType: 'wrongPin'});
         return;
     }
@@ -102,10 +98,12 @@ function joinPlayer(event, message) {
         return;
     }
 
-    var isReconnect = oldSessionId && registry.getPlayerPin(oldSessionId) === pin;
-    if (isReconnect) {
-        registry.removePlayer(oldSessionId);
-    } else if (registry.isNickInUse(pin, nick)) {
+    var player = games.addPlayer(pin, sessionId, nick, toKey(message.reconnectId));
+    if (player.error === 'wrongPin') {
+        sendToClient(sessionId, {action: 'joinAck', error: 'Game with pin [' + pin + '] not found', errorType: 'wrongPin'});
+        return;
+    }
+    if (player.error) {
         sendToClient(sessionId, {
             action: 'joinAck',
             error: "The nick '" + nick + "' is already in use for this game", errorType: 'wrongNick'
@@ -113,17 +111,16 @@ function joinPlayer(event, message) {
         return;
     }
 
-    registry.addPlayer(sessionId, pin, nick);
     webSocketLib.addToGroup(pin, sessionId);
-    sendToClient(sessionId, {action: 'joinAck', pin: pin, nick: nick, sessionId: sessionId});
-    if (!isReconnect) {
-        sendToClient(registry.getMaster(pin), {action: 'playerJoined', pin: pin, nick: nick});
+    sendToClient(sessionId, {action: 'joinAck', pin: pin, nick: player.nick, sessionId: sessionId});
+    if (!player.reconnect) {
+        sendToClient(games.getMaster(pin), {action: 'playerJoined', pin: pin, nick: player.nick});
     }
 }
 
 function playerAnswer(event, message) {
     var pin = toKey(message.pin);
-    var master = pin && registry.getMaster(pin);
+    var master = pin && games.getMaster(pin);
     if (master) {
         sendToClient(master, message);
     }
@@ -132,7 +129,7 @@ function playerAnswer(event, message) {
 /** Forwards game-driving messages to everyone in the game, but only when they come from its master. */
 function fromMaster(event, message) {
     var pin = toKey(message.pin);
-    if (!pin || registry.getMaster(pin) !== getId(event)) {
+    if (!pin || games.getMaster(pin) !== getId(event)) {
         return;
     }
 
@@ -145,7 +142,7 @@ function fromMaster(event, message) {
     var players = validScores(pin, message.scores);
     webSocketLib.sendToGroup(pin, JSON.stringify({action: 'quizEnd', pin: pin, scores: toScoreMap(players)}));
 
-    var gameId = registry.endGame(pin);
+    var gameId = games.end(pin);
     if (gameId) {
         saveResults(event, gameId, players);
     }
@@ -153,7 +150,7 @@ function fromMaster(event, message) {
 
 function leave(event) {
     var id = getId(event);
-    var pin = registry.masterLeft(id);
+    var pin = games.leave(id);
     if (pin) {
         webSocketLib.removeFromGroup(pin, id);
     }
@@ -169,7 +166,7 @@ function validScores(pin, scores) {
     }
     Object.keys(scores).forEach(function (nick) {
         var score = Number(scores[nick]);
-        if (registry.isNickInUse(pin, nick) && isFinite(score) && score >= 0) {
+        if (games.hasPlayer(pin, nick) && isFinite(score) && score >= 0) {
             players.push({nick: nick, score: Math.round(score)});
         }
     });
@@ -257,15 +254,7 @@ function sendToClient(sessionId, message) {
     }
 }
 
-function createPin() {
-    var pin;
-    do {
-        pin = String(Math.floor(Math.random() * 90000) + 10000);
-    } while (registry.hasGame(pin));
-    return pin;
-}
-
-/** Java methods take strings; GraalJS does not convert numbers to strings by itself. */
+/** Pins, game ids and session ids are always strings, whatever the client sent. */
 function toKey(value) {
     return value === undefined || value === null || value === '' ? null : String(value);
 }
