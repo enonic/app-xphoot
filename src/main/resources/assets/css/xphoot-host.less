@@ -621,8 +621,11 @@ select {
     justify-content: center;
 }
 
+// Sizes follow the screen width, but never below what reads well on a phone
 .scoresHeaderText {
-    font-size: 5vw;
+    font-size: ~"max(2rem, 5vw)";
+    text-align: center;
+    padding: 0 1rem;
 }
 
 #scoresPlayers {
@@ -635,18 +638,30 @@ select {
     flex-flow: row;
     align-items: flex-start;
     justify-content: center;
+    overflow-y: auto; // many players on a small screen
 }
 
 #scoresPlayers ul {
-    width: 60%;
+    // 60% of a big screen, nearly all of a phone
+    width: ~"max(60%, min(100% - 2rem, 30rem))";
+    margin: 1rem 0;
+    padding: 0;
 }
 
 #scoresPlayers li {
-    font-size: 2.8vw;
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    font-size: ~"max(1.25rem, 2.8vw)";
     color: @ink;
     list-style-type: none;
-    padding-left: 5px;
-    padding-right: 5px;
+    padding: 0.1em 0.3em;
+}
+
+// a long nickname wraps rather than pushing the score off the screen
+#scoresPlayers li > span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 #scoresPlayers li.fadeIn {
@@ -703,14 +718,14 @@ select {
 }
 
 .scoreValue {
-    float: right;
+    margin-left: auto;
     font-variant-numeric: tabular-nums; // the total does not jitter while it counts up
 }
 
 // how many places a player climbed on the scoreboard
 .rankChange {
     display: inline-block;
-    margin-left: 0.6em;
+    flex: none;
     padding: 0 0.45em;
     border-radius: 1em;
     background: @ink;
@@ -730,8 +745,7 @@ select {
 #scoresPlayers li.scoreWinner {
     color: @blue;
     background-color: whitesmoke;
-    border-radius: 10px;
-    padding: 3px 5px;
+    border-radius: 0.35em;
 
     animation: pulse 2s infinite;
 }
@@ -997,6 +1011,14 @@ select {
     gap: 6px;
     opacity: 0.55;
     transition: opacity 0.2s;
+}
+
+// on a phone, out of the way of the scoreboard and the question
+@media (max-width: 40rem) {
+    #hostControls {
+        top: auto;
+        bottom: ~"max(1rem, env(safe-area-inset-bottom))";
+    }
 }
 
 #hostControls:hover,

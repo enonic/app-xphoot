@@ -78,3 +78,36 @@ test('with reduced motion the new standings come at once', async ({browser}) => 
     await expect(host.locator('.rankChange')).toHaveCount(0);
     expect(host.errors).toEqual([]);
 });
+
+test('the scoreboard reads well on a phone', async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 390, height: 844}});
+    const host = await openPage(context, '/host.html', {clock: true});
+    const server = game(host);
+    await host.clock.runFor(100);
+    await host.selectOption('#games', 'g1');
+    await server.receive({action: 'joinAck', game: GAME, pin: '12345'});
+    await server.receive({action: 'playerJoined', nick: 'alice'});
+    await server.receive({action: 'playerJoined', nick: 'a nickname of twenty'});
+    await host.click('#joinStart', {force: true});
+    await host.clock.runFor(500);
+    await server.receive({action: 'playerAnswer', nick: 'alice', answer: 'blue', timeUsed: 3000, number: 1});
+    await host.clock.runFor(25000 + 6100 + 5000 + 2100 + 1500);
+    await expect(host.locator('.scoresHeaderText')).toHaveText('Scoreboard');
+
+    const sizes = await host.evaluate(() => ({
+        title: parseFloat(getComputedStyle(document.querySelector('.scoresHeaderText')).fontSize),
+        rows: [...document.querySelectorAll('#scoresPlayers li')].map((li) => {
+            const box = li.getBoundingClientRect();
+            return {font: parseFloat(getComputedStyle(li).fontSize), left: box.left, right: box.right};
+        }),
+        controls: document.querySelector('#hostControls').getBoundingClientRect().top
+    }));
+    expect(sizes.title).toBeGreaterThanOrEqual(32);
+    expect(sizes.rows).toHaveLength(2);
+    for (const row of sizes.rows) {
+        expect(row.font, 'rows at least 20px').toBeGreaterThanOrEqual(20);
+        expect(row.left, 'rows on the screen').toBeGreaterThanOrEqual(0);
+        expect(row.right).toBeLessThanOrEqual(390);
+    }
+    expect(sizes.controls, 'the host buttons are at the bottom, off the rows').toBeGreaterThan(700);
+});
