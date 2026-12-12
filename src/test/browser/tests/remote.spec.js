@@ -177,6 +177,9 @@ test('the remote control takes a game over with the game PIN and the host PIN', 
 test('a link to the remote control shows the forms; Leave lets the game go', async ({browser}) => {
     const phone = await openPage(await browser.newContext(devices['iPhone 13']), '/remote.html');
     let remote = game(phone);
+    // the quiz picker draws its own arrow, not the browser's
+    await expect(phone.locator('#quiz')).toHaveCSS('appearance', 'none');
+    await expect(phone.locator('#quiz')).toHaveCSS('background-image', /chevron-down\.svg/);
     await phone.fill('#gamePin', '12345');
     await phone.fill('#hostPin', 'Quiz42');
     await phone.click('#connectForm button[type=submit]');

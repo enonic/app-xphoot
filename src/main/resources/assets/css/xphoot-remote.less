@@ -102,14 +102,31 @@ form {
     font-size: 1rem;
 }
 
+// our own arrow instead of the browser's
 select {
+    appearance: none;
     min-height: 3rem;
-    padding: 0.5rem 0.75rem;
+    padding: 0.5rem 2.75rem 0.5rem 0.75rem;
     border: 2px solid @ink;
     border-radius: 0.75rem;
-    background: @white;
+    background: @white url("../img/chevron-down.svg") no-repeat right 0.85rem center / 1.25rem;
     color: @ink;
     font: inherit;
+    cursor: pointer;
+    text-overflow: ellipsis;
+
+    &:focus-visible {
+        outline: 3px solid @white;
+        outline-offset: 2px;
+    }
+}
+
+// forced colours hide background images: the browser's arrow comes back
+@media (forced-colors: active) {
+    select {
+        appearance: auto;
+        padding-right: 0.75rem;
+    }
 }
 
 #screen {
