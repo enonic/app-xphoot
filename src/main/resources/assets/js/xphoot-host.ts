@@ -31,7 +31,7 @@ interface HostPhrases {
         answers: {one: string; other: string};
         everyoneAnswered: string;
         answeredOf: string;
-        questionScores: string;
+        gained: string;
         scoreboard: string;
         finalScoreboard: string;
         climbed: PluralPhrases;
@@ -92,6 +92,7 @@ const {lang, t} = data;
 const FADE_OUT_TIME = 2000;
 // The standings first show the totals before the question, then move to the new ones
 const STANDINGS_CHANGE_DELAY = 2200; // ms: once the rows are in
+const BOARD_CHANGE_DELAY = 400; // ms: the board of the question's points changes into the new standings
 const STANDINGS_CHANGE_TIME = 1200; // ms
 const COLORS: Color[] = ['red', 'blue', 'green', 'yellow'];
 const SCREEN_CODE_PATTERN = /^[A-Za-z0-9]{8}$/;
@@ -598,15 +599,23 @@ interface ScoreRow {
     nick: string;
     score: number;
     before: number;
+    /** Points for the question. */
+    gained: number;
 }
 
 /**
- * The points of the last question, the standings, or the final standings. The standings come in the
- * order before the question and then move to the new one (see changeStandings). Scores on screen fade
- * out first.
+ * The scoreboard after a question, one board for both steps: first (points) the standings before the
+ * question, with the points each player got for it; then (standings, or over after the last question) the
+ * same board moves to the new standings (see changeStandings). A board of another question fades out first.
  */
+let board: {number: number; items: Map<string, HTMLLIElement>; order: ScoreRow[]; sorted: ScoreRow[]; moved: boolean} | null = null;
+
 function displayScores(state: ScreenState, kind: 'points' | 'standings' | 'over') {
     const onScreen = !$('#scoresPanel').hidden && $$('#scoresPlayers > ul > li').length > 0;
+    if (kind !== 'points' && onScreen && board?.number === state.number) {
+        settleStandings(state, kind, board);
+        return;
+    }
     void (onScreen ? fadeOutScores() : Promise.resolve()).then(() => {
         if (shown?.step === state.step) {
             displayScoreBoard(state, kind);
@@ -614,9 +623,33 @@ function displayScores(state: ScreenState, kind: 'points' | 'standings' | 'over'
     });
 }
 
+/** The board of the question's points is on screen: it moves to the new standings in place. */
+function settleStandings(state: ScreenState, kind: 'standings' | 'over', shownBoard: NonNullable<typeof board>) {
+    const final = kind === 'over';
+    $('.scoresHeaderText').textContent = final ? t.host.finalScoreboard : t.host.scoreboard;
+    if (shownBoard.moved) {
+        // with less motion the board showed the new standings at once
+        if (final && !$$('#scoresPlayers li.podium').length) {
+            markPodium(shownBoard.items, shownBoard.sorted);
+        }
+        return;
+    }
+    shownBoard.moved = true;
+    const list = $('#scoresPlayers > ul');
+    clearTimeout(standingsTimer);
+    standingsTimer = setTimeout(() => {
+        changeStandings(list, shownBoard.items, shownBoard.order, shownBoard.sorted, final);
+        if (final) {
+            // the medals once everyone has reached their place
+            standingsTimer = setTimeout(() => markPodium(shownBoard.items, shownBoard.sorted), STANDINGS_CHANGE_TIME);
+        }
+    }, BOARD_CHANGE_DELAY);
+}
+
 function displayScoreBoard(state: ScreenState, kind: 'points' | 'standings' | 'over') {
-    const titles = {points: t.host.questionScores, standings: t.host.scoreboard, over: t.host.finalScoreboard};
-    $('.scoresHeaderText').textContent = titles[kind];
+    // after the last question the board is the final one from the start
+    const final = kind === 'over' || (kind === 'points' && state.number >= state.questions);
+    $('.scoresHeaderText').textContent = final ? t.host.finalScoreboard : t.host.scoreboard;
     showOnly(panels, $('#scoresPanel'));
 
     clearTimeout(standingsTimer);
@@ -627,17 +660,20 @@ function displayScoreBoard(state: ScreenState, kind: 'points' | 'standings' | 'o
         const score = Object.hasOwn(scores ?? {}, nick) ? Number(scores[nick]) : 0;
         return Number.isFinite(score) ? score : 0;
     };
-    const totals = kind !== 'points';
     const rows: ScoreRow[] = state.players.map((nick) => ({
         nick,
-        score: value(totals ? state.totals : state.points, nick),
-        before: value(state.previous, nick)
+        score: value(state.totals, nick),
+        before: value(state.previous, nick),
+        gained: value(state.points, nick)
     }));
     // equal scores keep the order the players joined in
     const sorted = [...rows].sort((a, b) => b.score - a.score);
-    const changing = totals && rows.some((row) => row.before > 0)
-        && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const order = changing ? [...rows].sort((a, b) => b.before - a.before) : sorted;
+    const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // the question's points wait on the standings before it; the standings step moves them (see settleStandings)
+    const waiting = kind === 'points' && motion;
+    // shown again, e.g. after a reload: the standings before the question come in, then move
+    const changing = !waiting && kind !== 'points' && motion && rows.some((row) => row.before > 0);
+    const order = waiting || changing ? [...rows].sort((a, b) => b.before - a.before) : sorted;
 
     const items = new Map<string, HTMLLIElement>();
     order.forEach((row, i) => {
@@ -645,19 +681,23 @@ function displayScoreBoard(state: ScreenState, kind: 'points' | 'standings' | 'o
         name.textContent = row.nick;
         name.className = 'scoreName';
         const score = document.createElement('span');
-        score.textContent = String(changing ? row.before : row.score);
+        score.textContent = String(waiting || changing ? row.before : row.score);
         score.className = 'scoreValue';
 
         const li = document.createElement('li');
-        li.append(avatarOf(row.nick), name, score);
-        li.classList.toggle('scoreWinner', !changing && i === 0 && kind !== 'over');
+        li.append(avatarOf(row.nick), name, ...gainedBadge(row.gained), score);
+        li.classList.toggle('scoreWinner', !waiting && !changing && i === 0 && !final);
         items.set(row.nick, li);
 
         setTimeout(() => {
+            if (board?.items.get(row.nick) !== li || li.isConnected) {
+                return; // another board is on screen by now, or this one moved on already: e.g. after a quick Next
+            }
             list.append(li);
             li.classList.add('fadeIn');
         }, easeInOutCubic(i / order.length) * 1000);
     });
+    board = {number: state.number, items, order, sorted, moved: !waiting};
     if (changing) {
         standingsTimer = setTimeout(() => {
             changeStandings(list, items, order, sorted, kind === 'over');
@@ -669,6 +709,21 @@ function displayScoreBoard(state: ScreenState, kind: 'points' | 'standings' | 'o
     } else if (kind === 'over') {
         markPodium(items, sorted);
     }
+}
+
+/** The points a player got for the question, e.g. +925; nothing for none. */
+function gainedBadge(points: number) {
+    if (points <= 0) {
+        return [];
+    }
+    const badge = document.createElement('span');
+    badge.className = 'gained';
+    badge.setAttribute('aria-hidden', 'true');
+    badge.textContent = `+${points}`;
+    const text = document.createElement('span');
+    text.className = 'visually-hidden';
+    text.textContent = format(t.host.gained, points);
+    return [badge, text];
 }
 
 /** The final standings: the winner in gold, second in silver and third in bronze, each with its medal. Equal totals share a place. */
@@ -713,9 +768,9 @@ function changeStandings(list: HTMLElement, items: Map<string, HTMLLIElement>, o
         countUp(li.querySelector<HTMLElement>('.scoreValue')!, row.before, row.score, STANDINGS_CHANGE_TIME);
         li.classList.toggle('scoreWinner', i === 0 && !final);
 
-        // up the board in green, down in red
+        // up the board in green, down in red; after the first question there was no board to move on
         const climbed = order.indexOf(row) - i;
-        if (climbed !== 0) {
+        if (climbed !== 0 && order.some((other) => other.before > 0)) {
             const up = climbed > 0;
             const places = Math.abs(climbed);
             const badge = document.createElement('span');
@@ -745,6 +800,7 @@ function countUp(element: HTMLElement, from: number, to: number, duration: numbe
 
 function fadeOutScores() {
     clearTimeout(standingsTimer);
+    board = null;
     const items = $$('#scoresPlayers > ul > li');
     for (const li of items) {
         li.classList.remove('fadeIn', 'scoreWinner', 'podium', 'place1', 'place2', 'place3');

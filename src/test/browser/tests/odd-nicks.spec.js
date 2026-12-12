@@ -20,6 +20,11 @@ test('players called "__proto__" and "constructor" are shown with their scores',
     await quiz.answer('toString', 'blue');
     await quiz.next();
     await quiz.next();
-    await expect(screen.locator('#scoresPlayers li')).toHaveText(['__proto__925', 'toString875', 'constructor0']);
+    await expect(screen.locator('#scoresPlayers .scoreName')).toHaveText(['__proto__', 'constructor', 'toString']);
+    await expect(screen.locator('#scoresPlayers .gained')).toHaveText(['+925', '+875']);
+    await quiz.next();
+    await screen.clock.runFor(2000);
+    await expect(screen.locator('#scoresPlayers .scoreName')).toHaveText(['__proto__', 'toString', 'constructor']);
+    await expect(screen.locator('#scoresPlayers .scoreValue')).toHaveText(['925', '875', '0']);
     expect(screen.errors).toEqual([]);
 });

@@ -20,12 +20,13 @@ After only two days of travel, the beast of css stood before them, the last obst
 * Quizzes are made and kept in Content Studio: questions with two to four answers, an image, a song or an
   audio file, and their own time to answer.
 * Players join by scanning the QR code on the big screen, so only a nickname is left to enter. They may add
-  a photo too, which the big screen shows next to their nickname in the lobby and on the scoreboards;
+  a photo too, which the big screen shows next to their nickname in the lobby and on the scoreboard;
   players without one get the first letter of their nickname in a coloured circle. The lobby shows every
   nickname whole, bigger the fewer players there are.
 * Players can change their answer while the question is open; a bar on their phone shows the time left. After
   each question their phone shows the points they got and their place so far.
-* The big screen shows how many picked each answer, then the scores for the question and the scoreboard.
+* The big screen shows how many picked each answer, then the scoreboard: first the points each player gained,
+  added next to their total, then the players moving to their new places.
   The final scoreboard gives the top three gold, silver and bronze, and each phone turns the colour of its
   player's place.
 * The host runs the game from a phone or laptop: remove a player from the lobby, start, pause and skip ahead.

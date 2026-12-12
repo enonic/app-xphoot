@@ -77,8 +77,9 @@ test('changing an answer', async ({browser}) => {
   ok('chart counts the latest answers', /bar-red[^:]*:1/.test(counts) && /bar-blue[^:]*:1/.test(counts), counts);
   await quiz.next();
   await p.clock.runFor(1100); // the rows come in one by one
-  ok('scored on the latest answer and its time', await p.locator('#scoresPlayers li').allTextContents().then(r => r.join()) === 'alice750,bob0',
-    await p.locator('#scoresPlayers li').allTextContents());
+  const points = await p.locator('#scoresPlayers li').evaluateAll((items) => items.map((li) => li.querySelector('.scoreName').textContent
+    + (li.querySelector('.gained')?.textContent ?? '')).join());
+  ok('scored on the latest answer and its time', points === 'alice+750,bob', points);
 
   ok('no page errors', errors.length === 0, errors);
 });

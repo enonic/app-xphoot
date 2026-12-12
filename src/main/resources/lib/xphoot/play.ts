@@ -95,8 +95,9 @@ const MIN_QUESTION_TIME = 5000;
 const MAX_QUESTION_TIME = 240000;
 export const ANSWERS_TIME = 6000;
 export const POINTS_TIME = 5000;
-// the big screens fade the points out first, then show the standings
-export const STANDINGS_TIME = 9000;
+// the big screens show both on one board: the points on the standings before the question, which then
+// move to the new standings
+export const STANDINGS_TIME = 6000;
 export const ALL_ANSWERED_GRACE_TIME = 2000;
 // How much later than the server measured a player may report an answer: the question reaches phones
 // a little after it starts on the server

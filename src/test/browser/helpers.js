@@ -174,7 +174,14 @@ const openScreen = async (target, {clock = true, path = `/host.html/${SCREEN.toU
     return page;
 };
 
-module.exports = {fakeWebSocket, openPage, game, focused, expectAccessible, axeSource, GAME, SCREEN, PIN, createGame, openScreen};
+/**
+ * The scoreboard's rows as they read on screen, e.g. '🥇 carol ▲ 1 +950 1825': medal, nick, places moved,
+ * points for the question and total, leaving out what only screen readers get.
+ */
+const boardRows = (page) => page.locator('#scoresPlayers li').evaluateAll((items) => items.map((li) =>
+    [...li.querySelectorAll('span:not(.visually-hidden)')].map((span) => span.textContent).join(' ')));
+
+module.exports = {fakeWebSocket, openPage, game, focused, expectAccessible, axeSource, GAME, SCREEN, PIN, createGame, openScreen, boardRows};
 
 /** Where the test server runs, for pages opened outside the test's own context. */
 module.exports.BASE = `http://localhost:${Number(process.env.PORT) || 8790}`;

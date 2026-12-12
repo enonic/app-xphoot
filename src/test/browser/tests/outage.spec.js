@@ -31,7 +31,7 @@ test('connection loss at awkward moments', async ({browser}) => {
   quiz.wait(19000);
   await quiz.next();
   await quiz.next();
-  ok('and shows the game where it is now', await m.locator('#scoresPanel').isVisible() && await m.textContent('.scoresHeaderText') === 'Question Scores');
+  ok('and shows the game where it is now', await m.locator('#scoresPanel').isVisible() && await m.textContent('.scoresHeaderText') === 'Scoreboard');
 
   // a slow image must not cover the answer chart
   const m2 = await openScreen(b, {path: '/host.html/' + SCREEN});

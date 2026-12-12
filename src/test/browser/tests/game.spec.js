@@ -1,6 +1,6 @@
 // A whole game on a big screen, and a player's view of one.
 const {test, expect} = require('@playwright/test');
-const {openPage, openScreen, createGame, game, PIN, SCREEN} = require('../helpers');
+const {openPage, openScreen, createGame, game, boardRows, PIN, SCREEN} = require('../helpers');
 
 test('a big screen shows a game from the lobby to the final scoreboard', async ({browser}) => {
     const context = await browser.newContext({viewport: {width: 1280, height: 800}});
@@ -57,13 +57,16 @@ test('a big screen shows a game from the lobby to the final scoreboard', async (
     await screen.clock.runFor(6100);
     expect((await ticks()).at(-1)).toEqual({action: 'tick', pin: PIN, step: 3});
     await quiz.next();
-    await expect(screen.locator('.scoresHeaderText')).toHaveText('Question Scores');
-    await expect(screen.locator('#scoresPlayers li')).toHaveText(['alice925', 'bob0']);
+    // one board for the question's points and the standings
+    await expect(screen.locator('.scoresHeaderText')).toHaveText('Scoreboard');
+    await expect(screen.locator('#scoresPlayers .gained')).toHaveText(['+925']);
+    await screen.clock.runFor(1100); // the rows come in one by one
+    expect(await boardRows(screen)).toEqual(['alice +925 0', 'bob 0']);
 
     await quiz.next();
-    await screen.clock.runFor(2100); // the points fade out first
+    await screen.clock.runFor(2000); // the same board moves to the new totals
     await expect(screen.locator('.scoresHeaderText')).toHaveText('Scoreboard');
-    await expect(screen.locator('#scoresPlayers li').first()).toContainText('alice');
+    expect(await boardRows(screen)).toEqual(['alice +925 925', 'bob 0']);
     await quiz.next();
     await expect(screen.locator('#answer-grid')).toHaveClass(/answer-grid-2/);
     await expect(screen.locator('#answerGreen')).toBeHidden();
@@ -79,7 +82,7 @@ test('a big screen shows a game from the lobby to the final scoreboard', async (
     await quiz.next();
     await screen.clock.runFor(2100);
     await expect(screen.locator('.scoresHeaderText')).toHaveText('Final Scoreboard');
-    await expect(screen.locator('#scoresPlayers li').first()).toHaveText('alice925');
+    expect(await boardRows(screen)).toEqual(['🥇 alice 925', 'bob 0']);
     await screen.clock.runFor(60000);
     expect((await ticks()).map((tick) => tick.step), 'the game is over: no more ticks').toEqual([2, 3, 6]);
     expect(screen.errors).toEqual([]);

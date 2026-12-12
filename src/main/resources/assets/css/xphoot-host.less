@@ -737,6 +737,21 @@ body.hostview {
     }
 }
 
+// the points for the question, then the total
+.gained {
+    margin-left: auto;
+    font-size: 0.7em;
+    font-weight: 700;
+    color: @green;
+    padding: 0 0.4em;
+    border-radius: 1em;
+    background: @white;
+}
+
+.gained + .visually-hidden + .scoreValue {
+    margin-left: 0.5em;
+}
+
 .scoreValue {
     margin-left: auto;
     font-variant-numeric: tabular-nums; // the total does not jitter while it counts up

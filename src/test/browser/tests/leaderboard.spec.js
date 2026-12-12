@@ -1,9 +1,7 @@
-// The scoreboard shows how the standings changed: from the totals before the question to the new ones.
+// After a question one board shows how the standings changed: first the totals before the question with
+// the points each player got for it, then the same board moves to the new totals.
 const {test, expect} = require('@playwright/test');
-const {openScreen, createGame} = require('../helpers');
-
-const rows = (page) => page.locator('#scoresPlayers li').evaluateAll((items) => items.map((li) =>
-    [...li.querySelectorAll('span:not(.visually-hidden)')].map((span) => span.textContent).join(' ')));
+const {openScreen, createGame, boardRows: rows} = require('../helpers');
 
 test('the scoreboard moves from the old standings to the new ones', async ({browser}) => {
     const context = await browser.newContext({viewport: {width: 1280, height: 800}});
@@ -19,14 +17,16 @@ test('the scoreboard moves from the old standings to the new ones', async ({brow
     quiz.wait(1000);
     await quiz.answer('carol', 'blue');
     await quiz.next();
-    await quiz.next();
-    await quiz.next();
-    await screen.clock.runFor(2100 + 1500);
+    await quiz.next(); // the question's points
+    await screen.clock.runFor(1500);
     await expect(screen.locator('.scoresHeaderText')).toHaveText('Scoreboard');
-    expect(await rows(screen), 'no totals before: the standings just come in').toEqual(['alice 925', 'carol 875', 'bob 0']);
-    await screen.clock.runFor(3000);
-    expect(await rows(screen)).toEqual(['alice 925', 'carol 875', 'bob 0']);
-    await expect(screen.locator('.rankChange')).toHaveCount(0);
+    expect(await rows(screen), 'the points for the question, on the totals before it').toEqual(['alice +925 0', 'bob 0', 'carol +875 0']);
+    await quiz.next(); // the standings: the same board moves on, no new screen
+    await screen.clock.runFor(2000);
+    await expect(screen.locator('.scoresHeaderText')).toHaveText('Scoreboard');
+    expect(await rows(screen)).toEqual(['alice +925 925', 'carol +875 875', 'bob 0']);
+    await expect(screen.locator('.fadeOut'), 'nothing fades out in between').toHaveCount(0);
+    await expect(screen.locator('.rankChange'), 'no places moved after the first question: there was no board').toHaveCount(0);
 
     // Q2: bob 975, carol 950, alice nothing; totals carol 1825, bob 975, alice 925
     await quiz.next();
@@ -36,14 +36,14 @@ test('the scoreboard moves from the old standings to the new ones', async ({brow
     await quiz.answer('carol', 'red');
     await quiz.answer('alice', 'blue');
     await quiz.next();
-    await quiz.next();
-    await quiz.next();
-    await screen.clock.runFor(2100 + 1500);
+    await quiz.next(); // the last question's points: the final board from the start
+    await screen.clock.runFor(1500);
     await expect(screen.locator('.scoresHeaderText')).toHaveText('Final Scoreboard');
-    expect(await rows(screen), 'first the standings before the question').toEqual(['alice 925', 'carol 875', 'bob 0']);
+    expect(await rows(screen), 'first the standings before the question').toEqual(['alice 925', 'carol +950 875', 'bob +975 0']);
     await expect(screen.locator('#scoresPlayers li.scoreWinner')).toHaveCount(0);
 
-    await screen.clock.runFor(1300); // the change starts; totals count up
+    await quiz.next(); // over
+    await screen.clock.runFor(400 + 600); // the change starts; totals count up
     const halfway = await rows(screen);
     expect(halfway.map((row) => row.split(' ')[0])).toEqual(['carol', 'bob', 'alice']);
     const carol = Number(halfway[0].split(' ').at(-1));
@@ -51,7 +51,7 @@ test('the scoreboard moves from the old standings to the new ones', async ({brow
     expect(carol).toBeLessThan(1825);
 
     await screen.clock.runFor(1500);
-    expect(await rows(screen)).toEqual(['🥇 carol ▲ 1 1825', '🥈 bob ▲ 1 975', '🥉 alice ▼ 2 925']);
+    expect(await rows(screen)).toEqual(['🥇 carol ▲ 1 +950 1825', '🥈 bob ▲ 1 +975 975', '🥉 alice ▼ 2 925']);
     // the final standings: winner gold, second silver, third bronze
     const places = screen.locator('#scoresPlayers li');
     await expect(places.nth(0)).toHaveClass(/podium place1/);
@@ -87,7 +87,7 @@ test('with reduced motion the new standings come at once', async ({browser}) => 
     }
     await screen.clock.runFor(2100 + 1500);
     await expect(screen.locator('.scoresHeaderText')).toHaveText('Final Scoreboard');
-    expect(await rows(screen)).toEqual(['🥇 bob 975', '🥈 alice 925']);
+    expect(await rows(screen)).toEqual(['🥇 bob +975 975', '🥈 alice 925']);
     await screen.clock.runFor(3000);
     await expect(screen.locator('.rankChange')).toHaveCount(0);
     expect(screen.errors).toEqual([]);

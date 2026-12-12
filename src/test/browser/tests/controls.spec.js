@@ -56,7 +56,7 @@ test('the big screen follows the remote control: pause, the time left and mute',
     await expect(countdown, 'no countdown once the question is over').toBeHidden();
     await quiz.next();
     // 2.5 s of 10 s used: 1000 - 2.5 / 10 * 500
-    await expect(screen.locator('#scoresPlayers li')).toHaveText(['alice875', 'bob0']);
+    await expect(screen.locator('#scoresPlayers li .gained')).toHaveText(['+875']);
 
     // the host mutes the big screens from the remote control: they have no button of their own
     await expect(screen.locator('#muteButton')).toHaveCount(0);
