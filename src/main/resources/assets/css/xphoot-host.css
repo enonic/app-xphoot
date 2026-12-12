@@ -155,8 +155,18 @@ select {
         appearance: base-select;
     }
 
+    select {
+        align-items: center;
+        gap: 10px;
+        padding: 5px 15px;
+    }
+
     select::picker-icon {
         color: #333333;
+    }
+
+    select:open::picker-icon {
+        rotate: 180deg;
     }
 
     select::picker(select) {
@@ -165,7 +175,14 @@ select {
     }
 
     select option {
-        padding: 6px 10px;
+        gap: 10px;
+        padding: 6px 15px;
+    }
+
+    /* at the end, so all option labels start at the same place */
+    select option::checkmark {
+        order: 1;
+        margin-left: auto;
     }
 }
 
