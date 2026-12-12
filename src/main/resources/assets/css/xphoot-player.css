@@ -348,6 +348,29 @@ button {
     box-shadow: inset 0 0 0 6px var(--ink);
 }
 
+/* Deliberately low-key, so an answer is not changed by accident */
+.change-answer {
+    margin-top: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.95rem;
+    touch-action: manipulation;
+}
+
+.change-answer:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+}
+
+.change-answer[hidden] {
+    display: none;
+}
+
 /* Results */
 
 .result {

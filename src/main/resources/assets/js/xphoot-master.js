@@ -8,6 +8,7 @@ const SHOW_ANSWERS_TIME = 6;
 const SHOW_QUESTION_SCORE_TIME = 5;
 const SHOW_SCORE_TIME = 7;
 const FADE_OUT_TIME = 2000;
+const ALL_ANSWERED_GRACE_TIME = 2000; // ms to change an answer after everyone has answered
 
 const COLORS = ['red', 'blue', 'green', 'yellow'];
 const PIE_COLORS = {red: '#b22222', blue: '#1f6fbf', green: '#2e7d32', yellow: '#cdd422', none: 'grey'};
@@ -27,9 +28,9 @@ let game, gamePin;
 let players = [];
 let currentQuestNum = 0;
 let playerScores = {};
-let playerAnswered = {};
+let playerAnswers = {}; // nick -> latest {answer, timeUsed}; players may change their answer
 let playerQuestionScores = {};
-let currentAnswers = emptyAnswers();
+let questionOpen = false;
 let questionAudioPlaying = false;
 let gameMusicPlaying = false;
 
@@ -105,14 +106,15 @@ function handleShowQuestion(question) {
     }
 
     displayQuestionPanel(question);
-    currentAnswers = emptyAnswers();
-    playerAnswered = {};
+    playerAnswers = {};
     playerQuestionScores = {};
+    questionOpen = true;
 
     startActionTimer(QUESTION_TRANSITION_TIME, sendQuestEnd, () => {
         if (totalAnswers() === players.length) {
+            // short grace period, so the last player to answer can still change it
             progressBar.complete();
-            setTimeout(sendQuestEnd, 500);
+            setTimeout(sendQuestEnd, ALL_ANSWERED_GRACE_TIME);
             return true; // cancel timer
         }
         return false;
@@ -120,21 +122,31 @@ function handleShowQuestion(question) {
 }
 
 function handlePlayerAnswer({nick, answer, timeUsed}) {
-    if (playerAnswered[nick] || !(answer in currentAnswers)) {
-        return; // avoid double or bogus answers
+    if (!questionOpen || !players.includes(nick) || !getQuestion(currentQuestNum)[answer]) {
+        return; // late, unknown or bogus answer
     }
-    if (getQuestion(currentQuestNum).answer === answer) {
-        playerQuestionScores[nick] = calculateScore(timeUsed);
-        playerScores[nick] = (playerScores[nick] || 0) + playerQuestionScores[nick];
-    } else {
-        playerQuestionScores[nick] = 0;
-    }
-    currentAnswers[answer]++;
-    playerAnswered[nick] = true;
+    // A changed answer replaces the previous one, and its time counts
+    playerAnswers[nick] = {answer, timeUsed: Number(timeUsed) || 0};
     $('.answerCount span').textContent = String(totalAnswers());
 }
 
+/** Scores the latest answer of each player once the question is over. */
+function scoreAnswers() {
+    const correctAnswer = getQuestion(currentQuestNum).answer;
+    for (const [nick, {answer, timeUsed}] of Object.entries(playerAnswers)) {
+        const score = answer === correctAnswer ? calculateScore(timeUsed) : 0;
+        playerQuestionScores[nick] = score;
+        playerScores[nick] = (playerScores[nick] || 0) + score;
+    }
+}
+
 function handleQuestEnded() {
+    if (!questionOpen) {
+        return;
+    }
+    questionOpen = false;
+    scoreAnswers();
+
     if (questionAudioPlaying) {
         questionAudioPlaying = false;
         fadeVolume(questionAudio, 0, 2000);
@@ -287,7 +299,7 @@ function fadeOutScores() {
 
 function showAnswersPie() {
     const answered = totalAnswers();
-    const counts = {...currentAnswers, none: Math.max(players.length, answered) - answered};
+    const counts = {...answerCounts(), none: Math.max(players.length, answered) - answered};
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
 
     hide($('#questionImage'));
@@ -388,6 +400,9 @@ function sendQuestBegin() {
 }
 
 function sendQuestEnd() {
+    if (!questionOpen) {
+        return;
+    }
     progressBar.reset();
     send({action: 'questEnd', correctAnswer: getQuestion(currentQuestNum).answer});
 }
@@ -402,12 +417,16 @@ function sendQuizEnd() {
 
 // UTILS
 
-function emptyAnswers() {
-    return {red: 0, blue: 0, green: 0, yellow: 0};
+function answerCounts() {
+    const counts = {red: 0, blue: 0, green: 0, yellow: 0};
+    for (const {answer} of Object.values(playerAnswers)) {
+        counts[answer]++;
+    }
+    return counts;
 }
 
 function totalAnswers() {
-    return Object.values(currentAnswers).reduce((a, b) => a + b, 0);
+    return Object.keys(playerAnswers).length;
 }
 
 function getLayoutClass(question) {
@@ -465,7 +484,7 @@ function isMoreQuestions() {
 
 function calculateScore(timeUsed) {
     const questionTime = QUESTION_TRANSITION_TIME * 1000;
-    const timeLeft = questionTime - timeUsed;
+    const timeLeft = questionTime - Math.min(Math.max(timeUsed, 0), questionTime);
     return Math.ceil((timeLeft / questionTime) * 500) + 500;
 }
 

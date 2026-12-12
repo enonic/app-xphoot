@@ -15,6 +15,7 @@ const joinButton = $('#sendJoin');
 const message = $('#message');
 const answerGrid = $('#answer-grid');
 const answerStatus = $('#answerStatus');
+const changeButton = $('#changeAnswer');
 const connection = $('#connection');
 
 let gamePin, playerNick, sessionId;
@@ -86,6 +87,7 @@ pinInput.addEventListener('input', () => {
 for (const color of COLORS) {
     answerEls[color].addEventListener('click', () => handlePlayerAnswered(color));
 }
+changeButton.addEventListener('click', reopenAnswers);
 
 keepScreenAwake();
 
@@ -171,7 +173,8 @@ function handleQuestionBegin(question) {
     answerStatus.textContent = '';
     layOutAnswerGrid();
 
-    answerGrid.classList.remove('answered');
+    answerGrid.classList.remove('answered', 'changing');
+    changeButton.hidden = true;
     for (const color of COLORS) {
         const el = answerEls[color];
         el.removeAttribute('aria-pressed');
@@ -189,20 +192,49 @@ function handlePlayerAnswered(color) {
         return;
     }
     acceptingAnswers = false;
-    currentAnswer = color;
-    sendPlayerAnswer(color, Math.round(performance.now() - startTime));
-
-    navigator.vibrate?.(30);
-    answerGrid.classList.add('answered');
-    for (const other of COLORS) {
-        answerEls[other].setAttribute('aria-disabled', 'true');
+    if (color !== currentAnswer) {
+        // a new or changed answer: its time is what counts
+        currentAnswer = color;
+        sendPlayerAnswer(color, Math.round(performance.now() - startTime));
+        navigator.vibrate?.(30);
     }
-    answerEls[color].setAttribute('aria-pressed', 'true');
+    lockAnswers();
     answerStatus.textContent = `You answered ${describeAnswer(color)}. Waiting for the others…`;
+}
+
+function lockAnswers() {
+    answerGrid.classList.remove('changing');
+    answerGrid.classList.add('answered');
+    for (const color of COLORS) {
+        answerEls[color].setAttribute('aria-disabled', 'true');
+        if (color === currentAnswer) {
+            answerEls[color].setAttribute('aria-pressed', 'true');
+        } else {
+            answerEls[color].removeAttribute('aria-pressed');
+        }
+    }
+    changeButton.hidden = false;
+}
+
+/** Lets the player pick again; the previous answer stands until another one is picked. */
+function reopenAnswers() {
+    if (!currentAnswer || currentPanel !== $('#questStartPanel')) {
+        return;
+    }
+    acceptingAnswers = true;
+    changeButton.hidden = true;
+    answerGrid.classList.remove('answered');
+    answerGrid.classList.add('changing');
+    for (const color of COLORS) {
+        answerEls[color].removeAttribute('aria-disabled');
+    }
+    answerStatus.textContent = `Pick a new answer. Until you do, your answer is ${describeAnswer(currentAnswer)}.`;
+    answerEls[currentAnswer].focus();
 }
 
 function handleQuestionEnded(correctAnswer) {
     acceptingAnswers = false;
+    changeButton.hidden = true;
     const correct = currentAnswer === correctAnswer;
     const panel = correct ? $('#correctAnswerPanel') : $('#wrongAnswerPanel');
 
