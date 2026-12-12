@@ -264,7 +264,7 @@ button {
 }
 
 .question-header h1 {
-    font-size: clamp(1.1rem, 4.5vw, 1.5rem);
+    font-size: clamp(1.35rem, 6vw, 1.85rem);
     overflow-wrap: anywhere;
 }
 
@@ -278,7 +278,7 @@ button {
 
 .answer-status {
     flex: 1;
-    font-size: 0.95rem;
+    font-size: 1.0625rem;
     line-height: 1.3;
     /* two short lines at most, so the bar never grows */
     display: -webkit-box;
@@ -333,7 +333,7 @@ button {
     border: 0;
     border-radius: var(--radius);
     color: @white;
-    font-size: clamp(1rem, 4.5vw, 1.4rem);
+    font-size: clamp(1.25rem, 6vw, 1.75rem);
     font-weight: 700;
     overflow-wrap: anywhere;
     touch-action: manipulation;
@@ -403,7 +403,7 @@ button {
     background: transparent;
     color: var(--ink);
     font: inherit;
-    font-size: 0.95rem;
+    font-size: 1.0625rem;
     touch-action: manipulation;
 }
 
@@ -434,6 +434,12 @@ button {
 
 .result h1 {
     font-size: clamp(2rem, 9vw, 3rem);
+}
+
+.result-detail,
+.result-place {
+    font-size: clamp(1.2rem, 5.2vw, 1.5rem);
+    line-height: 1.35;
 }
 
 .result-detail:empty {
