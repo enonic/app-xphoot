@@ -30,9 +30,12 @@ const gameAudio = $('#gameAudio');
 let game, gamePin;
 let players = [];
 let currentQuestNum = 0;
-let playerScores = {};
-let playerAnswers = {}; // nick -> latest {answer, timeUsed}; players may change their answer
-let playerQuestionScores = {};
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+// Maps, not plain objects: a nick may be any text, also "__proto__" or "constructor"
+let playerScores = new Map();
+let playerAnswers = new Map(); // nick -> latest {answer, timeUsed}; players may change their answer
+let playerQuestionScores = new Map();
 let questionOpen = false;
 let questionNumber; // number of the question on screen, from 1
 let quizOver = false;
@@ -213,8 +216,8 @@ function handleShowQuestion(question, number) {
 
     questionTime = timeToAnswer(question);
     displayQuestionPanel(question);
-    playerAnswers = {};
-    playerQuestionScores = {};
+    playerAnswers = new Map();
+    playerQuestionScores = new Map();
     questionOpen = true;
     closing = false;
 
@@ -230,10 +233,10 @@ function handlePlayerAnswer({nick, answer, timeUsed, number}) {
         return; // meant for another question
     }
     // A changed answer replaces the previous one, and its time counts
-    playerAnswers[nick] = {answer, timeUsed: Number(timeUsed) || 0};
+    playerAnswers.set(nick, {answer, timeUsed: Number(timeUsed) || 0});
     showAnswerCount(totalAnswers());
 
-    if (!closing && players.every((p) => playerAnswers[p])) {
+    if (!closing && players.every((p) => playerAnswers.has(p))) {
         // everyone has answered: a short grace period, so the last one can still change it
         closing = true;
         progressBar.complete();
@@ -245,18 +248,18 @@ function handlePlayerAnswer({nick, answer, timeUsed, number}) {
 /** Scores the latest answer of each player once the question is over. */
 function scoreAnswers() {
     const correctAnswer = getQuestion(currentQuestNum).answer;
-    for (const [nick, {answer, timeUsed}] of Object.entries(playerAnswers)) {
+    for (const [nick, {answer, timeUsed}] of playerAnswers) {
         const score = answer === correctAnswer ? calculateScore(timeUsed) : 0;
-        playerQuestionScores[nick] = score;
-        playerScores[nick] = (playerScores[nick] || 0) + score;
+        playerQuestionScores.set(nick, score);
+        playerScores.set(nick, (playerScores.get(nick) || 0) + score);
     }
 }
 
 /** How each player did, for their phones: {nick: {points, total, place}}. Equal totals share a place. */
 function questionResults() {
-    const totals = players.map((nick) => playerScores[nick] || 0);
+    const totals = players.map((nick) => playerScores.get(nick) || 0);
     return Object.fromEntries(players.map((nick, i) => [nick, {
-        points: playerQuestionScores[nick] || 0,
+        points: playerQuestionScores.get(nick) || 0,
         total: totals[i],
         place: totals.filter((total) => total > totals[i]).length + 1
     }]));
@@ -457,8 +460,8 @@ function displayScoreBoard(showTotalScores) {
     const sorted = players
         .map((nick) => ({
             nick,
-            score: playerScores[nick] || 0,
-            answerScore: playerQuestionScores[nick] || 0
+            score: playerScores.get(nick) || 0,
+            answerScore: playerQuestionScores.get(nick) || 0
         }))
         .sort((a, b) => showTotalScores ? b.score - a.score : b.answerScore - a.answerScore);
 
@@ -513,7 +516,13 @@ function showAnswerChart(question) {
         bar.setAttribute('aria-hidden', 'true');
         const label = document.createElement('span');
         label.className = 'barLabel';
-        label.innerHTML = `<svg aria-hidden="true" focusable="false"><use href="#shape-${color}"/></svg>`;
+        const svg = document.createElementNS(SVG_NS, 'svg');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('focusable', 'false');
+        const use = document.createElementNS(SVG_NS, 'use');
+        use.setAttribute('href', `#shape-${color}`);
+        svg.append(use);
+        label.append(svg);
         const text = document.createElement('span');
         text.className = 'visually-hidden';
         const answer = `${t.shape[color]}: ${question[color]}`;
@@ -663,7 +672,7 @@ function sendShowScores() {
 
 function sendQuizEnd() {
     // everyone who played, also those who never scored
-    send({action: 'quizEnd', scores: Object.fromEntries(players.map((nick) => [nick, playerScores[nick] || 0]))});
+    send({action: 'quizEnd', scores: Object.fromEntries(players.map((nick) => [nick, playerScores.get(nick) || 0]))});
     handleQuizEnd();
 }
 
@@ -671,14 +680,14 @@ function sendQuizEnd() {
 
 function answerCounts() {
     const counts = {red: 0, blue: 0, green: 0, yellow: 0};
-    for (const {answer} of Object.values(playerAnswers)) {
+    for (const {answer} of playerAnswers.values()) {
         counts[answer]++;
     }
     return counts;
 }
 
 function totalAnswers() {
-    return Object.keys(playerAnswers).length;
+    return playerAnswers.size;
 }
 
 function getLayoutClass(question) {

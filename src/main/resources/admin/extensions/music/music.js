@@ -68,7 +68,7 @@ const getOption = (siteConfig, id, icon) => {
 };
 
 const search = (siteConfig, query, start, count, icon) => {
-    const text = String(query || '').trim();
+    const text = String(query || '').trim().substring(0, 100); // the store does not search more
     const result = text ? music.searchSongs(siteConfig, text, start, count) : null;
     if (!result) {
         return {hits: [], total: 0};

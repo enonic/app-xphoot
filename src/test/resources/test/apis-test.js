@@ -26,6 +26,11 @@ exports.testMedia = () => {
         'bad height ignored');
     ok(media.get({params: {audioId: 'a1'}}).body.url === '/att/a1', 'audio url');
     ok(media.get({params: {}}).status === 400, 'nothing: 400');
+    ok(media.get({params: {imageId: 'a1'}}).status === 404, 'audio is not an image');
+    ok(media.get({params: {audioId: 'i1'}}).status === 404, 'image is not audio');
+    ok(media.get({params: {imageId: 'g1'}}).status === 404, 'a game is no media');
+    ok(media.get({params: {imageId: 'missing'}}).status === 404, 'missing content: 404');
+    ok(media.get({params: {imageId: 'x'.repeat(500)}}).status === 404, 'overlong id: 404');
     ok(media.get({params: {imageId: 'i1'}}).headers['Cache-Control'] === 'private, no-cache', 'media urls are revalidated');
 };
 

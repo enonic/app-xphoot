@@ -4,6 +4,7 @@ const contextLib = require('/lib/xp/context');
 const games = require('/lib/xphoot/games');
 const http = require('/lib/xphoot/http');
 const siteLib = require('/lib/xphoot/site');
+const nickLib = require('/lib/xphoot/nick');
 
 // Messages the host sends to drive the game; forwarded to everyone in the game
 const HOST_ACTIONS = ['questBegin', 'questEnd', 'pause', 'resume', 'showScores', 'quizEnd'];
@@ -16,6 +17,11 @@ const MAX_QUESTION_SCORE = 1000;
 // How much less time than the server measured a player may report for an answer:
 // the question reaches phones a little after it starts on the server
 const LATENCY_ALLOWANCE_MS = 3000;
+
+// The longest message read: a question with its texts fits many times over
+const MAX_MESSAGE_LENGTH = 64 * 1024;
+
+const PIN_PATTERN = /^\d{5}$/;
 
 /**
  * Opens the game websocket. The repository and branch of the request (the site's project) are kept
@@ -50,10 +56,16 @@ exports.webSocketEvent = (event) => {
 };
 
 const handleMessage = (event) => {
+    if (typeof event.message !== 'string' || event.message.length > MAX_MESSAGE_LENGTH) {
+        return;
+    }
     let message;
     try {
         message = JSON.parse(event.message);
     } catch (e) {
+        return;
+    }
+    if (!message || typeof message !== 'object') {
         return;
     }
 
@@ -89,14 +101,14 @@ const joinHost = (event, message) => {
         sendToClient(sessionId, {action: 'joinAck', error: hostPinError, errorType: 'wrongHostPin'});
         return;
     }
-    const game = fetchGame(event, toKey(message.gameId));
+    const game = fetchGame(event, toId(message.gameId));
     if (!game) {
         sendToClient(sessionId, {action: 'joinAck', error: 'Game not found'});
         return;
     }
 
     // a pin means the host is reconnecting to its running game
-    let pin = toKey(message.pin);
+    let pin = toPin(message.pin);
     if (!pin || !games.reconnectHost(pin, sessionId, game.id)) {
         pin = games.create(sessionId, game.id);
     }
@@ -110,16 +122,25 @@ const joinHost = (event, message) => {
  */
 const checkHostPin = (event, hostPin) => {
     const expected = event.data.hostPin;
-    if (!expected || String(hostPin ?? '').trim() === expected) {
+    if (!expected || sameText(String(hostPin ?? '').trim(), expected)) {
         return null;
     }
     return hostPin ? 'Wrong host PIN.' : 'Enter the host PIN.';
 };
 
+/** Compares in the same time however much of the text matches, so timing does not give a PIN away. */
+const sameText = (a, b) => {
+    let difference = a.length ^ b.length;
+    for (let i = 0; i < b.length; i++) {
+        difference |= (a.charCodeAt(i % (a.length || 1)) || 0) ^ b.charCodeAt(i);
+    }
+    return difference === 0;
+};
+
 const joinPlayer = (event, message) => {
     const sessionId = getId(event);
-    const pin = toKey(message.pin);
-    const nick = String(message.nick || '').trim().substring(0, 20);
+    const pin = toPin(message.pin);
+    const nick = nickLib.normalize(message.nick);
 
     if (!pin) {
         sendToClient(sessionId, {action: 'joinAck', error: 'Game pin is required', errorType: 'wrongPin'});
@@ -130,7 +151,7 @@ const joinPlayer = (event, message) => {
         return;
     }
 
-    const player = games.addPlayer(pin, sessionId, nick, toKey(message.reconnectId));
+    const player = games.addPlayer(pin, sessionId, nick, toId(message.reconnectId));
     if (player.error === 'removed') {
         sendToClient(sessionId, {action: 'joinAck', error: 'Removed from the game by the host', errorType: 'removed'});
         return;
@@ -206,7 +227,7 @@ const playerAnswer = (event, message) => {
 
 /** Forwards game-driving messages to everyone in the game, but only when they come from its host. */
 const fromHost = (event, message) => {
-    const pin = toKey(message.pin);
+    const pin = toPin(message.pin);
     if (!pin || games.getHost(pin) !== getId(event)) {
         return;
     }
@@ -241,7 +262,7 @@ const fromHost = (event, message) => {
 
 /** The host removes a player from the lobby, e.g. for an unfitting nick. */
 const removePlayer = (event, message) => {
-    const pin = toKey(message.pin);
+    const pin = toPin(message.pin);
     if (!pin || games.getHost(pin) !== getId(event)) {
         return;
     }
@@ -359,8 +380,20 @@ const sendToClient = (sessionId, message) => {
     }
 };
 
-/** Pins, game ids and session ids are always strings, whatever the client sent. */
-const toKey = (value) => (value === undefined || value === null || value === '' ? null : String(value));
+/** Pins, game ids and session ids are always strings; the client may send numbers, but nothing else. */
+const toKey = (value) => ((typeof value === 'string' && value !== '') || Number.isFinite(value) ? String(value) : null);
+
+/** A game PIN: five digits, or null. */
+const toPin = (value) => {
+    const pin = toKey(value);
+    return pin && PIN_PATTERN.test(pin) ? pin : null;
+};
+
+/** A session or content id the client sends back: an ordinary key, or null. */
+const toId = (value) => {
+    const id = toKey(value);
+    return id && id.length <= 100 ? id : null;
+};
 
 const toQuestionNumber = (value) => {
     const number = Number(value);

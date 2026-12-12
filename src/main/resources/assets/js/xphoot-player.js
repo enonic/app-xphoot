@@ -326,7 +326,7 @@ function handleQuestionEnded({correctAnswer, number = null, results}) {
             : format(t.player.timeUp, describeAnswer(correctAnswer));
     }
     $('.result-detail', panel).textContent = detail;
-    showStanding(panel, results?.[playerNick], results ? Object.keys(results).length : 0);
+    showStanding(panel, results && Object.hasOwn(results, playerNick) ? results[playerNick] : undefined, results ? Object.keys(results).length : 0);
     showPanel(panel);
 }
 

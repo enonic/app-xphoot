@@ -14,7 +14,9 @@ const fixtures = {
     site: {_id: 's1', _path: '/xphoot', type: 'portal:site', displayName: 'xpHoot'},
     siteConfig: {playerUrl: 'https://quiz.example.com/site'},
     content: {
-        img1: {_id: 'img1', x: {media: {imageInfo: {imageHeight: 900, imageWidth: 1600}}}},
+        i1: {_id: 'i1', type: 'media:image'},
+        a1: {_id: 'a1', type: 'media:audio'},
+        img1: {_id: 'img1', type: 'media:image', x: {media: {imageInfo: {imageHeight: 900, imageWidth: 1600}}}},
         g1: {
             _id: 'g1', _path: '/xphoot/sample-quizzes/nerd-quiz', type: 'com.enonic.app.xphoot:game', displayName: 'Nerd quiz',
             data: {

@@ -2,6 +2,7 @@
 // Entries expire on their own, so games that are never finished are cleaned up too.
 
 const gridLib = require('/lib/xp/grid');
+const nickLib = require('/lib/xphoot/nick');
 
 // pin -> {
 //   gameId,
@@ -74,7 +75,8 @@ exports.addPlayer = (pin, playerId, nick, previousId) => {
             return existing;
         }
         const ids = {...existing.ids, [nick]: playerId};
-        if (existing.nicks.includes(nick)) {
+        // also Alice when alice is in: they would look the same on the scoreboard
+        if (existing.nicks.includes(nick) || (!reconnect && existing.nicks.some((n) => nickLib.key(n) === nickLib.key(nick)))) {
             error = reconnect ? null : 'wrongNick';
             return error ? existing : {...existing, ids};
         }

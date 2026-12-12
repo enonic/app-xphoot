@@ -279,3 +279,50 @@ exports.testPauseAndResults = () => {
     out = msg('z-alice3', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'z-alice2'});
     ok(sent(out, 'z-alice3').find((m) => m.action === 'questEnd')?.results !== undefined, 'a phone back later gets the results', out);
 };
+
+exports.testUserInput = () => {
+    drain();
+    const nick = require('/lib/xphoot/nick.js');
+    ok(nick.normalize('  al​ice‮  ') === 'alice', 'zero-width and bidi characters are dropped');
+    ok(nick.normalize('a\tb\n c') === 'a b c', 'line breaks and tabs become single spaces');
+    ok(nick.normalize('Z̵̶̷̸o') === 'Z̵̶o', 'at most two combining marks on a letter');
+    ok(nick.normalize('\u{1F469}‍\u{1F680}') === '\u{1F469}‍\u{1F680}', 'joiner inside emoji kept');
+    ok(nick.normalize('‍x‍') === 'x', 'joiner at the ends dropped');
+    ok(nick.normalize('\u{1F600}'.repeat(30)) === '\u{1F600}'.repeat(20), 'at most 20 characters, emoji count once');
+    ok(nick.normalize('é') === 'é', 'composed form');
+    ok(nick.normalize(null) === '' && nick.normalize({}) === '[object Object]', 'anything becomes text');
+    ok(nick.key('Ａｌｉｃｅ') === nick.key('alice'), 'fullwidth and case are the same nick');
+
+    const pin = hostGame('u-host');
+    let out = msg('u1', {action: 'join', role: 'player', nick: 'alice', pin});
+    out = msg('u2', {action: 'join', role: 'player', nick: 'ALICE', pin});
+    ok(sent(out, 'u2')[0].errorType === 'wrongNick', 'a nick that looks the same is taken', out);
+    out = msg('u3', {action: 'join', role: 'player', nick: 'al​ice', pin});
+    ok(sent(out, 'u3')[0].errorType === 'wrongNick', 'so is one with a hidden character', out);
+    out = msg('u4', {action: 'join', role: 'player', nick: '​‮', pin});
+    ok(sent(out, 'u4')[0].errorType === 'wrongNick', 'nothing visible is no nick', out);
+    for (const [session, name] of [['u5', '__proto__'], ['u6', 'constructor'], ['u7', 'toString']]) {
+        out = msg(session, {action: 'join', role: 'player', nick: name, pin});
+        ok(sent(out, session)[0].nick === name, `"${name}" is a nick like any other`, out);
+    }
+    ok(gamesMap().get(pin).nicks.join() === 'alice,__proto__,constructor,toString', 'all joined', gamesMap().get(pin));
+
+    for (const bad of [' 1234', '123456', '12a45', '1e4', -1, true, {}, [pin]]) {
+        out = msg('u8', {action: 'join', role: 'player', nick: 'zed', pin: bad});
+        ok(sent(out, 'u8')[0].errorType === 'wrongPin', `pin ${JSON.stringify(bad)} is refused`, out);
+    }
+
+    const raw = (session, message) => {
+        hub.webSocketEvent({type: 'message', session: {id: session}, data: WS_DATA, message});
+        return drain();
+    };
+    ok(raw('u9', 'not json').length === 0 && raw('u9', 'null').length === 0 && raw('u9', '"join"').length === 0,
+        'messages that are no objects are ignored');
+    const huge = JSON.stringify({action: 'join', role: 'player', nick: 'big', pin, pad: 'x'.repeat(70000)});
+    ok(raw('u9', huge).length === 0, 'oversized messages are ignored');
+
+    msg('u-host', {action: 'questBegin', pin, number: 1, question: {question: 'Q', red: 'A', blue: 'B'}});
+    out = msg('u-host', {action: 'quizEnd', pin, scores: JSON.parse('{"__proto__": 5, "constructor": 3, "alice": 1, "mallory": 9}')});
+    const end = grouped(out).map((e) => e.msg).find((m) => m.action === 'quizEnd');
+    ok(end && Object.keys(end.scores).join() === '__proto__,constructor,alice', 'odd nicks keep their scores; strangers do not', end);
+};
