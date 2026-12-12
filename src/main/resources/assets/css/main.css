@@ -2,6 +2,11 @@
     box-sizing: border-box;
 }
 
+/* Elements are shown and hidden with the hidden attribute; no component style may override it */
+[hidden] {
+    display: none !important;
+}
+
 html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;

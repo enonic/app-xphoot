@@ -29,6 +29,11 @@
     box-sizing: border-box;
 }
 
+/* Elements are shown and hidden with the hidden attribute; no component style may override it */
+[hidden] {
+    display: none !important;
+}
+
 html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
@@ -78,8 +83,7 @@ p {
     border: 0;
 }
 
-svg[hidden] {
-    display: block !important;
+.shape-defs {
     position: absolute;
     width: 0;
     height: 0;
@@ -365,10 +369,6 @@ button {
 .change-answer:focus-visible {
     outline: 3px solid var(--ink);
     outline-offset: 2px;
-}
-
-.change-answer[hidden] {
-    display: none;
 }
 
 /* Results */

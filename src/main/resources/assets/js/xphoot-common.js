@@ -3,13 +3,12 @@
 export const $ = (selector, root = document) => root.querySelector(selector);
 export const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
-/** Shows an element by removing the inline display override, falling back to the stylesheet. */
 export const show = (el) => {
-    el.style.display = '';
+    el.hidden = false;
 };
 
 export const hide = (el) => {
-    el.style.display = 'none';
+    el.hidden = true;
 };
 
 /** Hides all the given panels except the one to show. */

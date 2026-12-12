@@ -33,11 +33,11 @@
 
 </div>
 
-<div id="joinPanel" style="display: none;">
+<div id="joinPanel" hidden>
     <div id="joinPin">
         <div id="joinPinUrl">Join at <span data-th-text="${joinUrl}">&lt; xpHoot URL&gt;</span></div>
         <div id="joinPinPin">Game PIN: <span id="pin">12345</span></div>
-        <figure id="joinQr" style="display: none;">
+        <figure id="joinQr" hidden>
             <img alt="QR code linking to the game"/>
             <figcaption>Scan to join</figcaption>
         </figure>
@@ -47,7 +47,7 @@
             <div id="joinStart">Waiting for Players<span class="one">.</span><span class="two">.</span><span class="three">.</span>​</div>
         </div>
 
-        <div id="joinPlayersHeader" style="display: none;">
+        <div id="joinPlayersHeader" hidden>
             <span id="joinPlayersTitle">Waiting for players</span>
         </div>
 
@@ -55,19 +55,19 @@
     </div>
 </div>
 
-<div id="questionPanel" style="display: none;">
+<div id="questionPanel" hidden>
     <div id="progressbar"></div>
 
     <div id="questionHeader">
         <h1 id="questionText"></h1>
-        <img id="questionImage" alt="" style="display:none;"/>
-        <div class="pieContainer" style="display: none;">
+        <img id="questionImage" alt="" hidden/>
+        <div class="pieContainer" hidden>
             <div class="pieID pie"></div>
             <ul class="pieID legend"></ul>
         </div>
 
         <div id="questionBottom">
-            <div class="answerCount" style="display: none;">
+            <div class="answerCount" hidden>
                 <span>0</span>
             </div>
         </div>
@@ -93,7 +93,7 @@
     </div>
 </div>
 
-<div id="scoresPanel" style="display: none;">
+<div id="scoresPanel" hidden>
     <div id="scoresHeader">
         <h1 class="scoresHeaderText">Scoreboard</h1>
     </div>

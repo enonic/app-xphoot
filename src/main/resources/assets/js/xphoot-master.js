@@ -85,7 +85,7 @@ function handlePlayerJoined(nick) {
 
     const count = players.length;
     $('#joinPlayersTitle').textContent = `${count} player${count > 1 ? 's' : ''} joined`;
-    $('#joinPlayersHeader').style.display = 'flex';
+    show($('#joinPlayersHeader'));
 
     const joinStart = $('#joinStart');
     joinStart.textContent = 'Go!';
@@ -230,7 +230,7 @@ function displayAnswerGrid(question) {
 
     for (const color of COLORS) {
         const el = answerEls[color];
-        el.style.display = question[color] ? '' : 'none';
+        el.hidden = !question[color];
         el.querySelector('span').textContent = question[color] || '';
         fadeOpacity(el, 1, 200);
     }

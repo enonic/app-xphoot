@@ -5,6 +5,11 @@
     font-style: normal;
 }
 
+/* Elements are shown and hidden with the hidden attribute; no component style may override it */
+[hidden] {
+    display: none !important;
+}
+
 html {
     height: 100%;
     background-color: #fff;

@@ -301,7 +301,7 @@ function layOutAnswerGrid() {
     answerGrid.classList.add(`answer-grid-${layout}`);
 
     for (const color of COLORS) {
-        answerEls[color].style.display = currentQuestion[color] ? '' : 'none';
+        answerEls[color].hidden = !currentQuestion[color];
     }
 }
 

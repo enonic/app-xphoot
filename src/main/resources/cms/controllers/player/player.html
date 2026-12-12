@@ -11,7 +11,7 @@
 <body class="playerview" data-th-data-config="${config}">
 
 <!-- Shapes used on the answer buttons, so colour is never the only cue -->
-<svg xmlns="http://www.w3.org/2000/svg" hidden="hidden">
+<svg xmlns="http://www.w3.org/2000/svg" class="shape-defs" aria-hidden="true">
     <symbol id="shape-red" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42"/></symbol>
     <symbol id="shape-blue" viewBox="0 0 100 100"><rect x="12" y="12" width="76" height="76"/></symbol>
     <symbol id="shape-green" viewBox="0 0 100 100"><polygon points="50,8 94,88 6,88"/></symbol>
@@ -21,7 +21,7 @@
 <p id="connection" class="connection" role="status" aria-live="polite"></p>
 
 <main>
-    <section id="joinPanel" class="panel join" aria-labelledby="joinTitle" style="display: none;">
+    <section id="joinPanel" class="panel join" aria-labelledby="joinTitle" hidden>
         <img class="logo" alt="" data-th-src="${assets.logo}"/>
         <h1 id="joinTitle" class="visually-hidden" tabindex="-1">Join an xpHoot game</h1>
 
@@ -43,16 +43,16 @@
         </form>
     </section>
 
-    <section id="readyPanel" class="panel status" aria-labelledby="readyTitle" style="display: none;">
+    <section id="readyPanel" class="panel status" aria-labelledby="readyTitle" hidden>
         <h1 id="readyTitle" tabindex="-1">You're in, <span id="readyNick"></span>!</h1>
         <p id="readyText">Watch the big screen. The first question is coming up.</p>
     </section>
 
-    <section id="questStartPanel" class="panel question" aria-labelledby="questionText" style="display: none;">
+    <section id="questStartPanel" class="panel question" aria-labelledby="questionText" hidden>
         <header class="question-header">
             <h1 id="questionText" tabindex="-1"></h1>
             <p id="answerStatus" class="answer-status" aria-live="polite"></p>
-            <button type="button" id="changeAnswer" class="change-answer" hidden="hidden">Change answer</button>
+            <button type="button" id="changeAnswer" class="change-answer" hidden>Change answer</button>
         </header>
         <div id="answer-grid" class="answer-grid answer-grid-4" role="group" aria-labelledby="questionText">
             <button type="button" id="answerRed" class="answer answerRed" data-color="red">
@@ -78,19 +78,19 @@
         </div>
     </section>
 
-    <section id="correctAnswerPanel" class="panel result correct" aria-labelledby="correctTitle" style="display: none;">
+    <section id="correctAnswerPanel" class="panel result correct" aria-labelledby="correctTitle" hidden>
         <span class="result-icon" aria-hidden="true">✓</span>
         <h1 id="correctTitle" tabindex="-1">Correct!</h1>
         <p class="result-detail"></p>
     </section>
 
-    <section id="wrongAnswerPanel" class="panel result wrong" aria-labelledby="wrongTitle" style="display: none;">
+    <section id="wrongAnswerPanel" class="panel result wrong" aria-labelledby="wrongTitle" hidden>
         <span class="result-icon" aria-hidden="true">✗</span>
         <h1 id="wrongTitle" tabindex="-1">Wrong!</h1>
         <p class="result-detail"></p>
     </section>
 
-    <section id="quizEndPanel" class="panel status" aria-labelledby="quizResultText" style="display: none;">
+    <section id="quizEndPanel" class="panel status" aria-labelledby="quizResultText" hidden>
         <h1 id="quizResultText" tabindex="-1">Game over!</h1>
         <p id="playerPos" class="place"></p>
         <p id="playerScore"></p>
