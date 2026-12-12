@@ -1125,6 +1125,10 @@ function loadGames() {
     select.addEventListener('change', (e) => {
         e.preventDefault();
         if (select.value) {
+            // the address now hosts this game: to bookmark or pass on
+            const url = new URL(location.href);
+            url.searchParams.set('game', select.value);
+            history.replaceState(null, '', url);
             sendJoin(select.value);
         }
     });

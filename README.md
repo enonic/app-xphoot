@@ -47,6 +47,12 @@ quizzes, and publishes them. In a local XP, the site is at http://localhost:8080
 In Content Studio, the preview of a quiz is the host screen with that quiz picked: press **Start game** to try
 it out, also before it is published.
 
+To host a given quiz, select it in Content Studio and open the **Host** panel on the right: it has the link
+that opens the host screen with the quiz picked. The host screen's address also changes to that link when a
+quiz is picked, so it can be bookmarked.
+
+A reloaded host screen goes on with its game, and the browser asks before leaving a running game.
+
 ### During a game
 
 The host screen has buttons, and keys, to control the game:

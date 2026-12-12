@@ -165,3 +165,27 @@ exports.testContentSecurityPolicy = () => {
     ok(take() === '', 'the manifest is no page');
     state.portalContent = null;
 };
+
+exports.testHostLinkPanel = () => {
+    const panel = (params, headers = {}) => require('/admin/extensions/host/host.js').get({params, headers});
+    const res = panel({contentId: 'g1', repository: 'com.enonic.cms.xphoot', branch: 'draft'});
+    ok(res.contentType === 'text/html' && res.body.includes('href="https://quiz.example.com/site/host?game=g1"')
+        && res.body.includes('Host this quiz'), 'a quiz gets the link that hosts it, on the public site address', res.body);
+    ok(!res.body.includes('Publish the quiz first'), 'a published quiz needs nothing more', res.body);
+
+    const saved = fixtures.siteConfig;
+    fixtures.siteConfig = {};
+    try {
+        const local = panel({contentId: 'g1', repository: 'com.enonic.cms.xphoot'}, {'Accept-Language': 'nb'});
+        ok(local.body.includes('href="/site/xphoot/master/xphoot/host?game=g1"') && local.body.includes('Start denne quizen'),
+            'without a public address, the link is on this server; in Norwegian', local.body);
+    } finally {
+        fixtures.siteConfig = saved;
+    }
+
+    for (const params of [{contentId: 'notagame', repository: 'com.enonic.cms.xphoot'}, {}, {contentId: 'g1', repository: 'system-repo'}]) {
+        const other = panel(params);
+        ok(other.body.includes('Select a quiz') && !other.body.includes('href'), 'other content gets no link', [params, other.body]);
+    }
+    drain();
+};

@@ -30,6 +30,7 @@ const reload = async (host) => {
 test('a reload in the lobby keeps the players, also those who joined meanwhile', async ({browser}) => {
     const {host, server} = await startGame(await browser.newContext());
     await host.click('#pin'); // the browser asks before leaving only after the page was used
+    expect(new URL(host.url()).searchParams.get('game'), 'the address hosts the picked game').toBe('g1');
 
     const {join, prompts} = await reload(host);
     expect(prompts, 'the browser asks before leaving a game').toEqual(['beforeunload']);
