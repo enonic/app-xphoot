@@ -1,14 +1,12 @@
-var portalLib = require('/lib/xp/portal');
-var http = require('/lib/xphoot/http');
+const portalLib = require('/lib/xp/portal');
+const http = require('/lib/xphoot/http');
 
 /**
  * URL of a question's image (imageId) or audio file (audioId).
  */
-exports.get = function (req) {
-    var imageId = req.params.imageId;
-    var audioId = req.params.audioId;
-    var url;
-
+exports.get = (req) => {
+    const {imageId, audioId} = req.params;
+    let url;
     if (imageId) {
         url = portalLib.imageUrl({id: imageId, scale: 'width(1024)'});
     } else if (audioId) {
@@ -20,8 +18,6 @@ exports.get = function (req) {
     return {
         contentType: 'application/json',
         headers: http.NO_CACHE,
-        body: {
-            url: url
-        }
+        body: {url}
     };
 };

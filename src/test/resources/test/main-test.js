@@ -1,6 +1,6 @@
-var t = require('/lib/xp/testing');
+const t = require('/lib/xp/testing');
 
-var calls = {
+const calls = {
     projectGet: 0,
     projectCreate: 0,
     importNodes: 0,
@@ -9,42 +9,34 @@ var calls = {
 };
 
 t.mock('/lib/xp/cluster.js', {
-    isLeader: function () {
-        return true;
-    }
+    isLeader: () => true
 });
 
 t.mock('/lib/xp/context.js', {
-    run: function (params, callback) {
-        return callback();
-    },
-    get: function () {
-        return {
-            authInfo: {
-                user: {
-                    key: 'user:system:su'
-                }
+    run: (params, callback) => callback(),
+    get: () => ({
+        authInfo: {
+            user: {
+                key: 'user:system:su'
             }
-        };
-    }
+        }
+    })
 });
 
 t.mock('/lib/xp/project.js', {
-    get: function () {
+    get: () => {
         calls.projectGet++;
         return null;
     },
-    create: function (params) {
+    create: ({id}) => {
         calls.projectCreate++;
-        calls.createdId = params.id;
-        return {
-            id: params.id
-        };
+        calls.createdId = id;
+        return {id};
     }
 });
 
 t.mock('/lib/xp/export.js', {
-    importNodes: function () {
+    importNodes: () => {
         calls.importNodes++;
         return {
             importErrors: []
@@ -53,7 +45,7 @@ t.mock('/lib/xp/export.js', {
 });
 
 t.mock('/lib/xp/content.js', {
-    publish: function () {
+    publish: () => {
         calls.publish++;
         return {
             failedContents: [],
@@ -64,7 +56,7 @@ t.mock('/lib/xp/content.js', {
 
 require('/main.js');
 
-exports.testInitImportsContentWhenProjectMissing = function () {
+exports.testInitImportsContentWhenProjectMissing = () => {
     t.assertEquals(1, calls.projectGet, 'getProject should be called once');
     t.assertEquals(1, calls.projectCreate, 'createProject should be called once');
     t.assertEquals('xphoot', calls.createdId, 'created project id');

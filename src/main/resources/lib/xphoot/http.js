@@ -8,9 +8,7 @@
 exports.NO_CACHE = {'Cache-Control': 'private, no-cache'};
 
 /** An error response: never stored, so a fixed request works on the next try. */
-exports.error = function (status) {
-    return {
-        status: status,
-        headers: {'Cache-Control': 'no-store'}
-    };
-};
+exports.error = (status) => ({
+    status,
+    headers: {'Cache-Control': 'no-store'}
+});

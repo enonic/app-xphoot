@@ -1,14 +1,14 @@
-var portalLib = require('/lib/xp/portal');
-var thymeleafLib = require('/lib/thymeleaf');
-var assets = require('/lib/xphoot/assets');
-var http = require('/lib/xphoot/http');
-var pwa = require('/lib/xphoot/pwa');
+const portalLib = require('/lib/xp/portal');
+const thymeleafLib = require('/lib/thymeleaf');
+const assets = require('/lib/xphoot/assets');
+const http = require('/lib/xphoot/http');
+const pwa = require('/lib/xphoot/pwa');
 
-var view = resolve('default.html');
+const view = resolve('default.html');
 
 /** The site's front page: join a game, or host one. */
-exports.get = function () {
-    var sitePath = portalLib.getSite()._path;
+exports.get = () => {
+    const sitePath = portalLib.getSite()._path;
 
     // never cached: a reload must get the asset URLs of the current build
     return {
@@ -16,8 +16,8 @@ exports.get = function () {
         headers: http.NO_CACHE,
         body: thymeleafLib.render(view, {
             pwa: pwa.pageModel(),
-            hostUrl: portalLib.pageUrl({path: sitePath + '/host'}),
-            playerUrl: portalLib.pageUrl({path: sitePath + '/player'}),
+            hostUrl: portalLib.pageUrl({path: `${sitePath}/host`}),
+            playerUrl: portalLib.pageUrl({path: `${sitePath}/player`}),
             assets: assets.assetUrls({
                 css: 'css/main.css',
                 logo: 'img/logo.svg',

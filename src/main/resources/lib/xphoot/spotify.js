@@ -1,8 +1,8 @@
-var httpClient = require('/lib/http-client');
-var cacheLib = require('/lib/cache');
+const httpClient = require('/lib/http-client');
+const cacheLib = require('/lib/cache');
 
 // Spotify access tokens per client id. Tokens are valid for an hour.
-var tokenCache = cacheLib.newCache({
+const tokenCache = cacheLib.newCache({
     size: 10,
     expire: 50 * 60
 });
@@ -13,40 +13,33 @@ var tokenCache = cacheLib.newCache({
  * configured or a request fails.
  */
 
-function isConfigured(siteConfig) {
-    return !!(siteConfig && siteConfig.spotifyClientId && siteConfig.spotifyClientSecret);
-}
+const isConfigured = (siteConfig) => !!(siteConfig?.spotifyClientId && siteConfig.spotifyClientSecret);
 
 /** A track by id (https://developer.spotify.com/documentation/web-api/reference/get-track). */
-function getTrack(siteConfig, id) {
-    return request(siteConfig, 'https://api.spotify.com/v1/tracks/' + encodeURIComponent(id), {});
-}
+const getTrack = (siteConfig, id) => request(siteConfig, `https://api.spotify.com/v1/tracks/${encodeURIComponent(id)}`, {});
 
 /** Searches tracks; returns Spotify's paging object for tracks, or null. */
-function searchTracks(siteConfig, text, start, count) {
-    var result = request(siteConfig, 'https://api.spotify.com/v1/search', {
-        q: text,
-        type: 'track',
-        limit: String(count),
-        offset: String(start)
-    });
-    return result && result.tracks;
-}
+const searchTracks = (siteConfig, text, start, count) => request(siteConfig, 'https://api.spotify.com/v1/search', {
+    q: text,
+    type: 'track',
+    limit: String(count),
+    offset: String(start)
+})?.tracks ?? null;
 
-function request(siteConfig, url, params) {
-    var token = getToken(siteConfig);
+const request = (siteConfig, url, params) => {
+    const token = getToken(siteConfig);
     if (!token) {
         return null;
     }
     try {
-        var response = httpClient.request({
-            url: url,
+        const response = httpClient.request({
+            url,
             method: 'GET',
             connectTimeout: 5000,
             readTimeout: 10000,
-            params: params,
+            params,
             headers: {
-                Authorization: 'Bearer ' + token
+                Authorization: `Bearer ${token}`
             }
         });
         if (response.status === 200) {
@@ -55,30 +48,28 @@ function request(siteConfig, url, params) {
         if (response.status === 401) {
             tokenCache.remove(siteConfig.spotifyClientId);
         }
-        log.warning('Spotify request failed with status ' + response.status + ': ' + url);
+        log.warning(`Spotify request failed with status ${response.status}: ${url}`);
     } catch (e) {
-        log.error('Spotify request failed: ' + url + ': ' + e.message);
+        log.error(`Spotify request failed: ${url}: ${e.message}`);
     }
     return null;
-}
+};
 
-function getToken(siteConfig) {
+const getToken = (siteConfig) => {
     if (!isConfigured(siteConfig)) {
         return null;
     }
-    var clientId = siteConfig.spotifyClientId;
-    var token = tokenCache.get(clientId, function () {
-        return requestToken(clientId, siteConfig.spotifyClientSecret) || '';
-    });
+    const {spotifyClientId: clientId, spotifyClientSecret: clientSecret} = siteConfig;
+    const token = tokenCache.get(clientId, () => requestToken(clientId, clientSecret) || '');
     if (!token) {
         tokenCache.remove(clientId); // don't cache failures
     }
     return token || null;
-}
+};
 
-function requestToken(clientId, clientSecret) {
+const requestToken = (clientId, clientSecret) => {
     try {
-        var response = httpClient.request({
+        const response = httpClient.request({
             url: 'https://accounts.spotify.com/api/token',
             method: 'POST',
             contentType: 'application/x-www-form-urlencoded',
@@ -96,12 +87,12 @@ function requestToken(clientId, clientSecret) {
         if (response.status === 200) {
             return JSON.parse(response.body).access_token;
         }
-        log.warning('Could not obtain a Spotify token, status ' + response.status);
+        log.warning(`Could not obtain a Spotify token, status ${response.status}`);
     } catch (e) {
-        log.error('Could not obtain a Spotify token: ' + e.message);
+        log.error(`Could not obtain a Spotify token: ${e.message}`);
     }
     return null;
-}
+};
 
 exports.isConfigured = isConfigured;
 exports.getTrack = getTrack;

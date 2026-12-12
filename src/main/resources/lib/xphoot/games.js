@@ -1,7 +1,7 @@
 // Running games, kept in lib-grid shared maps: visible to every script context and cluster node.
 // Entries expire on their own, so games that are never finished are cleaned up too.
 
-var gridLib = require('/lib/xp/grid');
+const gridLib = require('/lib/xp/grid');
 
 // pin -> {
 //   gameId,
@@ -10,40 +10,38 @@ var gridLib = require('/lib/xp/grid');
 //   current: {number, question, startedAt, correctAnswer (null while open)} or null,
 //   ended: true and scores: {nick: score} once the quiz is over
 // }
-var games = gridLib.getMap(app.name + '.games');
+const games = gridLib.getMap(`${app.name}.games`);
 // websocket session id -> {pin, host: true} or {pin, nick}
-var sessions = gridLib.getMap(app.name + '.sessions');
+const sessions = gridLib.getMap(`${app.name}.sessions`);
 
 // Longest a game can sit idle; every change refreshes it
-var TTL_SECONDS = 6 * 60 * 60;
+const TTL_SECONDS = 6 * 60 * 60;
 // How long the final scores stay available to players who reconnect
-var ENDED_TTL_SECONDS = 10 * 60;
+const ENDED_TTL_SECONDS = 10 * 60;
 
 /** Starts a game on a new pin for the host session and returns the pin. */
-exports.create = function (hostId, gameId) {
-    var pin, game;
+exports.create = (hostId, gameId) => {
+    let pin, game;
     do {
         pin = String(Math.floor(Math.random() * 90000) + 10000);
-        game = modifyGame(pin, function (existing) {
-            return existing || {gameId: gameId, host: hostId, nicks: [], current: null};
-        });
+        game = modifyGame(pin, (existing) => existing || {gameId, host: hostId, nicks: [], current: null});
     } while (game.host !== hostId);
-    setSession(hostId, {pin: pin, host: true});
+    setSession(hostId, {pin, host: true});
     return pin;
 };
 
 /** Lets a host take over its running game again, e.g. after a reload. Returns false if the game is gone. */
-exports.reconnectHost = function (pin, hostId, gameId) {
-    var game = modifyGame(pin, function (existing) {
+exports.reconnectHost = (pin, hostId, gameId) => {
+    const game = modifyGame(pin, (existing) => {
         if (!existing || existing.ended || existing.gameId !== gameId) {
             return existing;
         }
-        return copy(existing, {host: hostId});
+        return {...existing, host: hostId};
     });
-    if (!game || game.host !== hostId) {
+    if (game?.host !== hostId) {
         return false;
     }
-    setSession(hostId, {pin: pin, host: true});
+    setSession(hostId, {pin, host: true});
     return true;
 };
 
@@ -51,15 +49,15 @@ exports.reconnectHost = function (pin, hostId, gameId) {
  * Adds a player to a game. A player rejoining with its previous session keeps its nick,
  * also after the game has ended. Returns {nick, reconnect, game} or {error: 'wrongPin' | 'wrongNick'}.
  */
-exports.addPlayer = function (pin, playerId, nick, previousId) {
-    var previous = previousId ? sessions.get(previousId) : null;
-    var reconnect = !!(previous && previous.pin === pin && previous.nick);
+exports.addPlayer = (pin, playerId, nick, previousId) => {
+    const previous = previousId ? sessions.get(previousId) : null;
+    const reconnect = !!(previous?.pin === pin && previous.nick);
     if (reconnect) {
         nick = previous.nick;
     }
 
-    var error = null;
-    var game = modifyGame(pin, function (existing) {
+    let error = null;
+    const game = modifyGame(pin, (existing) => {
         error = null;
         if (!existing) {
             error = 'wrongPin';
@@ -69,63 +67,58 @@ exports.addPlayer = function (pin, playerId, nick, previousId) {
             error = reconnect ? null : 'wrongPin';
             return existing;
         }
-        if (existing.nicks.indexOf(nick) !== -1) {
+        if (existing.nicks.includes(nick)) {
             error = reconnect ? null : 'wrongNick';
             return existing;
         }
-        return copy(existing, {nicks: existing.nicks.concat([nick])});
+        return {...existing, nicks: [...existing.nicks, nick]};
     });
 
     if (error) {
-        return {error: error};
+        return {error};
     }
     if (reconnect) {
         sessions.delete(previousId);
     }
-    setSession(playerId, {pin: pin, nick: nick});
-    return {nick: nick, reconnect: reconnect, game: game};
+    setSession(playerId, {pin, nick});
+    return {nick, reconnect, game};
 };
 
 /** Session id of the game's host, or null while it is away or the game has ended. */
-exports.getHost = function (pin) {
-    var game = games.get(pin);
-    return game && !game.ended && game.host || null;
+exports.getHost = (pin) => {
+    const game = games.get(pin);
+    return (game && !game.ended && game.host) || null;
 };
 
 /** Nicks of everyone who joined the game, also players who left. */
-exports.getNicks = function (pin) {
-    var game = games.get(pin);
-    return game ? game.nicks : [];
-};
+exports.getNicks = (pin) => games.get(pin)?.nicks ?? [];
 
 /**
  * Remembers the question being asked, so players who (re)connect late still get it. The host numbers
  * its questions; without a number the next one is used. Returns the question, numbered.
  */
-exports.beginQuestion = function (pin, question, number) {
-    var game = modifyGame(pin, function (existing) {
-        if (!existing || existing.ended) {
-            return existing;
+exports.beginQuestion = (pin, question, number) => modifyGame(pin, (existing) => {
+    if (!existing || existing.ended) {
+        return existing;
+    }
+    return {
+        ...existing,
+        current: {
+            number: number || (existing.current?.number ?? 0) + 1,
+            question,
+            startedAt: Date.now(),
+            correctAnswer: null
         }
-        return copy(existing, {
-            current: {
-                number: number || (existing.current ? existing.current.number : 0) + 1,
-                question: question,
-                startedAt: Date.now(),
-                correctAnswer: null
-            }
-        });
-    });
-    return game && game.current;
-};
+    };
+})?.current;
 
 /**
  * Where an answer from a player session goes: {pin, nick, host, current} while its game has an open
  * question and its host is connected, otherwise null.
  */
-exports.openQuestionFor = function (sessionId) {
-    var session = sessions.get(sessionId);
-    var game = session && session.nick ? games.get(session.pin) : null;
+exports.openQuestionFor = (sessionId) => {
+    const session = sessions.get(sessionId);
+    const game = session?.nick ? games.get(session.pin) : null;
     if (!game || game.ended || !game.host || !game.current || game.current.correctAnswer !== null) {
         return null;
     }
@@ -133,28 +126,25 @@ exports.openQuestionFor = function (sessionId) {
 };
 
 /** Closes the current question. Returns it, with its correct answer. */
-exports.endQuestion = function (pin, correctAnswer) {
-    var game = modifyGame(pin, function (existing) {
-        if (!existing || existing.ended || !existing.current) {
-            return existing;
-        }
-        return copy(existing, {current: copy(existing.current, {correctAnswer: correctAnswer})});
-    });
-    return game && game.current;
-};
+exports.endQuestion = (pin, correctAnswer) => modifyGame(pin, (existing) => {
+    if (!existing || existing.ended || !existing.current) {
+        return existing;
+    }
+    return {...existing, current: {...existing.current, correctAnswer}};
+})?.current;
 
 /**
  * Ends the game; its final scores stay available a while for players who reconnect.
  * Returns its game id the first time, null if it had already ended.
  */
-exports.end = function (pin, scores) {
-    var gameId = null;
-    modifyGame(pin, function (existing) {
+exports.end = (pin, scores) => {
+    let gameId = null;
+    modifyGame(pin, (existing) => {
         gameId = existing && !existing.ended ? existing.gameId : null;
         if (!gameId) {
             return existing;
         }
-        return copy(existing, {host: null, current: null, ended: true, scores: scores});
+        return {...existing, host: null, current: null, ended: true, scores};
     }, ENDED_TTL_SECONDS);
     return gameId;
 };
@@ -163,18 +153,18 @@ exports.end = function (pin, scores) {
  * Forgets a closed websocket session. A host's game keeps running so it can reconnect;
  * players stay registered so they can rejoin with their nick. Returns the session's pin.
  */
-exports.leave = function (sessionId) {
-    var session = sessions.get(sessionId);
+exports.leave = (sessionId) => {
+    const session = sessions.get(sessionId);
     if (!session) {
         return null;
     }
     if (session.host) {
         sessions.delete(sessionId);
-        modifyGame(session.pin, function (existing) {
+        modifyGame(session.pin, (existing) => {
             if (!existing || existing.ended || existing.host !== sessionId) {
                 return existing;
             }
-            return copy(existing, {host: null});
+            return {...existing, host: null};
         });
     }
     return session.pin;
@@ -182,25 +172,10 @@ exports.leave = function (sessionId) {
 
 // Shared values must not be changed in place: modifiers always return new objects.
 // An ended game keeps its short expiry when it is touched again.
-function modifyGame(pin, func, ttlSeconds) {
-    if (!ttlSeconds) {
-        var game = games.get(pin);
-        ttlSeconds = game && game.ended ? ENDED_TTL_SECONDS : TTL_SECONDS;
-    }
-    return games.modify({key: pin, func: func, ttlSeconds: ttlSeconds});
-}
+const modifyGame = (pin, func, ttlSeconds) => games.modify({
+    key: pin,
+    func,
+    ttlSeconds: ttlSeconds || (games.get(pin)?.ended ? ENDED_TTL_SECONDS : TTL_SECONDS)
+});
 
-function copy(object, changes) {
-    var result = {};
-    Object.keys(object).forEach(function (key) {
-        result[key] = object[key];
-    });
-    Object.keys(changes).forEach(function (key) {
-        result[key] = changes[key];
-    });
-    return result;
-}
-
-function setSession(sessionId, value) {
-    sessions.set({key: sessionId, value: value, ttlSeconds: TTL_SECONDS});
-}
+const setSession = (sessionId, value) => sessions.set({key: sessionId, value, ttlSeconds: TTL_SECONDS});

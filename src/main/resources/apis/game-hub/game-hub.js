@@ -1,47 +1,47 @@
-var webSocketLib = require('/lib/xp/websocket');
-var contentLib = require('/lib/xp/content');
-var contextLib = require('/lib/xp/context');
-var games = require('/lib/xphoot/games');
-var http = require('/lib/xphoot/http');
-var siteLib = require('/lib/xphoot/site');
+const webSocketLib = require('/lib/xp/websocket');
+const contentLib = require('/lib/xp/content');
+const contextLib = require('/lib/xp/context');
+const games = require('/lib/xphoot/games');
+const http = require('/lib/xphoot/http');
+const siteLib = require('/lib/xphoot/site');
 
 // Messages the host sends to drive the game; forwarded to everyone in the game
-var HOST_ACTIONS = ['questBegin', 'questEnd', 'showScores', 'quizEnd'];
+const HOST_ACTIONS = ['questBegin', 'questEnd', 'showScores', 'quizEnd'];
 
-var ANSWERS = ['red', 'blue', 'green', 'yellow'];
+const ANSWERS = ['red', 'blue', 'green', 'yellow'];
 
 // Highest score a player can get for one question (see calculateScore in xphoot-host.js)
-var MAX_QUESTION_SCORE = 1000;
+const MAX_QUESTION_SCORE = 1000;
 
 // How much less time than the server measured a player may report for an answer:
 // the question reaches phones a little after it starts on the server
-var LATENCY_ALLOWANCE_MS = 3000;
+const LATENCY_ALLOWANCE_MS = 3000;
 
 /**
  * Opens the game websocket. The repository and branch of the request (the site's project) are kept
  * with the connection, since websocket events run without a request context, and so is the site's
  * host PIN. The data stays on the server.
  */
-exports.get = function (req) {
+exports.get = (req) => {
     if (!req.webSocket) {
         return http.error(404);
     }
 
-    var context = contextLib.get();
-    var siteConfig = siteLib.getSiteConfig() || {};
+    const {repository, branch} = contextLib.get();
+    const hostPin = siteLib.getSiteConfig()?.hostPin;
     return {
         webSocket: {
             data: {
-                repository: context.repository,
-                branch: context.branch,
-                hostPin: siteConfig.hostPin ? String(siteConfig.hostPin).trim() : ''
+                repository,
+                branch,
+                hostPin: hostPin ? String(hostPin).trim() : ''
             },
             subProtocols: ['game']
         }
     };
 };
 
-exports.webSocketEvent = function (event) {
+exports.webSocketEvent = (event) => {
     if (event.type === 'message') {
         handleMessage(event);
     } else if (event.type === 'close') {
@@ -49,8 +49,8 @@ exports.webSocketEvent = function (event) {
     }
 };
 
-function handleMessage(event) {
-    var message;
+const handleMessage = (event) => {
+    let message;
     try {
         message = JSON.parse(event.message);
     } catch (e) {
@@ -73,53 +73,50 @@ function handleMessage(event) {
         sendToClient(getId(event), {action: 'pong'});
         return;
     default:
-        if (HOST_ACTIONS.indexOf(message.action) !== -1) {
+        if (HOST_ACTIONS.includes(message.action)) {
             fromHost(event, message);
         }
     }
-}
+};
 
-function joinHost(event, message) {
-    var sessionId = getId(event);
-    var hostPinError = checkHostPin(event, message.hostPin);
+const joinHost = (event, message) => {
+    const sessionId = getId(event);
+    const hostPinError = checkHostPin(event, message.hostPin);
     if (hostPinError) {
         sendToClient(sessionId, {action: 'joinAck', error: hostPinError, errorType: 'wrongHostPin'});
         return;
     }
-    var game = fetchGame(event, toKey(message.gameId));
+    const game = fetchGame(event, toKey(message.gameId));
     if (!game) {
         sendToClient(sessionId, {action: 'joinAck', error: 'Game not found'});
         return;
     }
 
     // a pin means the host is reconnecting to its running game
-    var pin = toKey(message.pin);
+    let pin = toKey(message.pin);
     if (!pin || !games.reconnectHost(pin, sessionId, game.id)) {
         pin = games.create(sessionId, game.id);
     }
     webSocketLib.addToGroup(pin, sessionId);
-    sendToClient(sessionId, {action: 'joinAck', pin: pin, game: game});
-}
+    sendToClient(sessionId, {action: 'joinAck', pin, game});
+};
 
 /**
  * Hosts see every answer, so when the site has a host PIN, every host join needs it, also the rejoin
  * after a lost connection. Returns an error message, or null when the host may join.
  */
-function checkHostPin(event, hostPin) {
-    var expected = event.data.hostPin;
-    if (!expected) {
-        return null;
-    }
-    if (String(hostPin || '').trim() === expected) {
+const checkHostPin = (event, hostPin) => {
+    const expected = event.data.hostPin;
+    if (!expected || String(hostPin ?? '').trim() === expected) {
         return null;
     }
     return hostPin ? 'Wrong host PIN.' : 'Enter the host PIN.';
-}
+};
 
-function joinPlayer(event, message) {
-    var sessionId = getId(event);
-    var pin = toKey(message.pin);
-    var nick = String(message.nick || '').trim().substring(0, 20);
+const joinPlayer = (event, message) => {
+    const sessionId = getId(event);
+    const pin = toKey(message.pin);
+    const nick = String(message.nick || '').trim().substring(0, 20);
 
     if (!pin) {
         sendToClient(sessionId, {action: 'joinAck', error: 'Game pin is required', errorType: 'wrongPin'});
@@ -130,81 +127,80 @@ function joinPlayer(event, message) {
         return;
     }
 
-    var player = games.addPlayer(pin, sessionId, nick, toKey(message.reconnectId));
+    const player = games.addPlayer(pin, sessionId, nick, toKey(message.reconnectId));
     if (player.error === 'wrongPin') {
-        sendToClient(sessionId, {action: 'joinAck', error: 'Game with pin [' + pin + '] not found', errorType: 'wrongPin'});
+        sendToClient(sessionId, {action: 'joinAck', error: `Game with pin [${pin}] not found`, errorType: 'wrongPin'});
         return;
     }
     if (player.error) {
         sendToClient(sessionId, {
             action: 'joinAck',
-            error: "The nick '" + nick + "' is already in use for this game", errorType: 'wrongNick'
+            error: `The nick '${nick}' is already in use for this game`,
+            errorType: 'wrongNick'
         });
         return;
     }
 
     webSocketLib.addToGroup(pin, sessionId);
-    sendToClient(sessionId, {action: 'joinAck', pin: pin, nick: player.nick, sessionId: sessionId});
+    sendToClient(sessionId, {action: 'joinAck', pin, nick: player.nick, sessionId});
     if (!player.reconnect) {
-        sendToClient(games.getHost(pin), {action: 'playerJoined', pin: pin, nick: player.nick});
+        sendToClient(games.getHost(pin), {action: 'playerJoined', pin, nick: player.nick});
     }
     catchUp(sessionId, pin, player);
-}
+};
 
 /**
  * Sends a player what it missed while away (phones drop the connection when the screen locks):
  * the open question, with the time already gone, or the last result or the final scores.
  */
-function catchUp(sessionId, pin, player) {
-    var game = player.game;
-    var current = game.current;
+const catchUp = (sessionId, pin, {game, reconnect}) => {
+    const {current} = game;
     if (game.ended) {
-        sendToClient(sessionId, {action: 'quizEnd', pin: pin, scores: game.scores});
+        sendToClient(sessionId, {action: 'quizEnd', pin, scores: game.scores});
     } else if (current && current.correctAnswer === null) {
         sendToClient(sessionId, {
-            action: 'questBegin', pin: pin, number: current.number, question: current.question,
+            action: 'questBegin', pin, number: current.number, question: current.question,
             elapsed: Math.max(0, Date.now() - current.startedAt)
         });
-    } else if (current && player.reconnect) {
-        sendToClient(sessionId, {action: 'questEnd', pin: pin, number: current.number, correctAnswer: current.correctAnswer});
+    } else if (current && reconnect) {
+        sendToClient(sessionId, {action: 'questEnd', pin, number: current.number, correctAnswer: current.correctAnswer});
     }
-}
+};
 
 /**
  * Passes an answer on to the host. Who answered and to which question come from the server, not from
  * the message, so a player can only answer for itself. The time the phone reports is kept within what
  * the server measured, so it cannot be faked much.
  */
-function playerAnswer(event, message) {
-    var open = games.openQuestionFor(getId(event));
-    var answer = String(message.answer);
-    if (!open || ANSWERS.indexOf(answer) === -1 || !open.current.question[answer]) {
+const playerAnswer = (event, message) => {
+    const open = games.openQuestionFor(getId(event));
+    const answer = String(message.answer);
+    if (!open || !ANSWERS.includes(answer) || !open.current.question[answer]) {
         return;
     }
-    var elapsed = Math.max(0, Date.now() - open.current.startedAt);
-    var reported = Number(message.timeUsed);
-    var timeUsed = isFinite(reported) ? Math.min(elapsed, Math.max(reported, elapsed - LATENCY_ALLOWANCE_MS)) : elapsed;
+    const elapsed = Math.max(0, Date.now() - open.current.startedAt);
+    const reported = Number(message.timeUsed);
+    const timeUsed = Number.isFinite(reported)
+        ? Math.min(elapsed, Math.max(reported, elapsed - LATENCY_ALLOWANCE_MS))
+        : elapsed;
 
     sendToClient(open.host, {
         action: 'playerAnswer', pin: open.pin, nick: open.nick, number: open.current.number,
-        answer: answer, timeUsed: Math.round(timeUsed)
+        answer, timeUsed: Math.round(timeUsed)
     });
-}
+};
 
 /** Forwards game-driving messages to everyone in the game, but only when they come from its host. */
-function fromHost(event, message) {
-    var pin = toKey(message.pin);
+const fromHost = (event, message) => {
+    const pin = toKey(message.pin);
     if (!pin || games.getHost(pin) !== getId(event)) {
         return;
     }
 
-    var current;
     if (message.action === 'questBegin') {
-        current = games.beginQuestion(pin, message.question, toQuestionNumber(message.number));
-        message.number = current && current.number;
+        message.number = games.beginQuestion(pin, message.question, toQuestionNumber(message.number))?.number;
     } else if (message.action === 'questEnd') {
-        current = games.endQuestion(pin, toKey(message.correctAnswer));
-        message.number = current && current.number;
+        message.number = games.endQuestion(pin, toKey(message.correctAnswer))?.number;
     }
     if (message.action !== 'quizEnd') {
         webSocketLib.sendToGroup(pin, JSON.stringify(message));
@@ -212,133 +208,110 @@ function fromHost(event, message) {
     }
 
     // Validate scores against the joined players, then end the game and save the results
-    var players = validScores(pin, message.scores);
-    var scores = toScoreMap(players);
-    webSocketLib.sendToGroup(pin, JSON.stringify({action: 'quizEnd', pin: pin, scores: scores}));
+    const players = validScores(pin, message.scores);
+    const scores = Object.fromEntries(players.map(({nick, score}) => [nick, score]));
+    webSocketLib.sendToGroup(pin, JSON.stringify({action: 'quizEnd', pin, scores}));
 
-    var gameId = games.end(pin, scores);
+    const gameId = games.end(pin, scores);
     if (gameId) {
         saveResults(event, gameId, players);
     }
-}
+};
 
-function leave(event) {
-    var id = getId(event);
-    var pin = games.leave(id);
+const leave = (event) => {
+    const id = getId(event);
+    const pin = games.leave(id);
     if (pin) {
         webSocketLib.removeFromGroup(pin, id);
     }
-}
+};
 
 // RESULTS
 
 /** Scores of players registered in the game, as [{nick, score}], highest first. */
-function validScores(pin, scores) {
-    var players = [];
+const validScores = (pin, scores) => {
     if (!scores || typeof scores !== 'object') {
-        return players;
+        return [];
     }
-    var nicks = games.getNicks(pin);
-    Object.keys(scores).forEach(function (nick) {
-        var score = Number(scores[nick]);
-        if (nicks.indexOf(nick) !== -1 && isFinite(score) && score >= 0) {
-            players.push({nick: nick, score: Math.round(score)});
-        }
-    });
-    return players.sort(function (a, b) {
-        return b.score - a.score;
-    });
-}
-
-function toScoreMap(players) {
-    var map = {};
-    players.forEach(function (p) {
-        map[p.nick] = p.score;
-    });
-    return map;
-}
+    const nicks = games.getNicks(pin);
+    return Object.entries(scores)
+        .map(([nick, score]) => ({nick, score: Number(score)}))
+        .filter(({nick, score}) => nicks.includes(nick) && Number.isFinite(score) && score >= 0)
+        .map(({nick, score}) => ({nick, score: Math.round(score)}))
+        .sort((a, b) => b.score - a.score);
+};
 
 /** Stores the results as a published gameResult in the results folder of the game's site. */
-function saveResults(event, gameId, players) {
+const saveResults = (event, gameId, players) => {
     if (!players.length) {
         return;
     }
     try {
-        runAsSystem(event, 'draft', function () {
-            var game = contentLib.get({key: gameId});
-            var site = game && contentLib.getSite({key: gameId});
+        runAsSystem(event, 'draft', () => {
+            const game = contentLib.get({key: gameId});
+            const site = game && contentLib.getSite({key: gameId});
             if (!site) {
-                log.warning('Not saving results: game ' + gameId + ' or its site not found');
+                log.warning(`Not saving results: game ${gameId} or its site not found`);
                 return;
             }
 
-            var maxScore = MAX_QUESTION_SCORE * [].concat(game.data.questions || []).length;
-            var result = contentLib.create({
-                parentPath: site._path + '/results',
-                displayName: game.displayName + ' ' + new Date().toISOString().substring(0, 16).replace('T', ' '),
-                contentType: app.name + ':gameResult',
+            const maxScore = MAX_QUESTION_SCORE * [].concat(game.data.questions ?? []).length;
+            const result = contentLib.create({
+                parentPath: `${site._path}/results`,
+                displayName: `${game.displayName} ${new Date().toISOString().substring(0, 16).replace('T', ' ')}`,
+                contentType: `${app.name}:gameResult`,
                 data: {
                     description: game.displayName,
                     game: gameId,
-                    players: players.map(function (p) {
-                        return {nick: p.nick, score: Math.min(p.score, maxScore)};
-                    })
+                    players: players.map(({nick, score}) => ({nick, score: Math.min(score, maxScore)}))
                 }
             });
             contentLib.publish({keys: [result._id], includeDependencies: false});
         });
     } catch (e) {
-        log.error('Could not save game results: ' + e.message);
+        log.error(`Could not save game results: ${e.message}`);
     }
-}
+};
 
 // UTILS
 
-function fetchGame(event, gameId) {
+const fetchGame = (event, gameId) => {
     if (!gameId) {
         return null;
     }
-    var content = runAsSystem(event, event.data.branch, function () {
-        return contentLib.get({key: gameId});
-    });
-    if (!content || content.type !== app.name + ':game') {
+    const content = runAsSystem(event, event.data.branch, () => contentLib.get({key: gameId}));
+    if (content?.type !== `${app.name}:game`) {
         return null;
     }
     return {
         name: content.displayName,
         id: content._id,
-        questions: [].concat(content.data.questions || [])
+        questions: [].concat(content.data.questions ?? [])
     };
-}
+};
 
-function runAsSystem(event, branch, callback) {
-    return contextLib.run({
-        repository: event.data.repository,
-        branch: branch,
-        user: {
-            login: 'su',
-            idProvider: 'system'
-        },
-        principals: ['role:system.admin']
-    }, callback);
-}
+const runAsSystem = (event, branch, callback) => contextLib.run({
+    repository: event.data.repository,
+    branch,
+    user: {
+        login: 'su',
+        idProvider: 'system'
+    },
+    principals: ['role:system.admin']
+}, callback);
 
-function sendToClient(sessionId, message) {
+const sendToClient = (sessionId, message) => {
     if (sessionId) {
         webSocketLib.send(sessionId, JSON.stringify(message));
     }
-}
+};
 
 /** Pins, game ids and session ids are always strings, whatever the client sent. */
-function toKey(value) {
-    return value === undefined || value === null || value === '' ? null : String(value);
-}
+const toKey = (value) => (value === undefined || value === null || value === '' ? null : String(value));
 
-function toQuestionNumber(value) {
-    var number = Number(value);
-    return number > 0 && number % 1 === 0 ? number : null;
-}
+const toQuestionNumber = (value) => {
+    const number = Number(value);
+    return Number.isInteger(number) && number > 0 ? number : null;
+};
 
-function getId(event) {
-    return String(event.session.id);
-}
+const getId = (event) => String(event.session.id);

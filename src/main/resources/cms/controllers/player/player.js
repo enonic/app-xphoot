@@ -1,14 +1,14 @@
-var thymeleafLib = require('/lib/thymeleaf');
-var urls = require('/lib/xphoot/urls');
-var assets = require('/lib/xphoot/assets');
-var http = require('/lib/xphoot/http');
-var pwa = require('/lib/xphoot/pwa');
+const thymeleafLib = require('/lib/thymeleaf');
+const urls = require('/lib/xphoot/urls');
+const assets = require('/lib/xphoot/assets');
+const http = require('/lib/xphoot/http');
+const pwa = require('/lib/xphoot/pwa');
 
-var view = resolve('player.html');
+const view = resolve('player.html');
 
 /** The player screen, used on phones. */
-exports.get = function () {
-    var config = {
+exports.get = () => {
+    const config = {
         wsUrl: urls.apiUrl('game-hub', {type: 'websocket'})
     };
 
