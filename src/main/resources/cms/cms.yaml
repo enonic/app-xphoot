@@ -7,12 +7,11 @@ form:
     occurrences:
       min: 0
       max: 1
-    config:
-      option:
-        - value: "standard"
-          text: "Standard"
-        - value: "christmas"
-          text: "Christmas"
+    options:
+      - value: "standard"
+        label: "Standard"
+      - value: "christmas"
+        label: "Christmas"
     default: "standard"
   - type: "TextLine"
     name: "playerUrl"
@@ -27,5 +26,4 @@ form:
     occurrences:
       min: 0
       max: 1
-    config:
-      regexp: "^[A-Za-z]{2}$"
+    regexp: "^[A-Za-z]{2}$"
