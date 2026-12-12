@@ -129,3 +129,36 @@ exports.testLanguages = () => {
     ok(JSON.parse(res.body).model.t.host.go === 'Go!' && res.headers.Vary === 'Accept-Language', 'host page in English, varying by language', res.headers);
     drain();
 };
+
+exports.testContentSecurityPolicy = () => {
+    const {take} = require('/test/csp-mock.js');
+    const directives = (header) => Object.fromEntries(header.split('; ').map((d) => [d.split(' ')[0], d.split(' ').slice(1).join(' ')]));
+    state.portalSite = fixtures.site;
+    take();
+
+    require('/cms/controllers/host/host.js').get({mode: 'live'});
+    const host = directives(take());
+    ok(host['default-src'] === "'none'" && host['base-uri'] === "'none'" && host['object-src'] === undefined,
+        'strict baseline: everything not allowed is denied', host);
+    ok(['script-src', 'style-src', 'img-src', 'font-src', 'connect-src', 'manifest-src', 'worker-src', 'form-action']
+        .every((d) => host[d] === "'self'"), 'only the site itself, no inline code', host);
+    ok(host['media-src'] === "'self' https://audio-ssl.itunes.apple.com https://p.scdn.co", 'the host plays song previews', host);
+    ok(host['frame-ancestors'] === "'self'", 'live pages are framed only by the site', host);
+    ok(host['require-trusted-types-for'] === "'script'" && host['trusted-types'] === 'xphoot', 'trusted types', host);
+
+    require('/cms/controllers/player/player.js').get({mode: 'live'});
+    ok(directives(take())['media-src'] === "'self'", 'players play nothing from elsewhere');
+    require('/cms/pages/default/default.js').get({});
+    ok(directives(take())['script-src'] === "'self'", 'the front page has the policy too');
+
+    state.portalContent = fixtures.content.g1;
+    require('/cms/controllers/game/game.js').get({mode: 'preview'});
+    const preview = directives(take());
+    ok(preview['frame-ancestors'] === undefined && preview['script-src'] === "'self'", 'Content Studio may frame previews', preview);
+
+    require('/cms/controllers/pwa/sw.js').get({});
+    ok(take() === "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; connect-src 'self'", 'the worker only passes pages on');
+    require('/cms/controllers/pwa/manifest.js').get({});
+    ok(take() === '', 'the manifest is no page');
+    state.portalContent = null;
+};

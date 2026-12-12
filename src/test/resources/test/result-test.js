@@ -5,7 +5,9 @@ require('/test/i18n-mock.js');
 const ok = (cond, name, detail) => t.assertTrue(!!cond, detail === undefined ? name : `${name} -> ${JSON.stringify(detail)}`);
 
 let content;
+const cspMock = require('/test/csp-mock.js');
 t.mock('/lib/xp/portal.js', {
+    ...cspMock.portal,
     getContent: () => content,
     getSite: () => ({_path: '/xphoot'}),
     pageUrl: ({path}) => path
@@ -30,6 +32,7 @@ exports.testResultsPage = () => {
         ]}
     };
     const html = render();
+    ok(cspMock.take().startsWith("default-src 'none'; base-uri 'none'; frame-ancestors 'self'; script-src 'self'"), 'strict CSP');
     ok(html.includes('<html lang="en">') && html.includes('<title>Results: Nerd &lt;quiz&gt; – xpHoot</title>'), 'English page title', html);
     ok(html.includes('<h1>Nerd &lt;quiz&gt;</h1>'), 'the game name is the heading, escaped', html);
     ok(html.includes('5 players'), 'the number of players', html);

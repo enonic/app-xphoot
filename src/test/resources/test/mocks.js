@@ -123,6 +123,7 @@ t.mock('/lib/xp/context.js', {
 });
 
 t.mock('/lib/xp/portal.js', {
+    ...require('/test/csp-mock.js').portal,
     getSite: () => state.portalSite,
     getSiteConfig: () => state.portalSiteConfig,
     getContent: () => state.portalContent,

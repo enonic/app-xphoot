@@ -5,6 +5,7 @@ const assets = require('/lib/xphoot/assets');
 const http = require('/lib/xphoot/http');
 const pwa = require('/lib/xphoot/pwa');
 const i18n = require('/lib/xphoot/i18n');
+const csp = require('/lib/xphoot/csp');
 
 const view = resolve('result.html');
 
@@ -25,6 +26,8 @@ exports.get = (req) => {
 
     const title = game?.displayName || result.data.description || result.displayName;
     const played = formatTime(result.createdTime, t.result.months.split(','));
+
+    csp.page(req);
 
     return {
         contentType: 'text/html',

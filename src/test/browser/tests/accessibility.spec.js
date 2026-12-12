@@ -98,7 +98,7 @@ test('joining from the QR code', async ({browser}) => {
     expect(await focused(player)).toBe('pin');
 
     // with text at 200 %, the join form still works
-    await player.addStyleTag({content: 'html{font-size:200%}'});
+    await player.evaluate(() => document.documentElement.style.setProperty('font-size', '200%'));
     await expect(player.locator('#sendJoin')).toBeVisible();
     expect(player.errors).toEqual([]);
 });

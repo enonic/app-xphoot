@@ -101,6 +101,22 @@ otherwise. The text is in `src/main/resources/i18n`: `phrases.properties` (Engli
 `phrases_no.properties`. To add a language, add a `phrases_<code>.properties` with the same keys and let
 `lib/xphoot/i18n.js` choose it.
 
+## Security
+
+* **Content Security Policy**: every page sets a strict policy with XP 8.1's CSP API
+  (`lib/xphoot/csp.js`). Scripts, styles, images and fonts come only from the site itself, with no inline
+  code, and Trusted Types are enforced. The host page may also play song previews from Apple Music
+  (`audio-ssl.itunes.apple.com`) and Spotify (`p.scdn.co`). Live pages can only be framed by the site
+  itself; Content Studio may frame previews. To add sources, e.g. for a proxy in front of XP, extend
+  `lib/xphoot/csp.js`.
+* **Nicknames** are cleaned up on the server before anyone sees them (`lib/xphoot/nick.js`). Control,
+  right-to-left and zero-width characters are removed, piled-up accents are cut back to two, and a
+  nickname is at most 20 characters long. Nicknames that look the same, like `alice` and `ALICE`, count as
+  taken.
+* **Everything else players send** is checked too: game PINs must be five digits, oversized or malformed
+  messages are ignored, answers count only for the open question, and scores only for players in the
+  game. The media API serves only images and audio files.
+
 ## Development
 
 Build with `./gradlew build`; it needs JDK 25. This also runs the server tests (XP's script test runner,

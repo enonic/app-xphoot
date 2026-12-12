@@ -56,6 +56,19 @@ const language = (req) => {
     return ['nb', 'nn', 'no'].includes(first) ? 'no' : 'en';
 };
 
+/**
+ * The Content-Security-Policy header the app sets (lib/xphoot/csp.js), so the browser enforces it in
+ * every test: that library run against the CSP stand-in of the XP tests.
+ */
+const cspHeader = (method, ...args) => {
+    const cspMock = require('../resources/test/csp-mock.js');
+    const lib = {};
+    new Function('require', 'exports', fs.readFileSync(path.join(RESOURCES, 'lib/xphoot/csp.js'), 'utf8'))(
+        (name) => (name === '/lib/xp/portal' ? cspMock.portal : null), lib);
+    lib[method](...args);
+    return cspMock.take();
+};
+
 const escapeText = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const escapeAttr = (value) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -83,14 +96,14 @@ const render = (template, {config, assets, lang, t}) => {
 const LOGO = process.env.LOGO || 'img/logo.svg';
 const COMMON = {logo: LOGO, pwa: 'js/xphoot-pwa.js', common: 'js/xphoot-common.js'};
 
-const page = (template, sections, assets, config) => (lang) => {
+const page = (template, sections, assets, config, csp = {}) => Object.assign((lang) => {
     const t = phrases(lang, sections);
     return render(template, {lang, t, assets: {...COMMON, ...assets}, config: config && {...config, lang, t}});
-};
+}, {csp: cspHeader('page', {mode: 'live'}, csp)});
 
 const PAGES = {
     '/host.html': page('cms/controllers/host/host.html', ['host', 'shape'],
-        {css: 'css/xphoot-host.css', js: 'js/xphoot-host.js'}, HOST_CONFIG),
+        {css: 'css/xphoot-host.css', js: 'js/xphoot-host.js'}, HOST_CONFIG, {music: true}),
     '/player.html': page('cms/controllers/player/player.html', ['player', 'shape'],
         {css: 'css/xphoot-player.css', js: 'js/xphoot-player.js'}, {wsUrl: 'ws://localhost/ws'}),
     '/index.html': page('cms/pages/default/default.html', ['front'], {css: 'css/main.css'}),
@@ -117,8 +130,8 @@ const TYPES = {
     '.woff': 'font/woff', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json'
 };
 
-const send = (res, status, type, body) => {
-    res.writeHead(status, {'Content-Type': type, 'Cache-Control': 'no-cache'});
+const send = (res, status, type, body, csp) => {
+    res.writeHead(status, {'Content-Type': type, 'Cache-Control': 'no-cache', ...(csp ? {'Content-Security-Policy': csp} : {})});
     res.end(body);
 };
 
@@ -126,13 +139,13 @@ const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const route = url.pathname === '/' ? '/index.html' : url.pathname;
     if (PAGES[route]) {
-        return send(res, 200, 'text/html', PAGES[route](language(req)));
+        return send(res, 200, 'text/html', PAGES[route](language(req)), PAGES[route].csp);
     }
     if (route === '/manifest.webmanifest') {
         return send(res, 200, TYPES['.webmanifest'], JSON.stringify(MANIFEST));
     }
     if (route === '/sw.js') {
-        return send(res, 200, 'text/javascript', fs.readFileSync(path.join(RESOURCES, 'assets/js/xphoot-sw.js')));
+        return send(res, 200, 'text/javascript', fs.readFileSync(path.join(RESOURCES, 'assets/js/xphoot-sw.js')), cspHeader('serviceWorker'));
     }
     // stubbed APIs: a picture for every image, and a QR code
     if (route === '/media' || route === '/song' || route === '/track') {

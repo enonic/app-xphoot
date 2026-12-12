@@ -33,7 +33,7 @@ test('changing an answer', async ({browser}) => {
   ok('focus on current answer', await q.evaluate(() => document.activeElement.id) === 'answerRed');
   ok('status explains', /Pick a new answer/.test(await q.textContent('#answerStatus')), await q.textContent('#answerStatus'));
   await q.screenshot({path: test.info().outputPath('c-changing.png')});
-  await q.addScriptTag({content: axeSrc});
+  await q.evaluate(axeSrc);
   const axe = await q.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']}));
   ok('axe while changing', axe.violations.length === 0, axe.violations.map(v => v.id));
 

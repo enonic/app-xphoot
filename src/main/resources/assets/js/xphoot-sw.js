@@ -20,6 +20,8 @@ function offlinePage() {
         status: 503,
         headers: {
             'Content-Type': 'text/html; charset=utf-8',
+            // its style and its one script are inline, the script allowed by its hash; nothing else may load
+            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-ZedtmhwMtMRB7c8a/+811WgS0IffqXw5baTkw7fFD4I='; base-uri 'none'",
             'Cache-Control': 'no-store'
         }
     });

@@ -4,6 +4,7 @@ const assets = require('/lib/xphoot/assets');
 const http = require('/lib/xphoot/http');
 const pwa = require('/lib/xphoot/pwa');
 const i18n = require('/lib/xphoot/i18n');
+const csp = require('/lib/xphoot/csp');
 
 const view = resolve('default.html');
 
@@ -11,6 +12,8 @@ const view = resolve('default.html');
 exports.get = (req) => {
     const lang = i18n.language(req);
     const sitePath = portalLib.getSite()._path;
+
+    csp.page(req);
 
     // never cached: a reload must get the asset URLs of the current build
     return {

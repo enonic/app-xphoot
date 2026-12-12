@@ -4,6 +4,7 @@ const assets = require('/lib/xphoot/assets');
 const http = require('/lib/xphoot/http');
 const pwa = require('/lib/xphoot/pwa');
 const i18n = require('/lib/xphoot/i18n');
+const csp = require('/lib/xphoot/csp');
 
 const view = resolve('player.html');
 
@@ -16,6 +17,8 @@ exports.get = (req) => {
         lang,
         t
     };
+
+    csp.page(req);
 
     // never cached: a reload must get the asset URLs of the current build
     return {

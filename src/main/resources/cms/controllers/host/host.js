@@ -7,6 +7,7 @@ const http = require('/lib/xphoot/http');
 const pwa = require('/lib/xphoot/pwa');
 const siteLib = require('/lib/xphoot/site');
 const i18n = require('/lib/xphoot/i18n');
+const csp = require('/lib/xphoot/csp');
 
 const view = resolve('host.html');
 
@@ -30,6 +31,8 @@ const render = (gameId, req) => {
         lang,
         t
     };
+
+    csp.page(req, {music: true});
 
     // never cached: a reload must get the asset URLs of the current build
     return {

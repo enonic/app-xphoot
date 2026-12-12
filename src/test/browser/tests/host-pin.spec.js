@@ -45,7 +45,7 @@ test('host PIN', async ({browser}) => {
   ok('PIN marked invalid', await m.getAttribute('#hostPin', 'aria-invalid') === 'true');
   ok('game choice reset', await m.inputValue('#games') === '');
   await m.screenshot({path: test.info().outputPath('host-pin-wrong.png')});
-  await m.addScriptTag({content: axeSrc});
+  await m.evaluate(axeSrc);
   const axe = await m.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']}));
   ok('axe: no violations', axe.violations.length === 0, axe.violations.map(v => v.id + ': ' + v.nodes.map(n => n.target).join(' ')));
 

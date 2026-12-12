@@ -98,7 +98,8 @@ const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'
 
 /** Checks a page with axe for WCAG 2.2 AA and best practice issues. */
 const expectAccessible = async (page, name) => {
-    await page.addScriptTag({content: axeSource});
+    // evaluated rather than added as a script tag, which the pages' CSP refuses
+    await page.evaluate(axeSource);
     const result = await page.evaluate(() => window.axe.run(document, {
         runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']
     }));
