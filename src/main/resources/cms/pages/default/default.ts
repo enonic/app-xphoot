@@ -24,7 +24,8 @@ export const get = (req: Request): Response => {
             pwa: pageModel(),
             lang,
             t: phrases(lang, ['front']),
-            hostUrl: pageUrl({path: `${sitePath}/host`}),
+            // hosts start on the remote control, which opens the big screen
+            hostUrl: pageUrl({path: `${sitePath}/remote`}),
             playerUrl: pageUrl({path: `${sitePath}/player`}),
             assets: assetUrls({
                 css: 'css/main.css',

@@ -5,6 +5,7 @@ import {get as getContext, run} from '/lib/xp/context';
 import {
     addPlayer,
     addRemote,
+    createFromRemote,
     beginQuestion,
     create as createGame,
     end,
@@ -131,6 +132,8 @@ const handleMessage = (event: GameEvent) => {
             joinHost(event, message);
         } else if (message.role === 'remote') {
             joinRemote(event, message);
+        } else if (message.role === 'control') {
+            startFromRemote(event, message);
         } else if (message.role === 'player') {
             joinPlayer(event, message);
         }
@@ -219,6 +222,28 @@ const joinRemote = (event: GameEvent, message: ClientMessage) => {
     sendToClient(sessionId, {action: 'joinAck', pin, name: fetchGame(event, added.game.gameId)?.name ?? ''});
     // the host shows its buttons no more, and sends where the game is
     sendToClient(getHost(pin!), {action: 'remoteJoined', pin, remotes: remoteCount(pin!)});
+};
+
+/**
+ * A remote control starts a game, before the big screen: it picks the quiz and the host PIN, and makes
+ * the host key that the big screen joins with, from the link the remote control opens.
+ */
+const startFromRemote = (event: GameEvent, message: ClientMessage) => {
+    const sessionId = getId(event);
+    const hostPin = toHostPin(message.hostPin);
+    const hostKey = toHostKey(message.hostKey);
+    if (!hostPin || !hostKey) {
+        sendToClient(sessionId, {action: 'joinAck', error: 'Pick a host PIN', errorType: 'wrongHostPin'});
+        return;
+    }
+    const game = fetchGame(event, toId(message.gameId));
+    if (!game) {
+        sendToClient(sessionId, {action: 'joinAck', error: 'Game not found', errorType: 'wrongGame'});
+        return;
+    }
+    const pin = createFromRemote(sessionId, game.id, hostKey, hostPin);
+    addToGroup(remoteGroup(pin), sessionId);
+    sendToClient(sessionId, {action: 'joinAck', pin, name: game.name, gameId: game.id, created: true});
 };
 
 /** Passes a remote control's command on to the host. */

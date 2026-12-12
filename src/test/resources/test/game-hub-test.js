@@ -392,3 +392,35 @@ exports.testRemoteControl = () => {
     ok(sent(out, 'rc-host2')[0]?.action === 'remoteLeft' && sent(out, 'rc-host2')[0].remotes === 0, 'the host shows its buttons again', out);
 
 };
+
+exports.testStartFromRemote = () => {
+    drain();
+    let out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'g1', hostKey: KEY});
+    ok(sent(out, 'sc-phone')[0].errorType === 'wrongHostPin', 'starting needs a host PIN', out);
+    out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN});
+    ok(sent(out, 'sc-phone')[0].error, 'and a host key, for the big screen', out);
+    out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'notagame', hostPin: HOST_PIN, hostKey: KEY});
+    ok(sent(out, 'sc-phone')[0].errorType === 'wrongGame', 'and a quiz', out);
+
+    out = msg('sc-phone', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, hostKey: KEY});
+    const ack = sent(out, 'sc-phone')[0];
+    ok(/^\d{5}$/.test(ack.pin) && ack.created === true && ack.name === 'Nerd quiz' && ack.gameId === 'g1', 'a remote control starts a game', ack);
+    ok(!ack.game, 'without the questions: only the big screen gets those', ack);
+    ok(out.some((e) => e.ws === 'addToGroup' && e.group === `${ack.pin}/remote`), 'and controls it', out);
+    const {pin} = ack;
+    ok(gamesMap().get(pin).host === null && gamesMap().get(pin).remotes === 1, 'no big screen yet', gamesMap().get(pin));
+
+    out = msg('sc-player', {action: 'join', role: 'player', nick: 'alice', pin});
+    ok(sent(out, 'sc-player')[0].nick === 'alice', 'players can join before the big screen is there', out);
+
+    out = msg('sc-thief', {action: 'join', role: 'host', gameId: 'g1', pin, hostPin: HOST_PIN});
+    ok(sent(out, 'sc-thief')[0].pin !== pin, 'the host PIN does not make a big screen: the key does', out);
+    out = msg('sc-screen', {action: 'join', role: 'host', gameId: 'g1', pin, hostKey: KEY});
+    const screen = sent(out, 'sc-screen')[0];
+    ok(screen.pin === pin && screen.game.questions.length === 2, 'the big screen joins with the key from the link', screen);
+    ok(screen.remotes === 1 && JSON.stringify(screen.players) === '["alice"]' && screen.current === null,
+        'and learns of the remote control and the players', screen);
+
+    out = msg('sc-phone', {action: 'remote', pin, command: 'go'});
+    ok(sent(out, 'sc-screen')[0]?.command === 'go', 'the remote control drives the big screen', out);
+};

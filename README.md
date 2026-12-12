@@ -40,9 +40,13 @@ Install the app. The first time it starts, it creates the **xpHoot** project wit
 quizzes, and publishes them. In a local XP, the site is at http://localhost:8080/site/xphoot/master/xphoot.
 
 * The front page lets players join and hosts start a game.
-* **`<site>/host`** is the big screen: pick a **host PIN** for the game (4 to 32 letters and digits; upper and
-  lower case are the same) and a quiz, and players join with the game PIN or the QR code. Press **Go!** when
-  everyone is in. The host PIN is needed to control the game from another device.
+* **`<site>/remote`** is where a host starts a game, on a laptop or phone (**Host a game** on the front page):
+  pick a quiz and a **host PIN** (4 to 32 letters and digits; upper and lower case are the same), then
+  **Open the big screen**: the lobby opens in a new tab, for the projector, and shows no buttons. Control the
+  game from the first tab. With the game PIN and the host PIN, the same page controls a running game from
+  another device.
+* **`<site>/host`** is the big screen on its own, with its own buttons: pick a host PIN and a quiz there, and
+  players join with the game PIN or the QR code. Press **Go!** when everyone is in.
 * **`<site>/player`** is where players join on their phones.
 
 In Content Studio, the preview of a quiz is the host screen with that quiz picked: press **Start game** to try
@@ -69,8 +73,9 @@ again with another one.
 
 ### Remote control
 
-To keep buttons off the projector, drive the game from your phone: press **Remote control** in the corner of
-the host screen and scan the code, or open the link, on your phone, then enter the host PIN. Or open
+A game started on `<site>/remote` is controlled from there. For one started on the big screen, drive it
+from your phone to keep buttons off the projector: press **Remote control** in the corner of the host screen
+and scan the code, or open the link, on your phone, then enter the host PIN. Or open
 **Control a running game** under the quiz list, and enter the game PIN and the host PIN. While a remote
 control is connected, the big screen shows no buttons, and the phone has Go!, Pause, Next, Mute and the
 players to remove. The buttons come back on the big screen when the phone leaves.

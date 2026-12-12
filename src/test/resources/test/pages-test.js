@@ -26,7 +26,7 @@ exports.testPlayerAndFrontPage = () => {
     const front = require('/cms/pages/default/default.js').get({});
     ok(front.headers['Cache-Control'] === 'private, no-cache', 'front page is revalidated');
     const page = JSON.parse(front.body).model;
-    ok(page.hostUrl === '/xphoot/host' && page.playerUrl === '/xphoot/player', 'front page links', page);
+    ok(page.hostUrl === '/xphoot/remote' && page.playerUrl === '/xphoot/player', 'front page links: hosts start on the remote control', page);
 };
 
 exports.testInstallableApp = () => {
@@ -191,8 +191,10 @@ exports.testRemotePage = () => {
     const res = require('/cms/controllers/remote/remote.js').get({});
     ok(res.headers['Cache-Control'] === 'private, no-cache', 'remote page is revalidated', res.headers);
     const config = JSON.parse(JSON.parse(res.body).model.config);
-    ok(config.wsUrl.startsWith('ws://') && config.t.remote.title === 'Remote control' && config.t.host.pause === 'Pause',
+    ok(config.wsUrl.startsWith('ws://') && config.t.remote.title === 'Host a game' && config.t.host.pause === 'Pause',
         'remote config: the websocket, and the remote and host text', config);
+    ok(config.hostUrl === 'https://quiz.example.com/site/host' && JSON.stringify(config.games) === '[{"id":"g1","name":"Nerd quiz"},{"id":"g2","name":"One question"}]',
+        'and the big screen and the quizzes to start', config);
     const site = require('/lib/xp/io').readText(require('/lib/xp/io').getResource('/cms/site.yaml').getStream());
     ok(site.includes('pattern: "/remote"'), 'the site serves it at /remote');
 

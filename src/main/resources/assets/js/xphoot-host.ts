@@ -1,4 +1,4 @@
-import {$, $$, show, hide, showOnly, getJson, fadeVolume, createSocket, format, plural} from './xphoot-common.js';
+import {$, $$, show, hide, showOnly, getJson, fadeVolume, createSocket, format, plural, newHostKey} from './xphoot-common.js';
 import type {Color, PluralPhrases, Question, QuestionAudio} from './xphoot-common.js';
 import './xphoot-pwa.js';
 
@@ -28,6 +28,7 @@ interface GameChoice {
 interface HostPhrases {
     host: {
         hostPinMissing: string;
+        screenLinkGone: string;
         gameNotStarted: string;
         notConnected: string;
         go: string;
@@ -205,6 +206,8 @@ let closing = false; // everyone has answered; the question closes after a grace
 let paused = false;
 let questionTime = QUESTION_TIME;
 let saved = loadGame(); // a game to go on with after a reload, until the server answers
+// The link from a remote control that started the game: #pin=12345&key=<host key>&game=<id>
+let screenLink = readScreenLink();
 
 const progressBar = createProgressBar($('#progressbar'), $<SVGElement>('#countdown .ring'));
 const countdown = createCountdown($('#countdown'));
@@ -218,6 +221,8 @@ const socket = createSocket<HostMessages>(data.wsUrl, {
     onOpen() {
         if (game && !quizOver) {
             socket.send({action: 'join', role, gameId: game.id, pin: gamePin, hostPin, hostKey}); // reconnect
+        } else if (screenLink) {
+            socket.send({action: 'join', role, gameId: screenLink.game, pin: screenLink.pin, hostKey: screenLink.key});
         } else if (saved) {
             // after a reload
             socket.send({action: 'join', role, gameId: saved.gameId, pin: saved.pin, hostPin: saved.hostPin, hostKey: saved.hostKey});
@@ -285,6 +290,20 @@ $('#selectPanelLogo img').addEventListener('click', () => {
 // HANDLERS
 
 function handleJoinAck(msg: JoinAck) {
+    if (!game && screenLink) {
+        // the big screen of a game started on a remote control
+        const link = screenLink;
+        screenLink = null;
+        if (msg.error || msg.pin !== link.pin || msg.current) {
+            showSelectError(t.host.screenLinkGone); // gone, or already running on another screen
+            return;
+        }
+        hostKey = link.key;
+        displayJoinPanel(msg);
+        setRemotes(msg.remotes);
+        joinedPlayers(msg).forEach(handlePlayerJoined);
+        return;
+    }
     if (!game) {
         const restoring = saved;
         saved = null;
@@ -1030,12 +1049,6 @@ function startActionTimer(duration: number, action: () => void) {
 
 // REMOTE CONTROL
 
-/** 16 random bytes, base64url: the game's secret, for taking it over again after a reload. */
-function newHostKey() {
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 function showRemoteDialog() {
     if (!gamePin) {
         return;
@@ -1111,6 +1124,22 @@ function sendRemoteState() {
             canNext: !!timer
         }
     });
+}
+
+/**
+ * The big screen link from the remote control that started the game, once: it leaves the address
+ * at once, as the big screen is on show.
+ */
+function readScreenLink() {
+    const link = new URLSearchParams(location.hash.substring(1));
+    const [pin, key, gameId] = [link.get('pin') ?? '', link.get('key') ?? '', link.get('game') ?? ''];
+    if (!location.hash) {
+        return null;
+    }
+    history.replaceState(null, '', location.pathname + location.search);
+    return /^\d{5}$/.test(pin) && HOST_KEY_PATTERN.test(key) && data.games.some((g) => g.id === gameId)
+        ? {pin, key, game: gameId}
+        : null;
 }
 
 // AFTER A RELOAD

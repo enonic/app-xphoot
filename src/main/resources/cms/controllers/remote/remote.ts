@@ -1,6 +1,7 @@
 import type {Request, Response} from '@enonic-types/core';
 import {render} from '/lib/thymeleaf';
-import {apiUrl} from '/lib/xphoot/urls';
+import {apiUrl, getSiteUrl} from '/lib/xphoot/urls';
+import {getGames} from '/cms/controllers/host/host';
 import {assetUrls} from '/lib/xphoot/assets';
 import {PAGE} from '/lib/xphoot/http';
 import {pageModel} from '/lib/xphoot/pwa';
@@ -10,14 +11,18 @@ import {page} from '/lib/xphoot/csp';
 const view = resolve('remote.html');
 
 /**
- * The remote control of a game, on the host's phone: the big screen then shows no buttons. The game
- * PIN and the host key come in the link's fragment, from the host screen.
+ * Where a host starts and controls a game, on a phone or laptop: pick a quiz and a host PIN, then open
+ * the big screen (the lobby) in a new tab, e.g. on the projector, which then shows no buttons. Or
+ * control a running game with its game PIN and host PIN; the remote control link from the big screen
+ * has the game PIN in its fragment.
  */
 export const get = (req: Request): Response => {
     const lang = language(req);
     const t = phrases(lang, ['remote', 'host']);
     const config = {
         wsUrl: apiUrl('game-hub', {type: 'websocket'}),
+        hostUrl: `${getSiteUrl()}/host`,
+        games: getGames().map(({id, name}) => ({id, name})),
         lang,
         t
     };

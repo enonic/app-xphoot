@@ -1,23 +1,36 @@
-import {$, show, hide, createSocket, format, plural} from './xphoot-common.js';
+import {$, show, hide, createSocket, format, plural, newHostKey} from './xphoot-common.js';
 import type {PluralPhrases} from './xphoot-common.js';
 import './xphoot-pwa.js';
 
 /** The page config, from the remote controller. */
 interface RemoteConfig {
     wsUrl: string;
+    /** The big screen; the game PIN, host key and quiz go in its fragment. */
+    hostUrl: string;
+    games: {id: string; name: string}[];
     lang: string;
     t: {
         remote: Record<'connect' | 'waitingForHost' | 'noGame' | 'locked' | 'gamePinMissing' | 'hostPinMissing'
-            | 'notConnected' | 'lobby' | 'question' | 'answers' | 'scores' | 'over'
+            | 'notConnected' | 'quizMissing' | 'openScreenFirst' | 'lobby' | 'question' | 'answers' | 'scores' | 'over'
             | 'resume' | 'unmute' | 'connectionLost' | 'reconnected', string> & {answered: string};
         host: {
             hostPinWrong: string;
+            hostPinMissing: string;
             joined: PluralPhrases;
             remove: string;
             pause: string;
             mute: string;
         };
     };
+}
+
+/** The game this page controls, kept in sessionStorage so a reload goes on controlling it. */
+interface Controlled {
+    pin: string;
+    hostPin: string;
+    /** Only when this page started the game: for the big screen link. */
+    hostKey?: string;
+    gameId?: string;
 }
 
 /** Where the game is, as the host screen sends it. From the network: checked before use. */
@@ -34,7 +47,7 @@ interface RemoteState {
 }
 
 interface RemoteMessages {
-    joinAck: {error?: unknown; errorType?: unknown; pin?: unknown; name?: unknown};
+    joinAck: {error?: unknown; errorType?: unknown; pin?: unknown; name?: unknown; gameId?: unknown; created?: unknown};
     remoteState: {state?: RemoteState};
 }
 
@@ -43,15 +56,19 @@ const {lang, t} = data;
 
 const PIN_PATTERN = /^\d{5}$/;
 const HOST_PIN_PATTERN = /^[A-Za-z0-9]{4,32}$/;
+const CONTROLLED_KEY = 'xphoot-remote-game';
 
 const message = $('#message');
 const connection = $('#connection');
+const quizSelect = $<HTMLSelectElement>('#quiz');
+const newHostPinInput = $<HTMLInputElement>('#newHostPin');
 const gamePinInput = $<HTMLInputElement>('#gamePin');
 const hostPinInput = $<HTMLInputElement>('#hostPin');
-let pin = '';
-let hostPin = '';
-let joined = false; // kept on a reconnect, which joins again
+let controlled: Controlled | null = loadControlled(); // after a reload, the game this page controlled
+let joined = !!controlled; // a reload or a reconnect joins again
 let wasConnected = false;
+let pendingStart: {hostPin: string; gameId: string} | null = null; // a game this page asked to start
+let lastHostKey = ''; // the host key of that game
 
 const socket = createSocket<RemoteMessages>(data.wsUrl, {
     onOpen() {
@@ -72,28 +89,49 @@ const socket = createSocket<RemoteMessages>(data.wsUrl, {
     }
 });
 
-// The link from the host screen has the game PIN: #pin=12345. Only the host PIN is left to enter.
+for (const game of data.games) {
+    quizSelect.add(new Option(game.name, game.id));
+}
+
+// The remote control link from the big screen has the game PIN: #pin=12345. Only the host PIN is left.
 const linked = new URLSearchParams(location.hash.substring(1)).get('pin') ?? '';
 if (PIN_PATTERN.test(linked)) {
     gamePinInput.value = linked;
+    hide($('#startForm'));
     hostPinInput.focus();
 } else {
-    gamePinInput.focus();
+    quizSelect.focus();
 }
+
+$('#startForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    clearInvalid();
+    const hostPin = newHostPinInput.value.trim();
+    if (!quizSelect.value) {
+        invalid(quizSelect, t.remote.quizMissing);
+    } else if (!HOST_PIN_PATTERN.test(hostPin)) {
+        invalid(newHostPinInput, t.host.hostPinMissing);
+    } else if (!socket.send({action: 'join', role: 'control', gameId: quizSelect.value, hostPin, hostKey: (lastHostKey = newHostKey())})) {
+        showError(t.remote.notConnected);
+    } else {
+        pendingStart = {hostPin, gameId: quizSelect.value};
+    }
+});
 
 $('#connectForm').addEventListener('submit', (event) => {
     event.preventDefault();
-    pin = gamePinInput.value.trim();
-    hostPin = hostPinInput.value.trim();
-    for (const input of [gamePinInput, hostPinInput]) {
-        input.removeAttribute('aria-invalid');
-    }
+    clearInvalid();
+    const pin = gamePinInput.value.trim();
+    const hostPin = hostPinInput.value.trim();
     if (!PIN_PATTERN.test(pin)) {
         invalid(gamePinInput, t.remote.gamePinMissing);
     } else if (!HOST_PIN_PATTERN.test(hostPin)) {
         invalid(hostPinInput, hostPin ? t.host.hostPinWrong : t.remote.hostPinMissing);
-    } else if (!join()) {
-        showError(t.remote.notConnected);
+    } else {
+        controlled = {pin, hostPin};
+        if (!join()) {
+            showError(t.remote.notConnected);
+        }
     }
 });
 
@@ -102,28 +140,44 @@ $('#pauseButton').addEventListener('click', () => command('pause'));
 $('#nextButton').addEventListener('click', () => command('next'));
 $('#muteButton').addEventListener('click', () => command('mute'));
 
+
 function join() {
-    return socket.send({action: 'join', role: 'remote', pin, hostPin});
+    return !!controlled && socket.send({action: 'join', role: 'remote', pin: controlled.pin, hostPin: controlled.hostPin});
 }
 
 function command(name: string, nick?: string) {
-    socket.send({action: 'remote', pin, command: name, nick});
+    socket.send({action: 'remote', pin: controlled?.pin, command: name, nick});
 }
 
-function invalid(input: HTMLInputElement, text: string) {
+function invalid(input: HTMLInputElement | HTMLSelectElement, text: string) {
     input.setAttribute('aria-invalid', 'true');
-    input.select();
+    if (input instanceof HTMLInputElement) {
+        input.select();
+    }
     input.focus();
     showError(text);
 }
 
+function clearInvalid() {
+    for (const input of [quizSelect, newHostPinInput, gamePinInput, hostPinInput]) {
+        input.removeAttribute('aria-invalid');
+    }
+}
+
 function handleJoinAck(msg: RemoteMessages['joinAck']) {
+    const starting = pendingStart;
+    pendingStart = null;
     if (msg.error) {
-        // e.g. the game ended while the phone slept: back to the form
+        // e.g. the game ended while the phone slept: back to the forms
         joined = false;
+        controlled = null;
+        forgetControlled();
         hide($('#controlPanel'));
         show($('#connectPanel'));
-        if (msg.errorType === 'wrongHostPin') {
+        if (starting) {
+            invalid(msg.errorType === 'wrongGame' ? quizSelect : newHostPinInput,
+                msg.errorType === 'wrongGame' ? t.remote.quizMissing : t.host.hostPinMissing);
+        } else if (msg.errorType === 'wrongHostPin') {
             invalid(hostPinInput, t.host.hostPinWrong);
         } else if (msg.errorType === 'locked') {
             showError(t.remote.locked);
@@ -132,14 +186,33 @@ function handleJoinAck(msg: RemoteMessages['joinAck']) {
         }
         return;
     }
+    const pin = String(msg.pin);
+    if (starting && msg.created === true) {
+        // this page started the game: the big screen joins it with the host key
+        const hostKey = lastHostKey;
+        controlled = {pin, hostPin: starting.hostPin, hostKey, gameId: starting.gameId};
+    }
+    if (!controlled || controlled.pin !== pin) {
+        return; // not the game asked for
+    }
     joined = true;
+    saveControlled(controlled);
     showError('');
     hide($('#connectPanel'));
     show($('#controlPanel'));
     $('#gameName').textContent = typeof msg.name === 'string' ? msg.name : '';
     $('#pin').textContent = pin;
+
+    const screen = $('#screen');
+    if (controlled.hostKey && controlled.gameId) {
+        const link = $<HTMLAnchorElement>('#screenLink');
+        const fragment = new URLSearchParams({pin, key: controlled.hostKey, game: controlled.gameId});
+        link.href = `${data.hostUrl}#${fragment}`;
+        show(screen);
+    }
     if (!$('#status').textContent) {
-        $('#status').textContent = t.remote.waitingForHost; // until the host screen tells where the game is
+        // until the big screen tells where the game is
+        $('#status').textContent = controlled.hostKey ? t.remote.openScreenFirst : t.remote.waitingForHost;
     }
 }
 
@@ -194,5 +267,30 @@ function showState(state: RemoteState) {
             li.append(name, remove);
             return li;
         }));
+    }
+}
+
+function saveControlled(game: Controlled) {
+    try {
+        sessionStorage.setItem(CONTROLLED_KEY, JSON.stringify(game));
+    } catch {
+        // storage unavailable: a reload asks again
+    }
+}
+
+function loadControlled(): Controlled | null {
+    try {
+        const game = JSON.parse(sessionStorage.getItem(CONTROLLED_KEY) || 'null') as Controlled | null;
+        return game && PIN_PATTERN.test(game.pin) && HOST_PIN_PATTERN.test(game.hostPin) ? game : null;
+    } catch {
+        return null;
+    }
+}
+
+function forgetControlled() {
+    try {
+        sessionStorage.removeItem(CONTROLLED_KEY);
+    } catch {
+        // storage unavailable: nothing was saved
     }
 }

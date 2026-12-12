@@ -79,14 +79,34 @@ const MAX_PIN_TRIES = 10;
  * cannot be taken over again; the host PIN lets remote controls in.
  */
 export const create = (hostId: string, gameId: string, hostKey: string | null, hostPin: string) => {
-    let pin: string, game: Game | null;
+    const pin = newGame({gameId, host: hostId, hostKey, hostPin: hostPin.toLowerCase(), nicks: [], ids: {}, current: null});
+    setSession(hostId, {pin, host: true});
+    return pin;
+};
+
+/**
+ * Starts a game from a remote control, before it has a big screen: the screen joins it as its host with
+ * the host key (see reconnectHost). The remote control is in the game from the start. Returns the pin.
+ */
+export const createFromRemote = (remoteId: string, gameId: string, hostKey: string, hostPin: string) => {
+    const pin = newGame({
+        gameId, host: null, hostKey, hostPin: hostPin.toLowerCase(), remotes: 1, nicks: [], ids: {}, current: null
+    });
+    setSession(remoteId, {pin, remote: true});
+    return pin;
+};
+
+/** Puts a game on a free pin and returns the pin. */
+const newGame = (game: Game) => {
+    let pin: string, created: boolean;
     do {
         pin = String(Math.floor(Math.random() * 90000) + 10000);
-        game = modifyGame(pin, (existing) => existing || {
-            gameId, host: hostId, hostKey, hostPin: hostPin.toLowerCase(), nicks: [], ids: {}, current: null
+        created = false;
+        modifyGame(pin, (existing) => {
+            created = !existing;
+            return existing || game;
         });
-    } while (game!.host !== hostId); // the modifier always returns a game
-    setSession(hostId, {pin, host: true});
+    } while (!created);
     return pin;
 };
 

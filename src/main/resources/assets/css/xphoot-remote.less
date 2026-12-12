@@ -79,6 +79,48 @@ form {
     gap: 0.5rem;
 }
 
+.card {
+    padding: 1rem;
+    border-radius: 0.75rem;
+    background: rgba(255, 255, 255, 0.35);
+}
+
+.hint {
+    font-size: 1rem;
+}
+
+select {
+    min-height: 3rem;
+    padding: 0.5rem 0.75rem;
+    border: 2px solid @ink;
+    border-radius: 0.75rem;
+    background: @white;
+    color: @ink;
+    font: inherit;
+}
+
+#screen {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+a.button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: 0.75rem;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:focus-visible {
+        outline: 3px solid @white;
+        outline-offset: 2px;
+    }
+}
+
 input {
     min-height: 3rem;
     padding: 0.5rem 0.75rem;
@@ -88,6 +130,7 @@ input {
 
     &[aria-invalid="true"] {
         border-color: #7a0f0f;
+        border-width: 3px;
     }
 }
 

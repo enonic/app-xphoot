@@ -218,3 +218,12 @@ export const createSocket = <M>(url: string, {onOpen, onClose, handlers}: Socket
         }
     };
 };
+
+/**
+ * A game's host key: 16 random bytes, base64url. The big screen takes its game (back) with it, e.g.
+ * after a reload or from the link the remote control opens.
+ */
+export const newHostKey = () => {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};

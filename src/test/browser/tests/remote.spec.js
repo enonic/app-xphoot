@@ -1,7 +1,7 @@
 // The remote control: the big screen shows no buttons while the host drives the game from a phone.
 // The test passes messages between the two pages, as the game server does.
 const {test, expect, devices} = require('@playwright/test');
-const {openPage, game, GAME, expectAccessible} = require('../helpers');
+const {openPage, game, GAME, expectAccessible, fakeWebSocket} = require('../helpers');
 
 test('a phone drives the game while the big screen shows no buttons', async ({browser}) => {
     const host = await openPage(await browser.newContext(), '/host.html', {clock: true});
@@ -24,6 +24,7 @@ test('a phone drives the game while the big screen shows no buttons', async ({br
     const remote = game(phone);
     await expect(phone.locator('#gamePin'), 'the game PIN comes from the link').toHaveValue('12345');
     await expect(phone.locator('#hostPin')).toBeFocused();
+    await expect(phone.locator('#startForm'), 'the link is for controlling, not starting').toBeHidden();
     await expectAccessible(phone, 'the remote control asking for the host PIN');
     await phone.fill('#hostPin', 'quiz42');
     await phone.press('#hostPin', 'Enter');
@@ -90,18 +91,18 @@ test('a phone drives the game while the big screen shows no buttons', async ({br
 test('the remote control asks for the game PIN and the host PIN', async ({browser}) => {
     const phone = await openPage(await browser.newContext(devices['iPhone 13']), '/remote.html');
     const remote = game(phone);
-    await expect(phone.locator('#gamePin')).toBeFocused();
-    await phone.click('button[type=submit]');
+    await expect(phone.locator('#quiz'), 'starting a game comes first').toBeFocused();
+    await phone.click('#connectForm button[type=submit]');
     await expect(phone.locator('#message')).toHaveText('Enter the game PIN: 5 digits.');
     await expect(phone.locator('#gamePin')).toHaveAttribute('aria-invalid', 'true');
     await phone.fill('#gamePin', '12345');
-    await phone.click('button[type=submit]');
+    await phone.click('#connectForm button[type=submit]');
     await expect(phone.locator('#message')).toHaveText('Enter the host PIN.');
     await expect(phone.locator('#hostPin')).toBeFocused();
     expect(await remote.sent(), 'nothing is sent before both are there').toEqual([]);
 
     await phone.fill('#hostPin', 'guess');
-    await phone.click('button[type=submit]');
+    await phone.click('#connectForm button[type=submit]');
     expect(await remote.last()).toEqual({action: 'join', role: 'remote', pin: '12345', hostPin: 'guess'});
     await remote.receive({action: 'joinAck', error: 'Wrong host PIN', errorType: 'wrongHostPin'});
     await expect(phone.locator('#message')).toHaveText('Wrong host PIN.');
@@ -114,4 +115,62 @@ test('the remote control asks for the game PIN and the host PIN', async ({browse
     await expect(phone.locator('#controlPanel')).toBeHidden();
     await expectAccessible(phone, 'the remote control with an error');
     expect(phone.errors).toEqual([]);
+});
+
+test('a game starts on the remote control, which opens the big screen in a new tab', async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 1280, height: 800}});
+    const control = await openPage(context, '/remote.html');
+    const remote = game(control);
+    await expectAccessible(control, 'the remote control, to start a game');
+
+    await control.click('#startForm button[type=submit]');
+    await expect(control.locator('#message')).toHaveText('Pick a quiz.');
+    await control.selectOption('#quiz', 'g1');
+    await control.click('#startForm button[type=submit]');
+    await expect(control.locator('#message')).toHaveText('Pick a host PIN for this game: 4 to 32 letters and digits.');
+    await control.fill('#newHostPin', 'Quiz42');
+    await control.press('#newHostPin', 'Enter');
+    const start = await remote.last();
+    expect(start).toEqual({action: 'join', role: 'control', gameId: 'g1', hostPin: 'Quiz42', hostKey: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/)});
+
+    await remote.receive({action: 'joinAck', pin: '12345', name: 'Nerd quiz', gameId: 'g1', created: true});
+    await expect(control.locator('#status')).toHaveText('Open the big screen to show the lobby.');
+    const link = control.locator('#screenLink');
+    await expect(link).toHaveAttribute('target', '_blank');
+    const href = await link.getAttribute('href');
+    expect(href).toMatch(new RegExp(`/host\\.html#pin=12345&key=${start.hostKey}&game=g1$`));
+    await expectAccessible(control, 'the remote control with the big screen link');
+
+    // the big screen, in a new tab
+    await context.addInitScript(fakeWebSocket);
+    const [screen] = await Promise.all([context.waitForEvent('page'), link.click()]);
+    screen.errors = [];
+    screen.on('pageerror', (e) => screen.errors.push(e.message));
+    await screen.waitForLoadState();
+    await expect.poll(() => screen.evaluate(() => location.hash), 'the key leaves the address on the big screen').toBe('');
+    const server = game(screen);
+    await expect.poll(() => server.sent()).toContainEqual({action: 'join', role: 'host', gameId: 'g1', pin: '12345', hostKey: start.hostKey});
+    await server.receive({action: 'joinAck', pin: '12345', game: GAME, players: ['alice'], current: null, remotes: 1});
+    await expect(screen.locator('#joinPanel')).toBeVisible();
+    await expect(screen.locator('#pin')).toHaveText('12345');
+    await expect(screen.locator('#players li span:first-child')).toHaveText(['alice']);
+    await expect(screen.locator('#remoteButton'), 'no buttons on the big screen').toBeHidden();
+    const state = (await server.sent()).filter((m) => m.action === 'remoteState').pop();
+    expect(state.state).toMatchObject({phase: 'lobby', players: ['alice']});
+
+    // a reload of the remote control goes on controlling the game
+    await control.reload();
+    await expect.poll(() => remote.last()).toEqual({action: 'join', role: 'remote', pin: '12345', hostPin: 'Quiz42'});
+    await remote.receive({action: 'joinAck', pin: '12345', name: 'Nerd quiz'});
+    await expect(control.locator('#screenLink'), 'with the big screen link still there').toHaveAttribute('href', href);
+    expect([...control.errors, ...screen.errors]).toEqual([]);
+});
+
+test('a big screen link to a game that is gone says so', async ({browser}) => {
+    const screen = await openPage(await browser.newContext(), '/host.html#pin=12345&key=abcdefghijklmnopqrstuv&game=g1');
+    const server = game(screen);
+    await expect.poll(() => server.count()).toBe(1);
+    await server.receive({action: 'joinAck', error: 'Pick a host PIN', errorType: 'wrongHostPin'});
+    await expect(screen.locator('#selectError')).toContainText('no longer leads to a game');
+    await expect(screen.locator('#selectPanel')).toBeVisible();
 });

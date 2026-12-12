@@ -60,7 +60,7 @@ const render = (gameId: string | string[] | undefined, req?: Request): Response 
     };
 };
 
-export {render};
+export {render, getGames};
 
 const getGames = () => query<Content<GameData>>({
     start: 0,

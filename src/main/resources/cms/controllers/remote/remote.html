@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8"/>
     <meta name="robots" content="noindex, nofollow"/>
-    <title data-th-text="|${t.remote.title} – xpHoot|">Remote control – xpHoot</title>
+    <title data-th-text="|${t.remote.title} – xpHoot|">Host a game – xpHoot</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
     <meta name="theme-color" data-th-content="${pwa.themeColor}" content="#51a8fa"/>
     <link rel="manifest" data-th-href="${pwa.manifestUrl}" href="/manifest.webmanifest"/>
@@ -21,9 +21,24 @@
 
 <main>
     <section id="connectPanel" class="panel">
-        <h1 data-th-text="${t.remote.title}">Remote control</h1>
-        <p data-th-text="${t.remote.intro}">Enter the game PIN from the big screen and the host PIN picked when the game started.</p>
-        <form id="connectForm" novalidate="novalidate">
+        <form id="startForm" class="card" novalidate="novalidate" aria-labelledby="startTitle">
+            <h1 id="startTitle" data-th-text="${t.remote.title}">Host a game</h1>
+            <label for="quiz" data-th-text="${t.remote.quiz}">Quiz</label>
+            <select id="quiz" aria-describedby="message">
+                <option value="" data-th-text="${t.remote.pickQuiz}">Pick a quiz</option>
+            </select>
+            <label for="newHostPin" data-th-text="${t.host.hostPin}">Host PIN</label>
+            <input type="password" id="newHostPin" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off"
+                   minlength="4" maxlength="32" enterkeyhint="go" aria-describedby="newHostPinHint message"/>
+            <p id="newHostPinHint" class="hint" data-th-text="${t.host.hostPinHint}">Pick one for this game: 4 to 32 letters and digits.</p>
+            <button type="submit" class="primary" data-th-text="${t.remote.start}">Start</button>
+        </form>
+
+        <p id="message" class="message" role="alert"></p>
+
+        <form id="connectForm" class="card" novalidate="novalidate" aria-labelledby="controlTitle">
+            <h1 id="controlTitle" data-th-text="${t.host.controlRunning}">Control a running game</h1>
+            <p data-th-text="${t.remote.intro}">Enter the game PIN from the big screen and the host PIN picked when the game started.</p>
             <label for="gamePin" data-th-text="${t.remote.gamePin}">Game PIN</label>
             <input type="text" id="gamePin" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off"
                    autocorrect="off" spellcheck="false" enterkeyhint="next" aria-describedby="message"/>
@@ -32,7 +47,6 @@
                    maxlength="32" enterkeyhint="go" aria-describedby="message"/>
             <button type="submit" class="primary" data-th-text="${t.remote.connect}">Connect</button>
         </form>
-        <p id="message" class="message" role="alert"></p>
     </section>
 
     <section id="controlPanel" class="panel" hidden>
@@ -41,6 +55,11 @@
             <p><span data-th-text="${t.host.gamePin}">Game PIN:</span> <strong id="pin"></strong></p>
         </header>
         <p id="status" class="status" aria-live="polite"></p>
+
+        <div id="screen" hidden>
+            <a id="screenLink" class="button primary" target="_blank" rel="noopener" data-th-text="${t.remote.openScreen}">Open the big screen</a>
+            <p class="hint" data-th-text="${t.remote.openScreenHelp}">Opens the lobby in a new tab: put it on the projector.</p>
+        </div>
 
         <button type="button" id="goButton" class="primary go" hidden data-th-text="${t.host.go}">Go!</button>
 
