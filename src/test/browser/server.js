@@ -29,11 +29,47 @@ const HOST_CONFIG = {
     games: [{id: 'g1', name: 'Nerd quiz', musicUrl: ''}]
 };
 
+/** The app's phrases (src/main/resources/i18n), nested by key like the controllers send them. */
+const phrases = (lang, sections) => {
+    const read = (file) => fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n')
+        .filter((line) => line.trim() && !line.trim().startsWith('#'))
+        .map((line) => [line.substring(0, line.indexOf('=')).trim(), line.substring(line.indexOf('=') + 1).trim()]) : [];
+    const flat = new Map([...read(path.join(RESOURCES, 'i18n/phrases.properties')),
+        ...(lang === 'en' ? [] : read(path.join(RESOURCES, `i18n/phrases_${lang}.properties`)))]);
+    const nested = {};
+    for (const [key, value] of flat) {
+        const keys = key.split('.');
+        if (sections.includes(keys[0])) {
+            let node = nested;
+            keys.slice(0, -1).forEach((k) => (node = node[k] ??= {}));
+            node[keys[keys.length - 1]] = value;
+        }
+    }
+    return nested;
+};
+
+/** Norwegian for browsers that ask for it first, as lib/xphoot/i18n.js decides. */
+const language = (req) => {
+    const first = String(req.headers['accept-language'] || '').split(',')
+        .map((part) => part.trim().split(/[-;]/)[0].toLowerCase())
+        .find((base) => ['nb', 'nn', 'no', 'en'].includes(base));
+    return ['nb', 'nn', 'no'].includes(first) ? 'no' : 'en';
+};
+
+const escapeText = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const escapeAttr = (value) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Fills in a Thymeleaf template the way the page controllers do, for the parts the pages use. */
-const render = (template, {config, assets}) => {
+const render = (template, {config, assets, lang, t}) => {
     let html = fs.readFileSync(path.join(RESOURCES, template), 'utf8');
+    // text: ${t.x.y} or |… ${t.x.y} …|; attributes: alt="…" data-th-alt="${t.x.y}"; lang="en" data-th-lang="${lang}"
+    const phrase = (key) => key.split('.').reduce((node, k) => node?.[k], t) ?? `?${key}?`;
+    const value = (expression) => expression.startsWith('|')
+        ? expression.slice(1, -1).replace(/\$\{t\.([\w.]+)\}/g, (m, key) => phrase(key))
+        : phrase(expression.replace(/^\$\{t\.|\}$/g, ''));
+    html = html.replace(/ data-th-text="(\|[^"|]*\$\{t\.[^"|]*\||\$\{t\.[\w.]+\})"([^>]*)>[^<]*</g, (m, expr, rest) => `${rest}>${escapeText(value(expr))}<`);
+    html = html.replace(/([\w-]+)="[^"]*" data-th-\1="\$\{t\.([\w.]+)\}"/g, (m, attr, key) => `${attr}="${escapeAttr(phrase(key))}"`);
+    html = html.replace(/lang="en" data-th-lang="\$\{lang\}"/, `lang="${lang}"`);
     if (config) {
         html = html.replace('data-th-data-config="${config}"', `data-config="${escapeAttr(JSON.stringify(config))}"`);
     }
@@ -47,16 +83,19 @@ const render = (template, {config, assets}) => {
 const LOGO = process.env.LOGO || 'img/logo.svg';
 const COMMON = {logo: LOGO, pwa: 'js/xphoot-pwa.js', common: 'js/xphoot-common.js'};
 
+const page = (template, sections, assets, config) => (lang) => {
+    const t = phrases(lang, sections);
+    return render(template, {lang, t, assets: {...COMMON, ...assets}, config: config && {...config, lang, t}});
+};
+
 const PAGES = {
-    '/host.html': () => render('cms/controllers/host/host.html', {
-        config: HOST_CONFIG, assets: {...COMMON, css: 'css/xphoot-host.css', js: 'js/xphoot-host.js'}
-    }),
-    '/player.html': () => render('cms/controllers/player/player.html', {
-        config: {wsUrl: 'ws://localhost/ws'}, assets: {...COMMON, css: 'css/xphoot-player.css', js: 'js/xphoot-player.js'}
-    }),
-    '/index.html': () => render('cms/pages/default/default.html', {assets: {...COMMON, css: 'css/main.css'}}),
+    '/host.html': page('cms/controllers/host/host.html', ['host', 'shape'],
+        {css: 'css/xphoot-host.css', js: 'js/xphoot-host.js'}, HOST_CONFIG),
+    '/player.html': page('cms/controllers/player/player.html', ['player', 'shape'],
+        {css: 'css/xphoot-player.css', js: 'js/xphoot-player.js'}, {wsUrl: 'ws://localhost/ws'}),
+    '/index.html': page('cms/pages/default/default.html', ['front'], {css: 'css/main.css'}),
     // with the sample content of the template
-    '/result.html': () => render('cms/controllers/result/result.html', {assets: {...COMMON, css: 'css/xphoot-result.css'}})
+    '/result.html': page('cms/controllers/result/result.html', ['result'], {css: 'css/xphoot-result.css'})
 };
 
 const MANIFEST = {
@@ -87,7 +126,7 @@ const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const route = url.pathname === '/' ? '/index.html' : url.pathname;
     if (PAGES[route]) {
-        return send(res, 200, 'text/html', PAGES[route]());
+        return send(res, 200, 'text/html', PAGES[route](language(req)));
     }
     if (route === '/manifest.webmanifest') {
         return send(res, 200, TYPES['.webmanifest'], JSON.stringify(MANIFEST));

@@ -1,5 +1,6 @@
 // The results page, rendered with the real Thymeleaf library, so the template itself is checked.
 const t = require('/lib/xp/testing');
+require('/test/i18n-mock.js');
 
 const ok = (cond, name, detail) => t.assertTrue(!!cond, detail === undefined ? name : `${name} -> ${JSON.stringify(detail)}`);
 
@@ -29,6 +30,7 @@ exports.testResultsPage = () => {
         ]}
     };
     const html = render();
+    ok(html.includes('<html lang="en">') && html.includes('<title>Results: Nerd &lt;quiz&gt; – xpHoot</title>'), 'English page title', html);
     ok(html.includes('<h1>Nerd &lt;quiz&gt;</h1>'), 'the game name is the heading, escaped', html);
     ok(html.includes('5 players'), 'the number of players', html);
     ok(/<time datetime="2026-12-12T18:30:05Z">\d+ Dec 2026 \d\d:\d\d<\/time>/.test(html), 'when it was played', html);
@@ -43,6 +45,10 @@ exports.testResultsPage = () => {
     ok(single.includes('<h1>Old game</h1>') && single.includes('1 player<'), 'one player, no game: the description', single);
     ok(JSON.stringify(rows(single)) === '["1|solo|12|top place-1"]', 'a single player is a list too', rows(single));
     ok(!single.includes('<time') && !single.includes('·'), 'no time when not known', single);
+
+    const norwegian = require('/cms/controllers/result/result.js').get({headers: {'Accept-Language': 'nb-NO'}}).body;
+    ok(norwegian.includes('<html lang="no">') && norwegian.includes('<span>1 spiller</span>') && norwegian.includes('>Plass</th>'),
+        'in Norwegian for a Norwegian browser', norwegian);
 
     content = {_id: 'r3', displayName: 'Empty', data: {}};
     ok(render().includes('Nobody played this game.'), 'no players');

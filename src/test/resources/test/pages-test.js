@@ -26,7 +26,7 @@ exports.testPlayerAndFrontPage = () => {
     const res = require('/cms/controllers/player/player.js').get({});
     ok(res.headers['Cache-Control'] === 'private, no-cache', 'player page is revalidated', res.headers);
     const {model} = JSON.parse(res.body);
-    ok(Object.keys(JSON.parse(model.config)).join() === 'wsUrl', 'player config has only the websocket url', model);
+    ok(Object.keys(JSON.parse(model.config)).join() === 'wsUrl,lang,t', 'player config: the websocket url and the text', model);
     const front = require('/cms/pages/default/default.js').get({});
     ok(front.headers['Cache-Control'] === 'private, no-cache', 'front page is revalidated');
     const page = JSON.parse(front.body).model;
@@ -97,4 +97,35 @@ exports.testSiteMountsEveryApi = () => {
     }
     ok(site.includes("match: \"type:'com.enonic.app.xphoot:game'\""), 'games have a page');
     ok(site.includes("match: \"type:'com.enonic.app.xphoot:gameResult'\""), 'results have a page');
+};
+
+exports.testLanguages = () => {
+    const {readPhrases} = require('/test/i18n-mock.js');
+    const en = readPhrases('/i18n/phrases.properties');
+    const no = readPhrases('/i18n/phrases_no.properties');
+    ok(Object.keys(en).length > 50, 'English phrases', Object.keys(en).length);
+    ok(JSON.stringify(Object.keys(en).sort()) === JSON.stringify(Object.keys(no).sort()), 'Norwegian has the same keys',
+        Object.keys(en).filter((k) => !(k in no)).concat(Object.keys(no).filter((k) => !(k in en))));
+    ok(Object.values({...en, ...no}).every((v) => v.trim()), 'no empty phrases');
+
+    const i18n = require('/lib/xphoot/i18n.js');
+    const lang = (header) => i18n.language({headers: {'Accept-Language': header}});
+    ok(lang('nb-NO,nb;q=0.9,en;q=0.8') === 'no', 'nb is Norwegian');
+    ok(lang('nn') === 'no' && lang('no') === 'no', 'nn and no too');
+    ok(lang('en-GB,nb;q=0.8') === 'en', 'English first stays English');
+    ok(lang('de,nb;q=0.5') === 'no', 'the first language the app has wins');
+    ok(lang('en;q=0.3,nb;q=0.9') === 'no', 'by weight, not by order');
+    ok(lang('de') === 'en' && lang('') === 'en' && i18n.language({}) === 'en', 'English otherwise');
+    ok(i18n.language({headers: {'accept-language': 'nb'}}) === 'no', 'header name in any case');
+    ok(i18n.format('{0} of {1}', 2, 3) === '2 of 3' && i18n.format('{0} {2}', 'a') === 'a {2}', 'format');
+
+    state.portalSite = fixtures.site;
+    const player = JSON.parse(require('/cms/controllers/player/player.js').get({headers: {'Accept-Language': 'nb'}}).body).model;
+    ok(player.lang === 'no' && player.t.player.join === 'Bli med' && player.t.shape.red === 'Sirkel', 'player page in Norwegian', player.t);
+    ok(!('host' in player.t), 'only the sections the page uses', Object.keys(player.t));
+    const config = JSON.parse(player.config);
+    ok(config.lang === 'no' && config.t.player.score.other === '{0} poeng', "the page's script gets the phrases too", config.t.player.score);
+    const res = require('/cms/controllers/host/host.js').get({headers: {}});
+    ok(JSON.parse(res.body).model.t.host.go === 'Go!' && res.headers.Vary === 'Accept-Language', 'host page in English, varying by language', res.headers);
+    drain();
 };

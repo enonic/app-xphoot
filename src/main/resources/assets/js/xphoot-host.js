@@ -1,8 +1,9 @@
-import {$, $$, show, hide, showOnly, getJson, fadeVolume, createSocket} from './xphoot-common.js';
+import {$, $$, show, hide, showOnly, getJson, fadeVolume, createSocket, format, plural} from './xphoot-common.js';
 import './xphoot-pwa.js';
 
 const data = JSON.parse(document.body.dataset.config);
 const role = 'host';
+const {lang, t} = data;
 
 const QUESTION_TIME = 20; // seconds to answer, unless the question sets its own
 const MIN_QUESTION_TIME = 5;
@@ -14,7 +15,6 @@ const FADE_OUT_TIME = 2000;
 const ALL_ANSWERED_GRACE_TIME = 2000; // ms to change an answer after everyone has answered
 
 const COLORS = ['red', 'blue', 'green', 'yellow'];
-const SHAPES = {red: 'Circle', blue: 'Square', green: 'Triangle', yellow: 'Cross'};
 const MUTED_KEY = 'xphoot-muted';
 
 const answerEls = {
@@ -50,6 +50,7 @@ let paused = false;
 let questionTime = QUESTION_TIME;
 
 const progressBar = createProgressBar($('#progressbar'));
+const waitingForPlayers = [...$('#joinStart').childNodes].map((node) => node.cloneNode(true)); // with its animated dots
 const pauseButton = $('#pauseButton');
 const muteButton = $('#muteButton');
 
@@ -111,14 +112,14 @@ $('#selectPanelLogo img').addEventListener('click', () => {
 function handleJoinAck(msg) {
     if (!game) {
         if (msg.errorType === 'wrongHostPin') {
-            showSelectError(msg.error);
+            showSelectError(hostPin ? t.host.hostPinWrong : t.host.hostPinMissing);
             const input = $('#hostPin');
             show($('#hostPinField'));
             input.setAttribute('aria-invalid', 'true');
             input.select();
             input.focus();
         } else if (msg.error) {
-            showSelectError('That game could not be started. Reload the page and pick a game again.');
+            showSelectError(t.host.gameNotStarted);
         } else {
             displayJoinPanel(msg);
         }
@@ -156,8 +157,8 @@ function handlePlayerJoined(nick) {
     remove.type = 'button';
     remove.className = 'removePlayer';
     remove.textContent = '×';
-    remove.setAttribute('aria-label', `Remove ${nick}`);
-    remove.title = 'Remove from the game';
+    remove.setAttribute('aria-label', format(t.host.remove, nick));
+    remove.title = t.host.removeTitle;
     remove.addEventListener('click', () => {
         send({action: 'removePlayer', nick});
         handlePlayerRemoved(nick, li);
@@ -179,15 +180,16 @@ function handlePlayerRemoved(nick, li) {
 
 function updateLobby() {
     const count = players.length;
-    $('#joinPlayersTitle').textContent = `${count} player${count === 1 ? '' : 's'} joined`;
+    $('#joinPlayersTitle').textContent = plural(lang, t.host.joined, count);
     $('#joinPlayersHeader').hidden = count === 0;
 
     const joinStart = $('#joinStart');
     if (count > 0) {
-        joinStart.textContent = 'Go!';
+        joinStart.textContent = t.host.go;
         joinStart.classList.add('start-ready');
         joinStart.disabled = false;
     } else {
+        joinStart.replaceChildren(...waitingForPlayers.map((node) => node.cloneNode(true)));
         joinStart.classList.remove('start-ready');
         joinStart.disabled = true;
     }
@@ -372,7 +374,7 @@ function displayJoinPanel(msg) {
     $('#pin').textContent = msg.pin;
     preloadQuestion(0); // while players join
     displayJoinQrCode(msg.pin);
-    $('.scoresHeaderText').textContent = 'Scoreboard';
+    $('.scoresHeaderText').textContent = t.host.scoreboard;
 }
 
 function displayJoinQrCode(pin) {
@@ -432,9 +434,9 @@ function displayCorrectAnswer(question) {
 }
 
 function displayScoreBoard(showTotalScores) {
-    let title = 'Question Scores';
+    let title = t.host.questionScores;
     if (showTotalScores) {
-        title = isMoreQuestions() ? 'Scoreboard' : 'Final Scoreboard';
+        title = isMoreQuestions() ? t.host.scoreboard : t.host.finalScoreboard;
     }
     $('.scoresHeaderText').textContent = title;
 
@@ -506,7 +508,8 @@ function showAnswerChart(question) {
         label.innerHTML = `<svg aria-hidden="true" focusable="false"><use href="#shape-${color}"/></svg>`;
         const text = document.createElement('span');
         text.className = 'visually-hidden';
-        text.textContent = `${SHAPES[color]}: ${question[color]}${correct ? ', the right answer' : ''}`;
+        const answer = `${t.shape[color]}: ${question[color]}`;
+        text.textContent = correct ? format(t.host.rightAnswer, answer) : answer;
         label.append(text);
         if (correct) {
             const tick = document.createElement('span');
@@ -524,8 +527,8 @@ function showAnswerChart(question) {
     const answered = totalAnswers();
     const everyone = Math.max(players.length, answered);
     $('figcaption', chart).textContent = answered === everyone
-        ? `Everyone answered`
-        : `${answered} of ${everyone} answered`;
+        ? t.host.everyoneAnswered
+        : format(t.host.answeredOf, answered, everyone);
     // restart the bars' animation
     chart.classList.remove('grown');
     void chart.offsetWidth;
@@ -622,7 +625,7 @@ function sendJoin(gameId) {
     hide($('#selectError'));
     hostPin = $('#hostPin').value.trim();
     if (!socket.send({action: 'join', role, gameId, hostPin})) {
-        showSelectError('Not connected to the game server yet. Try again in a moment.');
+        showSelectError(t.host.notConnected);
     }
 }
 

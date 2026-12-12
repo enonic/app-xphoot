@@ -7,6 +7,9 @@
 /** For pages and data: the browser may keep a copy, but must check with the server before using it. */
 exports.NO_CACHE = {'Cache-Control': 'private, no-cache'};
 
+/** For pages: as NO_CACHE, and their text depends on the browser's languages. */
+exports.PAGE = {...exports.NO_CACHE, Vary: 'Accept-Language'};
+
 /** An error response: never stored, so a fixed request works on the next try. */
 exports.error = (status) => ({
     status,

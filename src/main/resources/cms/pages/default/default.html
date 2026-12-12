@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-th-lang="${lang}">
 <head>
     <title>xpHoot</title>
     <meta charset="utf-8"/>
@@ -19,12 +19,12 @@
         <h1 class="logo-container">
             <img alt="xpHoot" data-th-src="${assets.logo}"/>
         </h1>
-        <a class="button" href="#" data-th-href="${playerUrl}">Join a game</a>
+        <a class="button" href="#" data-th-href="${playerUrl}" data-th-text="${t.front.join}">Join a game</a>
     </div>
 </main>
 
 <footer>
-    <a class="start-host" href="#" data-th-href="${hostUrl}">Host a new game</a>
+    <a class="start-host" href="#" data-th-href="${hostUrl}" data-th-text="${t.front.host}">Host a new game</a>
 </footer>
 
 <script type="module" data-th-src="${assets.pwa}" src="../../../assets/js/xphoot-pwa.js"></script>

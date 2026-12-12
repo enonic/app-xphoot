@@ -89,7 +89,7 @@ test('player joins, answers and sees the result', async ({browser}) => {
     expect(await server.last()).toEqual({action: 'join', role: 'player', nick: 'alice', pin: '12345'});
     await server.receive({action: 'joinAck', pin: '12345', nick: 'alice', sessionId: 's1'});
     await expect(player.locator('#readyPanel')).toBeVisible();
-    await expect(player.locator('#readyNick')).toHaveText('alice');
+    await expect(player.locator('#readyTitle')).toHaveText("You're in, alice!");
 
     await server.receive({action: 'questBegin', number: 1, question: {question: 'Q', red: 'A', blue: 'B', green: 'C'}});
     await expect(player.locator('#answer-grid')).toHaveClass(/answer-grid-3/);

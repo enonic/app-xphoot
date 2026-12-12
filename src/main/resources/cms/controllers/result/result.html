@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-th-lang="${lang}">
 <head>
     <meta charset="utf-8"/>
-    <title data-th-text="|Results: ${title} – xpHoot|">Results – xpHoot</title>
+    <title data-th-text="|${pageTitle} – xpHoot|">Results – xpHoot</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
     <meta name="theme-color" data-th-content="${pwa.themeColor}" content="#51a8fa"/>
     <link rel="icon" type="image/svg+xml" data-th-href="${pwa.icon}" href="../../../assets/img/icon.svg"/>
@@ -19,12 +19,12 @@
     </p>
 
     <table data-th-if="${hasPlayers}">
-        <caption class="visually-hidden">Players by score</caption>
+        <caption class="visually-hidden" data-th-text="${t.result.caption}">Players by score</caption>
         <thead>
         <tr>
-            <th scope="col">Place</th>
-            <th scope="col">Player</th>
-            <th scope="col">Score</th>
+            <th scope="col" data-th-text="${t.result.place}">Place</th>
+            <th scope="col" data-th-text="${t.result.player}">Player</th>
+            <th scope="col" data-th-text="${t.result.score}">Score</th>
         </tr>
         </thead>
         <tbody>
@@ -35,7 +35,7 @@
         </tr>
         </tbody>
     </table>
-    <p data-th-unless="${hasPlayers}">Nobody played this game.</p>
+    <p data-th-unless="${hasPlayers}" data-th-text="${t.result.nobody}">Nobody played this game.</p>
 </main>
 </body>
 </html>

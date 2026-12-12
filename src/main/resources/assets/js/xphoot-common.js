@@ -21,6 +21,16 @@ export const showOnly = (panels, panel) => {
     show(panel);
 };
 
+/** Fills {0}, {1}… in a phrase from the page config. */
+export const format = (phrase, ...values) => String(phrase ?? '')
+    .replace(/\{(\d+)\}/g, (match, i) => (i < values.length ? String(values[i]) : match));
+
+/** The phrase for a count, e.g. {one: '{0} player', other: '{0} players'}, by the language's plural rules. */
+export const plural = (lang, phrases, count) => format(phrases[new Intl.PluralRules(lang).select(count)] ?? phrases.other, count);
+
+/** An ordinal number, e.g. 2nd, from phrases by the language's ordinal rules. */
+export const ordinal = (lang, phrases, number) => format(phrases[new Intl.PluralRules(lang, {type: 'ordinal'}).select(number)] ?? phrases.other, number);
+
 export const getJson = async (url, params = {}) => {
     const target = new URL(url, location.href);
     for (const [key, value] of Object.entries(params)) {

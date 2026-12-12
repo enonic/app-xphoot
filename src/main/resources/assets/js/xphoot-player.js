@@ -1,11 +1,11 @@
-import {$, $$, show, hide, showOnly, createSocket} from './xphoot-common.js';
+import {$, $$, show, hide, showOnly, createSocket, format, plural, ordinal} from './xphoot-common.js';
 import './xphoot-pwa.js';
 
 const data = JSON.parse(document.body.dataset.config);
 const role = 'player';
+const {lang, t} = data;
 
 const COLORS = ['red', 'blue', 'green', 'yellow'];
-const SHAPES = {red: 'Circle', blue: 'Square', green: 'Triangle', yellow: 'Cross'};
 const STORAGE_KEY = 'xphoot-player';
 
 const answerEls = Object.fromEntries(COLORS.map((color) => [color, $(`.answer[data-color="${color}"]`)]));
@@ -42,7 +42,7 @@ restoreSession();
 const socket = createSocket(data.wsUrl, {
     onOpen() {
         if (wasDisconnected) {
-            setConnectionStatus('Reconnected');
+            setConnectionStatus(t.player.reconnected);
             setTimeout(() => setConnectionStatus(''), 2000);
         }
         if (playerNick) {
@@ -56,7 +56,7 @@ const socket = createSocket(data.wsUrl, {
     onClose() {
         if (!wasDisconnected) {
             wasDisconnected = true;
-            setConnectionStatus('Connection lost. Reconnecting…');
+            setConnectionStatus(t.player.connectionLost);
         }
     },
     handlers: {
@@ -108,17 +108,17 @@ function join() {
     const nick = nickInput.value.trim();
 
     if (!/^\d{5}$/.test(pin)) {
-        return showJoinError(pinInput, 'Enter the 5-digit game PIN shown on the big screen.');
+        return showJoinError(pinInput, t.player.pinInvalid);
     }
     if (!nick) {
-        return showJoinError(nickInput, 'Enter a nickname.');
+        return showJoinError(nickInput, t.player.nickMissing);
     }
     if (!sendJoin(nick, pin)) {
-        message.textContent = 'Not connected to the game server yet. Try again in a moment.';
+        message.textContent = t.player.notConnected;
         return;
     }
     joinButton.disabled = true;
-    joinButton.textContent = 'Joining…';
+    joinButton.textContent = t.player.joining;
 }
 
 function showJoinError(input, text) {
@@ -133,7 +133,7 @@ function showJoinError(input, text) {
 
 function resetJoinButton() {
     joinButton.disabled = false;
-    joinButton.textContent = 'Join';
+    joinButton.textContent = t.player.join;
 }
 
 function showJoinPanel() {
@@ -156,9 +156,9 @@ function handleJoined(msg) {
             showJoinPanel();
             showRemoved();
         } else if (msg.errorType === 'wrongNick') {
-            showJoinError(nickInput, 'That nickname is taken in this game. Try another one.');
+            showJoinError(nickInput, t.player.nickTaken);
         } else {
-            showJoinError(pinInput, 'No game found with that PIN. Check the big screen and try again.');
+            showJoinError(pinInput, t.player.pinWrong);
         }
         return;
     }
@@ -175,10 +175,8 @@ function handleJoined(msg) {
         }
         return;
     }
-    $('#readyNick').textContent = msg.nick;
-    $('#readyText').textContent = isReconnect
-        ? 'You are back in the game. Wait for the next question.'
-        : 'Watch the big screen. The first question is coming up.';
+    $('#readyTitle').textContent = format(t.player.ready, msg.nick);
+    $('#readyText').textContent = isReconnect ? t.player.backText : t.player.readyText;
     showPanel($('#readyPanel'));
 }
 
@@ -191,7 +189,7 @@ function handleRemoved() {
 }
 
 function showRemoved() {
-    message.textContent = 'The host removed you from the game. You can join again with another nickname.';
+    message.textContent = t.player.removed;
     nickInput.focus();
 }
 
@@ -206,7 +204,7 @@ function handleQuestionBegin({question, number = null, elapsed = 0}) {
     paused = false;
     currentQuestion = question;
 
-    $('#questionText').textContent = question.question || 'Pick an answer';
+    $('#questionText').textContent = question.question || t.player.pickAnswer;
     answerStatus.textContent = '';
     layOutAnswerGrid();
 
@@ -236,7 +234,7 @@ function handlePause({number = null}) {
     for (const color of COLORS) {
         answerEls[color].setAttribute('aria-disabled', 'true');
     }
-    setStatus('Paused by the host');
+    setStatus(t.player.paused);
 }
 
 function handleResume({number = null}) {
@@ -248,12 +246,12 @@ function handleResume({number = null}) {
     answerGrid.classList.remove('paused');
     if (currentAnswer && !acceptingAnswers) {
         lockAnswers();
-        setStatus('Answer sent. Waiting for the others…', `You answered ${describeAnswer(currentAnswer)}.`);
+        setStatus(t.player.answerSent, format(t.player.youAnswered, describeAnswer(currentAnswer)));
     } else {
         for (const color of COLORS) {
             answerEls[color].removeAttribute('aria-disabled');
         }
-        setStatus(currentAnswer ? 'Pick a new answer. Yours stays until you do.' : '');
+        setStatus(currentAnswer ? t.player.pickNew : '');
     }
 }
 
@@ -270,7 +268,7 @@ function handlePlayerAnswered(color) {
         navigator.vibrate?.(30);
     }
     lockAnswers();
-    setStatus('Answer sent. Waiting for the others…', `You answered ${describeAnswer(color)}.`);
+    setStatus(t.player.answerSent, format(t.player.youAnswered, describeAnswer(color)));
 }
 
 function lockAnswers() {
@@ -299,7 +297,7 @@ function reopenAnswers() {
     for (const color of COLORS) {
         answerEls[color].removeAttribute('aria-disabled');
     }
-    setStatus('Pick a new answer. Yours stays until you do.', `Your answer is ${describeAnswer(currentAnswer)}.`);
+    setStatus(t.player.pickNew, format(t.player.yourAnswer, describeAnswer(currentAnswer)));
     answerEls[currentAnswer].focus();
 }
 
@@ -324,8 +322,8 @@ function handleQuestionEnded({correctAnswer, number = null, results}) {
     let detail = '';
     if (!correct && currentQuestion && correctAnswer) {
         detail = currentAnswer
-            ? `The right answer was ${describeAnswer(correctAnswer)}.`
-            : `Time ran out. The right answer was ${describeAnswer(correctAnswer)}.`;
+            ? format(t.player.rightAnswer, describeAnswer(correctAnswer))
+            : format(t.player.timeUp, describeAnswer(correctAnswer));
     }
     $('.result-detail', panel).textContent = detail;
     showStanding(panel, results?.[playerNick], results ? Object.keys(results).length : 0);
@@ -341,10 +339,10 @@ function showStanding(panel, result, players) {
         place.textContent = '';
         return;
     }
-    points.textContent = result.points > 0 ? `+${result.points} points` : 'No points this time';
+    points.textContent = result.points > 0 ? format(t.player.points, result.points) : t.player.noPoints;
     place.textContent = result.place === 1
-        ? (players > 1 ? 'You are in the lead!' : '')
-        : `${ordinal(result.place)} place, ${result.total} points`;
+        ? (players > 1 ? t.player.lead : '')
+        : format(t.player.placeSoFar, placeOrdinal(result.place), result.total);
 }
 
 function handleQuizEnd(scores = {}) {
@@ -354,7 +352,7 @@ function handleQuizEnd(scores = {}) {
     const score = index >= 0 ? ranking[index][1] : 0;
 
     $('#playerPos').textContent = placeText(place, ranking.length);
-    $('#playerScore').textContent = `${score} point${score === 1 ? '' : 's'}`;
+    $('#playerScore').textContent = plural(lang, t.player.score, score);
     clearSession();
     showPanel($('#quizEndPanel'));
 }
@@ -417,24 +415,21 @@ function setStatus(text, detail = '') {
 
 function describeAnswer(color) {
     const text = currentQuestion?.[color];
-    return text ? `${SHAPES[color]}: ${text}` : SHAPES[color];
+    return text ? `${t.shape[color]}: ${text}` : t.shape[color];
 }
-
-const ordinalRules = new Intl.PluralRules('en', {type: 'ordinal'});
-const ordinalSuffix = {one: 'st', two: 'nd', few: 'rd', other: 'th'};
 
 function placeText(place, players) {
     if (place === 0) {
         return '';
     }
     if (place === 1) {
-        return 'You won!';
+        return t.player.won;
     }
-    return `${ordinal(place)} place of ${players}`;
+    return format(t.player.placeOf, placeOrdinal(place), players);
 }
 
-function ordinal(number) {
-    return `${number}${ordinalSuffix[ordinalRules.select(number)]}`;
+function placeOrdinal(number) {
+    return ordinal(lang, t.player.ordinal, number);
 }
 
 function setConnectionStatus(text) {

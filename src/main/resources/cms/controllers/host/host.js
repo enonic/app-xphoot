@@ -6,14 +6,17 @@ const assets = require('/lib/xphoot/assets');
 const http = require('/lib/xphoot/http');
 const pwa = require('/lib/xphoot/pwa');
 const siteLib = require('/lib/xphoot/site');
+const i18n = require('/lib/xphoot/i18n');
 
 const view = resolve('host.html');
 
 /** The host screen, shown on the big screen. ?game=<id> picks a game, ready to start. */
-exports.get = (req) => render(req?.params?.game);
+exports.get = (req) => render(req?.params?.game, req);
 
 /** The host screen, with the given game picked if there is one by that id. */
-const render = (gameId) => {
+const render = (gameId, req) => {
+    const lang = i18n.language(req);
+    const t = i18n.phrases(lang, ['host', 'shape']);
     const games = getGames();
     const config = {
         wsUrl: urls.apiUrl('game-hub', {type: 'websocket'}),
@@ -23,15 +26,19 @@ const render = (gameId) => {
         qrCodeUrl: urls.apiUrl('qrcode'),
         hostPinRequired: !!siteLib.getSiteConfig()?.hostPin,
         games,
-        selectedGame: games.some((g) => g.id === gameId) ? gameId : ''
+        selectedGame: games.some((g) => g.id === gameId) ? gameId : '',
+        lang,
+        t
     };
 
     // never cached: a reload must get the asset URLs of the current build
     return {
         contentType: 'text/html',
-        headers: http.NO_CACHE,
+        headers: http.PAGE,
         body: thymeleafLib.render(view, {
             pwa: pwa.pageModel(),
+            lang,
+            t,
             config: JSON.stringify(config),
             joinUrl: urls.getSiteUrl().replace(/^[a-z]+:\/\//i, ''),
             assets: assets.assetUrls({

@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="en" xmlns:th="http://www.w3.org/1999/xhtml">
+<html lang="en" data-th-lang="${lang}">
 <head>
     <meta charset="utf-8"/>
-    <title>Join game – xpHoot</title>
+    <title data-th-text="|${t.player.title} – xpHoot|">Join game – xpHoot</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
     <meta name="theme-color" data-th-content="${pwa.themeColor}" content="#51a8fa"/>
     <link rel="manifest" data-th-href="${pwa.manifestUrl}" href="/manifest.webmanifest"/>
@@ -31,29 +31,29 @@
 <main>
     <section id="joinPanel" class="panel join" aria-labelledby="joinTitle" hidden>
         <img class="logo" alt="" data-th-src="${assets.logo}"/>
-        <h1 id="joinTitle" class="visually-hidden" tabindex="-1">Join an xpHoot game</h1>
+        <h1 id="joinTitle" class="visually-hidden" tabindex="-1" data-th-text="${t.player.joinTitle}">Join an xpHoot game</h1>
 
         <form id="joinForm" class="join-form" novalidate="novalidate">
             <div class="field" id="pinField">
-                <label for="pin">Game PIN</label>
+                <label for="pin" data-th-text="${t.player.pin}">Game PIN</label>
                 <input id="pin" name="pin" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5"
                        autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next"
                        aria-describedby="message" required="required"/>
             </div>
             <div class="field">
-                <label for="nick">Nickname</label>
+                <label for="nick" data-th-text="${t.player.nick}">Nickname</label>
                 <input id="nick" name="nick" type="text" maxlength="20" autocomplete="nickname"
                        autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
                        aria-describedby="message" required="required"/>
             </div>
             <p id="message" class="message" role="alert"></p>
-            <button type="submit" id="sendJoin" class="primary">Join</button>
+            <button type="submit" id="sendJoin" class="primary" data-th-text="${t.player.join}">Join</button>
         </form>
     </section>
 
     <section id="readyPanel" class="panel status" aria-labelledby="readyTitle" hidden>
-        <h1 id="readyTitle" tabindex="-1">You're in, <span id="readyNick"></span>!</h1>
-        <p id="readyText">Watch the big screen. The first question is coming up.</p>
+        <h1 id="readyTitle" tabindex="-1"></h1>
+        <p id="readyText"></p>
     </section>
 
     <section id="questStartPanel" class="panel question" aria-labelledby="questionText" hidden>
@@ -62,28 +62,28 @@
             <!-- keeps its height whatever it shows, so the answers below never move under a finger -->
             <div class="answer-bar">
                 <p id="answerStatus" class="answer-status" aria-live="polite"></p>
-                <button type="button" id="changeAnswer" class="change-answer" hidden>Change answer</button>
+                <button type="button" id="changeAnswer" class="change-answer" hidden data-th-text="${t.player.changeAnswer}">Change answer</button>
             </div>
         </header>
         <div id="answer-grid" class="answer-grid answer-grid-4" role="group" aria-labelledby="questionText">
             <button type="button" id="answerRed" class="answer answerRed" data-color="red">
                 <svg class="shape" aria-hidden="true" focusable="false"><use href="#shape-red"/></svg>
-                <span class="visually-hidden">Circle:</span>
+                <span class="visually-hidden" data-th-text="|${t.shape.red}:|">Circle:</span>
                 <span class="answerText"></span>
             </button>
             <button type="button" id="answerBlue" class="answer answerBlue" data-color="blue">
                 <svg class="shape" aria-hidden="true" focusable="false"><use href="#shape-blue"/></svg>
-                <span class="visually-hidden">Square:</span>
+                <span class="visually-hidden" data-th-text="|${t.shape.blue}:|">Square:</span>
                 <span class="answerText"></span>
             </button>
             <button type="button" id="answerGreen" class="answer answerGreen" data-color="green">
                 <svg class="shape" aria-hidden="true" focusable="false"><use href="#shape-green"/></svg>
-                <span class="visually-hidden">Triangle:</span>
+                <span class="visually-hidden" data-th-text="|${t.shape.green}:|">Triangle:</span>
                 <span class="answerText"></span>
             </button>
             <button type="button" id="answerYellow" class="answer answerYellow" data-color="yellow">
                 <svg class="shape" aria-hidden="true" focusable="false"><use href="#shape-yellow"/></svg>
-                <span class="visually-hidden">Cross:</span>
+                <span class="visually-hidden" data-th-text="|${t.shape.yellow}:|">Cross:</span>
                 <span class="answerText"></span>
             </button>
         </div>
@@ -91,7 +91,7 @@
 
     <section id="correctAnswerPanel" class="panel result correct" aria-labelledby="correctTitle" hidden>
         <span class="result-icon" aria-hidden="true">✓</span>
-        <h1 id="correctTitle" tabindex="-1">Correct!</h1>
+        <h1 id="correctTitle" tabindex="-1" data-th-text="${t.player.correct}">Correct!</h1>
         <p class="result-detail"></p>
         <p class="result-points"></p>
         <p class="result-place"></p>
@@ -99,19 +99,19 @@
 
     <section id="wrongAnswerPanel" class="panel result wrong" aria-labelledby="wrongTitle" hidden>
         <span class="result-icon" aria-hidden="true">✗</span>
-        <h1 id="wrongTitle" tabindex="-1">Wrong!</h1>
+        <h1 id="wrongTitle" tabindex="-1" data-th-text="${t.player.wrong}">Wrong!</h1>
         <p class="result-detail"></p>
         <p class="result-points"></p>
         <p class="result-place"></p>
     </section>
 
     <section id="missedPanel" class="panel status" aria-labelledby="missedTitle" hidden>
-        <h1 id="missedTitle" tabindex="-1">You missed that question</h1>
-        <p>The connection dropped while it was on. You're back in for the next one.</p>
+        <h1 id="missedTitle" tabindex="-1" data-th-text="${t.player.missedTitle}">You missed that question</h1>
+        <p data-th-text="${t.player.missedText}">The connection dropped while it was on. You're back in for the next one.</p>
     </section>
 
     <section id="quizEndPanel" class="panel status" aria-labelledby="quizResultText" hidden>
-        <h1 id="quizResultText" tabindex="-1">Game over!</h1>
+        <h1 id="quizResultText" tabindex="-1" data-th-text="${t.player.gameOver}">Game over!</h1>
         <p id="playerPos" class="place"></p>
         <p id="playerScore"></p>
     </section>

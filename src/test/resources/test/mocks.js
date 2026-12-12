@@ -157,6 +157,8 @@ t.mock('/lib/xp/export.js', {
     }
 });
 
+require('/test/i18n-mock.js');
+
 t.mock('/lib/thymeleaf.js', {
     render: (view, model) => JSON.stringify({view: String(view), model})
 });

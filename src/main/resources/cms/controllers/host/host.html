@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-th-lang="${lang}">
 <head>
     <meta charset="utf-8"/>
-    <title>Host a game – xpHoot</title>
+    <title data-th-text="|${t.host.title} – xpHoot|">Host a game – xpHoot</title>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
     <meta name="theme-color" data-th-content="${pwa.themeColor}" content="#51a8fa"/>
     <link rel="manifest" data-th-href="${pwa.manifestUrl}" href="/manifest.webmanifest"/>
@@ -30,18 +30,18 @@
 
 <div id="selectPanel">
     <h1 id="selectPanelLogo">
-        <img alt="xpHoot (click for full screen)" data-th-src="${assets.logo}"/>
+        <img alt="xpHoot (click for full screen)" data-th-alt="${t.host.logo}" data-th-src="${assets.logo}"/>
     </h1>
     <div id="selectGame">
         <div>
             <p id="hostPinField" hidden>
-                <label for="hostPin">Host PIN</label>
+                <label for="hostPin" data-th-text="${t.host.hostPin}">Host PIN</label>
                 <input type="password" id="hostPin" autocomplete="current-password" spellcheck="false"/>
             </p>
-            <select name="games" id="games" aria-label="Game">
-                <option value="" selected>Select a game to start</option>
+            <select name="games" id="games" aria-label="Game" data-th-aria-label="${t.host.game}">
+                <option value="" selected data-th-text="${t.host.selectGame}">Select a game to start</option>
             </select>
-            <button type="button" id="startSelected" hidden>Start game</button>
+            <button type="button" id="startSelected" hidden data-th-text="${t.host.start}">Start game</button>
             <p id="selectError" role="alert" hidden></p>
         </div>
     </div>
@@ -50,20 +50,20 @@
 
 <div id="joinPanel" hidden>
     <div id="joinPin">
-        <div id="joinPinUrl">Join at <span data-th-text="${joinUrl}">&lt; xpHoot URL&gt;</span></div>
-        <h1 id="joinPinPin">Game PIN: <span id="pin">12345</span></h1>
+        <div id="joinPinUrl"><span data-th-text="${t.host.joinAt}">Join at</span> <span data-th-text="${joinUrl}">&lt; xpHoot URL&gt;</span></div>
+        <h1 id="joinPinPin"><span data-th-text="${t.host.gamePin}">Game PIN:</span> <span id="pin">12345</span></h1>
         <figure id="joinQr" hidden>
-            <img alt="QR code linking to the game"/>
-            <figcaption>Scan to join</figcaption>
+            <img alt="QR code linking to the game" data-th-alt="${t.host.qrCode}"/>
+            <figcaption data-th-text="${t.host.scanToJoin}">Scan to join</figcaption>
         </figure>
     </div>
     <div id="joinPlayers">
         <div id="joinStartContainer">
-            <button type="button" id="joinStart" disabled>Waiting for Players<span class="one">.</span><span class="two">.</span><span class="three">.</span></button>
+            <button type="button" id="joinStart" disabled><span data-th-text="${t.host.waiting}">Waiting for Players</span><span class="one">.</span><span class="two">.</span><span class="three">.</span></button>
         </div>
 
         <div id="joinPlayersHeader" hidden>
-            <h2 id="joinPlayersTitle">Waiting for players</h2>
+            <h2 id="joinPlayersTitle"></h2>
         </div>
 
         <ul id="players"></ul>
@@ -110,7 +110,7 @@
 
 <div id="scoresPanel" hidden>
     <div id="scoresHeader">
-        <h1 class="scoresHeaderText">Scoreboard</h1>
+        <h1 class="scoresHeaderText" data-th-text="${t.host.scoreboard}">Scoreboard</h1>
     </div>
     <div id="scoresPlayers">
         <ul></ul>
@@ -118,19 +118,19 @@
 </div>
 
 <!-- Game controls, also on the keyboard: P pauses, N goes on to the next step, M mutes -->
-<div id="hostControls" role="toolbar" aria-label="Game controls" hidden>
-    <button type="button" id="pauseButton" aria-keyshortcuts="P" aria-pressed="false">Pause</button>
-    <button type="button" id="nextButton" aria-keyshortcuts="N">Next</button>
-    <button type="button" id="muteButton" aria-keyshortcuts="M" aria-pressed="false">Mute</button>
+<div id="hostControls" role="toolbar" aria-label="Game controls" data-th-aria-label="${t.host.controls}" hidden>
+    <button type="button" id="pauseButton" aria-keyshortcuts="P" aria-pressed="false" data-th-text="${t.host.pause}">Pause</button>
+    <button type="button" id="nextButton" aria-keyshortcuts="N" data-th-text="${t.host.next}">Next</button>
+    <button type="button" id="muteButton" aria-keyshortcuts="M" aria-pressed="false" data-th-text="${t.host.mute}">Mute</button>
 </div>
-<p id="pausedBanner" role="status" hidden>Paused</p>
+<p id="pausedBanner" role="status" hidden data-th-text="${t.host.paused}">Paused</p>
 
 </main>
 
 
 <div id="gameLost" role="alert" hidden>
-    <p>This game is no longer on the server, so players cannot reach it. Reload to start a new game.</p>
-    <button type="button" id="reload">Reload</button>
+    <p data-th-text="${t.host.gameLost}">This game is no longer on the server, so players cannot reach it. Reload to start a new game.</p>
+    <button type="button" id="reload" data-th-text="${t.host.reload}">Reload</button>
 </div>
 
 <script type="module" data-th-src="${assets.js}" src="../../../assets/js/xphoot-host.js"></script>

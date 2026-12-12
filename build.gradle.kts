@@ -13,6 +13,7 @@ dependencies {
     include(xplibs.project)
     include(xplibs.export)
     include(xplibs.grid)
+    include(xplibs.i18n)
     include(xplibs.io)
     include(xplibs.portal)
     include(xplibs.websocket)
