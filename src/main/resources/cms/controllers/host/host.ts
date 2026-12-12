@@ -24,6 +24,7 @@ const view = resolve('host.html');
 export const GET = (req?: Request): Response => {
     const lang = language(req);
     const t = phrases(lang, ['host', 'shape']);
+    const screen = screenCode(req) ?? '';
     const config = {
         wsUrl: apiUrl('game-hub', {type: 'websocket'}),
         mediaUrl: apiUrl('media'),
@@ -33,7 +34,7 @@ export const GET = (req?: Request): Response => {
         music: Object.fromEntries(getGames().filter((g) => g.musicUrl).map((g) => [g.id, g.musicUrl])),
         // what the remote control's sound button plays
         sounds: assetUrls({bells: 'audio/bells.mp3', cheers: 'audio/cheers.mp3'}),
-        screen: screenCode(req) ?? '',
+        screen,
         lang,
         t
     };
@@ -49,6 +50,8 @@ export const GET = (req?: Request): Response => {
             lang,
             t,
             config: JSON.stringify(config),
+            // a big screen link: the game shows once the server has it, without the form for a code first
+            showing: !!screen,
             joinUrl: getSiteUrl().replace(/^[a-z]+:\/\//i, ''),
             remoteUrl: `${getSiteUrl()}/remote`,
             assets: assetUrls({

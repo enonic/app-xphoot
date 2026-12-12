@@ -207,5 +207,8 @@ exports.testRemotePage = () => {
 
     const host = JSON.parse(require('/cms/controllers/host/host.js').GET({}).body).model;
     ok(host.remoteUrl === 'https://quiz.example.com/site/remote', 'the host links to it on the public address', host.remoteUrl);
+    ok(host.showing === false, 'without a screen code the big screen asks for one', host);
+    const link = JSON.parse(require('/cms/controllers/host/host.js').GET({path: '/site/host/K3X9P2M7'}).body).model;
+    ok(link.showing === true && JSON.parse(link.config).screen === 'k3x9p2m7', 'a big screen link shows its game, with no form first', link);
     drain();
 };

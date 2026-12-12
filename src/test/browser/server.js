@@ -173,7 +173,8 @@ const server = http.createServer((req, res) => {
     if (screen) {
         const host = page('cms/controllers/host/host.html', ['host', 'shape'], {css: 'css/xphoot-host.css', js: 'js/xphoot-host.js'},
             {...HOST_CONFIG, screen}, {music: true});
-        return send(res, 200, 'text/html', host(language(req), url), host.csp);
+        const html = host(language(req), url).replace('<div id="selectPanel"', '<div id="selectPanel" hidden'); // data-th-hidden="${showing}"
+        return send(res, 200, 'text/html', html, host.csp);
     }
     if (PAGES[route]) {
         return send(res, 200, 'text/html', PAGES[route](language(req), url), PAGES[route].csp);

@@ -8,6 +8,8 @@ test('a big screen shows a game from the lobby to the final scoreboard', async (
     const server = game(screen);
     const quiz = createGame(screen);
     expect(new URL(screen.url()).pathname, 'the code stays in the address').toBe(`/host.html/${SCREEN}`);
+    expect(await screen.evaluate(() => [...document.querySelectorAll('#panels > div')].filter((d) => !d.hidden).map((d) => d.id)),
+        'a big screen link shows nothing but the game: no form for a code first').toEqual([]);
 
     await quiz.join('alice', 'bob');
     await expect(screen.locator('#joinPanel')).toBeVisible();
