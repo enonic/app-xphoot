@@ -3,9 +3,6 @@ mappings:
   - controller: "/cms/controllers/host/host.js"
     order: 50
     pattern: "/host"
-  - controller: "/cms/controllers/redirect/old-host-url.js"
-    order: 50
-    pattern: "/master"
   - controller: "/cms/controllers/player/player.js"
     order: 50
     pattern: "/player"
