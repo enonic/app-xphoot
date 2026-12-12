@@ -28,6 +28,7 @@ exports.testPlayerAndFrontPage = () => {
     ok(front.headers['Cache-Control'] === 'private, no-cache', 'front page is revalidated');
     const page = JSON.parse(front.body).model;
     ok(page.hostUrl === '/xphoot/remote' && page.playerUrl === '/xphoot/player', 'front page links: hosts start on the remote control', page);
+    ok(page.screenUrl === '/xphoot/host', 'and a big screen shows a game by its screen code', page);
     ok(page.christmas === (new Date().getMonth() === 11), 'snow at Christmas', page);
 };
 

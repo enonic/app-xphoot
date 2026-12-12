@@ -29,6 +29,8 @@ export const GET = (req: Request): Response => {
             // hosts start on the remote control, which opens the big screen
             hostUrl: pageUrl({path: `${sitePath}/remote`}),
             playerUrl: pageUrl({path: `${sitePath}/player`}),
+            // a big screen, e.g. one more for a running game: it asks for the screen code
+            screenUrl: pageUrl({path: `${sitePath}/host`}),
             assets: assetUrls({
                 css: 'css/main.css',
                 logo: logo(),

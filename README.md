@@ -46,9 +46,9 @@ quizzes, and publishes them. In a local XP, the site is at http://localhost:8080
   lower case are the same), then **Open the big screen**: the lobby opens in a new tab, for the projector.
   The big screen link is short, `<site>/host/<code>` with the game's 8-letter **screen code**, so it is easy
   to type on the computer at the projector.
-* **`<site>/host`** is a big screen: it asks for the screen code, which the remote control shows, and then
-  shows that game. Any number of big screens can show one game, and players join with the game PIN or the
-  QR code on any of them.
+* **`<site>/host`** is a big screen (**Show a game** on the front page): it asks for the screen code, which the
+  remote control shows, and then shows that game. Any number of big screens can show one game, and players
+  join with the game PIN or the QR code on any of them.
 * **`<site>/player`** is where players join on their phones.
 
 In Content Studio, the preview of a quiz is the remote control with that quiz picked: pick a host PIN and
