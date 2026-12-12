@@ -32,7 +32,7 @@
 <!-- hidden from the start for a big screen link, which has the code: the game comes instead -->
 <div id="selectPanel" data-th-hidden="${showing}">
     <h1 id="selectPanelLogo">
-        <img alt="xpHoot (click for full screen)" data-th-alt="${t.host.logo}" data-th-src="${assets.logo}"/>
+        <img alt="xpHoot (click for full screen)" data-th-alt="${t.host.logo}" data-th-src="${assets.logo}" width="487" height="235"/>
     </h1>
     <form id="screenForm" novalidate>
         <div>
@@ -58,7 +58,7 @@
         </div>
         <figure id="joinQr" data-th-classappend="${joinQr == null} ? 'loading'">
             <img alt="QR code linking to the game" data-th-alt="${t.host.qrCode}" data-th-src="${joinQr}"
-                 loading="eager" fetchpriority="high"/>
+                 width="600" height="600" loading="eager" fetchpriority="high"/>
             <figcaption data-th-text="${t.host.scanToJoin}">Scan to join</figcaption>
         </figure>
     </div>

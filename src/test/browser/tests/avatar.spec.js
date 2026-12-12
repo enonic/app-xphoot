@@ -1,7 +1,7 @@
 // Players may add a photo when they join: the phone makes it a small square JPEG, which the big screen and
 // the remote control show next to the nick.
 const {test, expect} = require('@playwright/test');
-const {openPage, game, expectAccessible, createGame, openScreen} = require('../helpers');
+const {openPage, game, expectAccessible, createGame, openScreen, unsized} = require('../helpers');
 
 /** A picture as a phone's file picker would give it: wide, red on the left and blue on the right, as PNG. */
 const picture = async (page, width = 600, height = 300) => {
@@ -176,6 +176,7 @@ test('the big screen shows the photos, and the first letter for players without 
     }
     await screen.clock.runFor(2100 + 1500);
     await expect(screen.locator('#scoresPlayers li img.avatar')).toHaveCount(2);
+    expect(await unsized(screen), 'photos have their size').toEqual([]);
     expect(screen.errors).toEqual([]);
 });
 
@@ -196,5 +197,6 @@ test('the remote control shows the photos in the lobby, so the host can remove a
     await phone.locator('#players li').nth(0).getByRole('button').click();
     expect(await remote.last()).toMatchObject({action: 'remote', pin: '12345', command: 'remove', nick: 'troll'});
     await expectAccessible(phone, 'lobby with photos');
+    expect(await unsized(phone), 'photos have their size').toEqual([]);
     expect(phone.errors).toEqual([]);
 });

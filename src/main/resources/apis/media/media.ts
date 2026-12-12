@@ -30,7 +30,8 @@ export const GET = (req: Request): Response => {
     return {
         contentType: 'application/json',
         headers: NO_CACHE,
-        body: {url}
+        // an image's size, when known, for its shape before it has loaded
+        body: {url, ...(imageId ? imageSize(content) : {})}
     };
 };
 
@@ -42,6 +43,14 @@ const imageScale = (image: Content, height: string | string[] | undefined): Imag
     const stepped = Math.min(Math.ceil(requested / HEIGHT_STEP) * HEIGHT_STEP, MAX_HEIGHT);
     const original = originalSize(image);
     return original && stepped >= original ? 'full' : `height(${stepped})`;
+};
+
+/** The uploaded image's width and height in pixels, or nothing when unknown. */
+const imageSize = (image: Content): {width?: number; height?: number} => {
+    const info = image.x?.media?.imageInfo;
+    const width = Number(info?.imageWidth) || 0;
+    const height = Number(info?.imageHeight) || 0;
+    return width > 0 && height > 0 ? {width, height} : {};
 };
 
 /**

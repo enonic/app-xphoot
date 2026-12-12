@@ -1,4 +1,4 @@
-import {$, $$, show, hide, showOnly, createSocket, format, plural, ordinal, showInitial} from './xphoot-common.js';
+import {$, $$, show, hide, showOnly, createSocket, format, plural, ordinal, showInitial, AVATAR_SIZE} from './xphoot-common.js';
 import type {Color, PluralPhrases, Question} from './xphoot-common.js';
 import './xphoot-pwa.js';
 
@@ -105,7 +105,6 @@ const {lang, t} = data;
 const COLORS: Color[] = ['red', 'blue', 'green', 'yellow'];
 const STORAGE_KEY = 'xphoot-player';
 // The photo: a square JPEG this many pixels wide, at most this long as a data URL (the server's limit is 32 kB)
-const AVATAR_SIZE = 192;
 const MAX_AVATAR_LENGTH = 30000;
 
 const answerEls = Object.fromEntries(

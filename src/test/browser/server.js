@@ -193,7 +193,9 @@ const server = http.createServer((req, res) => {
     }
     // stubbed APIs: a picture for every image, and a QR code
     if (route === '/media' || route === '/song') {
-        return send(res, 200, 'application/json', JSON.stringify({url: url.searchParams.get('imageId') ? '/sample/image.png' : null}));
+        // the sample is the touch icon, 180 × 180
+        const image = url.searchParams.get('imageId') ? {url: '/sample/image.png', width: 180, height: 180} : {url: null};
+        return send(res, 200, 'application/json', JSON.stringify(image));
     }
     if (route === '/qrcode' || route.startsWith('/sample/')) {
         return send(res, 200, 'image/png', fs.readFileSync(path.join(RESOURCES, 'assets/img/apple-touch-icon.png')));

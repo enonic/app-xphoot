@@ -27,6 +27,10 @@ exports.testMedia = () => {
     ok(imgUrl({imageId: 'i1', height: 'x'}) === '/img/i1/full' && imgUrl({imageId: 'i1', height: '-5'}) === '/img/i1/full',
         'bad height ignored');
     ok(imgUrl({imageId: 'svg1', height: '345'}) === '/img/svg1/full', 'an SVG image comes as it is');
+    const sized = media.GET({params: {imageId: 'img1'}}).body;
+    ok(sized.width === 1600 && sized.height === 900, 'an image comes with its size, for its shape before it loads', sized);
+    ok(!('width' in media.GET({params: {imageId: 'i1'}}).body), 'not when the size is unknown');
+    ok(!('width' in media.GET({params: {audioId: 'a1'}}).body), 'nor for audio');
     ok(media.GET({params: {audioId: 'svg1'}}).status === 404, 'an SVG image is no audio');
     ok(media.GET({params: {audioId: 'a1'}}).body.url === '/att/a1', 'audio url');
     ok(media.GET({params: {}}).status === 400, 'nothing: 400');

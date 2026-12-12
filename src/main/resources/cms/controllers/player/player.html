@@ -31,7 +31,7 @@
 
 <main>
     <section id="joinPanel" class="panel join" aria-labelledby="joinTitle" hidden>
-        <img class="logo" alt="" data-th-src="${assets.logo}"/>
+        <img class="logo" alt="" data-th-src="${assets.logo}" width="487" height="235"/>
         <h1 id="joinTitle" class="visually-hidden" tabindex="-1" data-th-text="${t.player.joinTitle}">Join an xpHoot game</h1>
 
         <form id="joinForm" class="join-form" novalidate="novalidate">
@@ -52,7 +52,7 @@
                 <span id="photoLabel" class="label" data-th-text="${t.player.photo}">Photo (optional)</span>
                 <div class="photo-picker">
                     <span id="avatarFace" class="avatar avatar-preview" aria-hidden="true">
-                        <img id="avatarPreview" alt="" hidden/>
+                        <img id="avatarPreview" alt="" width="192" height="192" hidden/>
                         <svg class="avatar-blank" viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="9" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
                     </span>
                     <div class="photo-buttons">
@@ -70,7 +70,7 @@
     </section>
 
     <section id="readyPanel" class="panel status" aria-labelledby="readyTitle" hidden>
-        <div class="avatar own-avatar" aria-hidden="true"><img alt="" hidden/></div>
+        <div class="avatar own-avatar" aria-hidden="true"><img alt="" width="192" height="192" hidden/></div>
         <h1 id="readyTitle" tabindex="-1"></h1>
         <p id="readyText"></p>
     </section>
@@ -132,7 +132,7 @@
     </section>
 
     <section id="quizEndPanel" class="panel status" aria-labelledby="quizResultText" hidden>
-        <div class="avatar own-avatar" aria-hidden="true"><img alt="" hidden/></div>
+        <div class="avatar own-avatar" aria-hidden="true"><img alt="" width="192" height="192" hidden/></div>
         <h1 id="quizResultText" tabindex="-1" data-th-text="${t.player.gameOver}">Game over!</h1>
         <p id="playerPos" class="place"></p>
         <p id="playerScore"></p>

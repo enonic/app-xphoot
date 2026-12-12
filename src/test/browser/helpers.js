@@ -181,7 +181,12 @@ const openScreen = async (target, {clock = true, path = `/host.html/${SCREEN.toU
 const boardRows = (page) => page.locator('#scoresPlayers li').evaluateAll((items) => items.map((li) =>
     [...li.querySelectorAll('span:not(.visually-hidden)')].map((span) => span.textContent).join(' ')));
 
-module.exports = {fakeWebSocket, openPage, game, focused, expectAccessible, axeSource, GAME, SCREEN, PIN, createGame, openScreen, boardRows};
+/** Images shown without width and height attributes, which would shift the layout when they load. */
+const unsized = (page) => page.$$eval('img', (images) => images
+    .filter((img) => img.checkVisibility() && !(img.getAttribute('width') && img.getAttribute('height')))
+    .map((img) => img.outerHTML));
+
+module.exports = {fakeWebSocket, openPage, game, focused, expectAccessible, axeSource, GAME, SCREEN, PIN, createGame, openScreen, boardRows, unsized};
 
 /** Where the test server runs, for pages opened outside the test's own context. */
 module.exports.BASE = `http://localhost:${Number(process.env.PORT) || 8790}`;

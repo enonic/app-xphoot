@@ -1,4 +1,4 @@
-import {$, $$, show, hide, createSocket, format, plural, newScreenCode} from './xphoot-common.js';
+import {$, $$, show, hide, createSocket, format, plural, newScreenCode, AVATAR_SIZE} from './xphoot-common.js';
 import type {PluralPhrases} from './xphoot-common.js';
 import './xphoot-pwa.js';
 
@@ -294,6 +294,7 @@ function avatarOf(nick: string) {
     const img = document.createElement('img');
     img.className = 'avatar';
     img.alt = '';
+    img.width = img.height = AVATAR_SIZE;
     img.dataset.nick = nick;
     const photo = avatars.get(nick);
     if (photo) {

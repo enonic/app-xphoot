@@ -2,7 +2,7 @@
 // answers, and a wide one the whole width, under the countdown and the answer count.
 const {test, expect} = require('@playwright/test');
 const zlib = require('node:zlib');
-const {openScreen, createGame} = require('../helpers');
+const {openScreen, createGame, unsized} = require('../helpers');
 
 /** A plain PNG of the given size. */
 const png = (width, height) => {
@@ -32,11 +32,16 @@ test('on a 16-inch screen a wide image gets the room, the answers a third', asyn
     const [width, height] = [1728, 1117];
     const context = await browser.newContext({viewport: {width, height}});
     await context.route('**/sample/image.png', (route) => route.fulfill({body: png(1920, 640), contentType: 'image/png'}));
+    await context.route('**/media?*', (route) => route.fulfill({json: {url: '/sample/image.png', width: 1920, height: 640}}));
     const screen = await openScreen(context);
     const quiz = createGame(screen, {quiz: QUIZ, nicks: ['alice']});
     await quiz.start();
     const image = screen.locator('#questionImage');
     await expect(image).toBeVisible();
+    // its shape is known before it has loaded: no shift when it comes
+    await expect(image).toHaveAttribute('width', '1920');
+    await expect(image).toHaveAttribute('height', '640');
+    expect(await unsized(screen), 'every image shown has its size').toEqual([]);
     await expect.poll(() => image.evaluate((el) => el.naturalWidth)).toBe(1920);
 
     const drawn = await image.evaluate((el) => {

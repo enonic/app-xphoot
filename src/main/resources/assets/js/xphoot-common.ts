@@ -29,6 +29,9 @@ export const $ = <E extends Element | null = HTMLElement>(selector: string, root
 export const $$ = <E extends Element = HTMLElement>(selector: string, root: ParentNode = document) =>
     [...root.querySelectorAll<E>(selector)];
 
+/** Players' photos are squares of this many pixels: the phones make them so. */
+export const AVATAR_SIZE = 192;
+
 export const show = (el: HTMLElement) => {
     el.hidden = false;
 };

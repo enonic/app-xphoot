@@ -50,9 +50,9 @@ test('installable app', async ({browser}) => {
   await expect.poll(() => p.evaluate(() => window.__before === undefined).catch(() => false), {message: 'Try again reloads'}).toBe(true);
   ok('Try again keeps to the page policy', violations.length === 0, violations);
   await ctx.setOffline(false);
-  await p.waitForLoadState('load');
-  await p.waitForTimeout(1500);
-  ok('back online: the player page comes back', (await p.title()) === 'Join game – xpHoot', await p.title());
+  // the page reloads itself: its title, once the new page is there
+  await expect.poll(() => p.title().catch(() => ''), {message: 'back online: the player page comes back', timeout: 10000})
+    .toBe('Join game – xpHoot');
 
   // Nothing is cached by the app itself
   ok('no Cache Storage used', (await p.evaluate(() => caches.keys())).length === 0);

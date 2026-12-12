@@ -1,4 +1,4 @@
-import {$, $$, show, hide, showOnly, getJson, fadeVolume, createSocket, format, plural, showInitial} from './xphoot-common.js';
+import {$, $$, show, hide, showOnly, getJson, fadeVolume, createSocket, format, plural, showInitial, AVATAR_SIZE} from './xphoot-common.js';
 import type {Color, PluralPhrases, Question, QuestionAudio} from './xphoot-common.js';
 import './xphoot-pwa.js';
 
@@ -120,7 +120,7 @@ let shown: ScreenState | null = null; // the state on screen
 let tickTimer: ReturnType<typeof setTimeout> | undefined;
 let standingsTimer: ReturnType<typeof setTimeout> | undefined;
 let imageRequest = 0; // the latest question image request; older ones are ignored
-const imageUrls = new Map<string, Promise<string>>(); // image id and height -> promise of its URL; fetched ahead of its question
+const imageUrls = new Map<string, Promise<ImageUrl>>(); // image id and height -> promise of its URL and size; fetched ahead of its question
 const playerItems = new Map<string, HTMLLIElement>(); // the lobby's list, by nick
 let questionAudioPlaying = false;
 // counts the questions' music lookups: one that answers after a newer began, or the music stopped, is dropped
@@ -365,6 +365,7 @@ function avatarOf(nick: string): HTMLElement {
         const img = document.createElement('img');
         img.className = 'avatar';
         img.alt = '';
+        img.width = img.height = AVATAR_SIZE;
         img.src = photo;
         img.dataset.nick = nick;
         return img;
@@ -454,8 +455,16 @@ function displayQuestion(state: ScreenState) {
     hide(image);
     const request = ++imageRequest;
     if (question.image) {
-        loadImage(question.image).then((url) => {
+        loadImage(question.image).then(({url, width, height}) => {
             if (request === imageRequest && shown?.phase === 'question') {
+                // the image's shape before it has loaded; the layout sets the size it is shown at
+                if (width && height) {
+                    image.width = width;
+                    image.height = height;
+                } else {
+                    image.removeAttribute('width');
+                    image.removeAttribute('height');
+                }
                 image.src = url;
                 show(image);
             }
@@ -834,14 +843,21 @@ function fadeOutScores() {
         .then(() => $('#scoresPlayers > ul').replaceChildren());
 }
 
+/** Where a question image is, and its size in pixels when known. */
+interface ImageUrl {
+    url: string;
+    width?: number;
+    height?: number;
+}
+
 /** Fetches a question image's URL and the image itself, once per shown size. */
 function loadImage(imageId: string) {
     const height = imageHeight();
     const key = `${imageId}@${height}`;
     if (!imageUrls.has(key)) {
-        const request = getJson<{url: string}>(data.mediaUrl, {imageId, height}).then(({url}) => {
-            new Image().src = url; // into the browser cache
-            return url;
+        const request = getJson<ImageUrl>(data.mediaUrl, {imageId, height}).then((image) => {
+            new Image().src = image.url; // into the browser cache
+            return image;
         });
         request.catch(() => imageUrls.delete(key)); // try again next time
         imageUrls.set(key, request);
