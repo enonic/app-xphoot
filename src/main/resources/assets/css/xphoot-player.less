@@ -330,6 +330,8 @@ button {
 
 .avatar-initial::before {
     content: attr(data-initial);
+    // the capital itself in the middle, not its line: fonts put their capitals at different heights in the line
+    text-box: trim-both cap alphabetic;
 }
 
 .avatar-preview.avatar-initial {

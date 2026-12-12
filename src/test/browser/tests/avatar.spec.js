@@ -104,6 +104,8 @@ test('the photo is up to the player', async ({browser}) => {
     await player.fill('#nick', 'bob');
     await expect(face).toHaveAttribute('data-initial', 'B');
     const color = colorOf('bob'); // as on the big screen
+    expect(await face.evaluate((el) => getComputedStyle(el, '::before').textBox),
+        'the capital centred in the circle, whatever the font puts above and below it').toMatch(/cap alphabetic/);
     await expect(face).toHaveClass(new RegExp(color));
 
     await player.press('#nick', 'Enter');
@@ -150,6 +152,7 @@ test('the big screen shows the photos, and the first letter for players without 
     const bob = screen.locator('#players li').nth(1);
     await expect(bob.locator('.avatar-initial')).toHaveAttribute('data-initial', 'B');
     await expect(bob.locator('.avatar-initial')).toHaveClass(new RegExp(colorOf('bob')));
+    expect(await bob.locator('.avatar-initial').evaluate((el) => getComputedStyle(el, '::before').textBox)).toMatch(/cap alphabetic/);
     await expect(bob.locator('.avatar-initial')).toHaveAttribute('aria-hidden', 'true');
     await expect(screen.locator('#players li'), 'the text is the nicks').toHaveText(['alice', 'bob']);
 
