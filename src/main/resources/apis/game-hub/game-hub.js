@@ -7,8 +7,14 @@ var http = require('/lib/xphoot/http');
 // Messages the master sends to drive the game; forwarded to everyone in the game
 var MASTER_ACTIONS = ['questBegin', 'questEnd', 'showScores', 'quizEnd'];
 
+var ANSWERS = ['red', 'blue', 'green', 'yellow'];
+
 // Highest score a player can get for one question (see calculateScore in xphoot-master.js)
 var MAX_QUESTION_SCORE = 1000;
+
+// How much less time than the server measured a player may report for an answer:
+// the question reaches phones a little after it starts on the server
+var LATENCY_ALLOWANCE_MS = 3000;
 
 /**
  * Opens the game websocket. The repository and branch of the request (the site's project) are kept
@@ -140,12 +146,25 @@ function catchUp(sessionId, pin, player) {
     }
 }
 
+/**
+ * Passes an answer on to the master. Who answered and to which question come from the server, not from
+ * the message, so a player can only answer for itself. The time the phone reports is kept within what
+ * the server measured, so it cannot be faked much.
+ */
 function playerAnswer(event, message) {
-    var pin = toKey(message.pin);
-    var master = pin && games.getMaster(pin);
-    if (master) {
-        sendToClient(master, message);
+    var open = games.openQuestionFor(getId(event));
+    var answer = String(message.answer);
+    if (!open || ANSWERS.indexOf(answer) === -1 || !open.current.question[answer]) {
+        return;
     }
+    var elapsed = Math.max(0, Date.now() - open.current.startedAt);
+    var reported = Number(message.timeUsed);
+    var timeUsed = isFinite(reported) ? Math.min(elapsed, Math.max(reported, elapsed - LATENCY_ALLOWANCE_MS)) : elapsed;
+
+    sendToClient(open.master, {
+        action: 'playerAnswer', pin: open.pin, nick: open.nick, number: open.current.number,
+        answer: answer, timeUsed: Math.round(timeUsed)
+    });
 }
 
 /** Forwards game-driving messages to everyone in the game, but only when they come from its master. */
@@ -157,7 +176,7 @@ function fromMaster(event, message) {
 
     var current;
     if (message.action === 'questBegin') {
-        current = games.beginQuestion(pin, message.question);
+        current = games.beginQuestion(pin, message.question, toQuestionNumber(message.number));
         message.number = current && current.number;
     } else if (message.action === 'questEnd') {
         current = games.endQuestion(pin, toKey(message.correctAnswer));
@@ -288,6 +307,11 @@ function sendToClient(sessionId, message) {
 /** Pins, game ids and session ids are always strings, whatever the client sent. */
 function toKey(value) {
     return value === undefined || value === null || value === '' ? null : String(value);
+}
+
+function toQuestionNumber(value) {
+    var number = Number(value);
+    return number > 0 && number % 1 === 0 ? number : null;
 }
 
 function getId(event) {

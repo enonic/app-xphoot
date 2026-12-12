@@ -32,30 +32,32 @@ let playerScores = {};
 let playerAnswers = {}; // nick -> latest {answer, timeUsed}; players may change their answer
 let playerQuestionScores = {};
 let questionOpen = false;
-let questionNumber; // set by the server
+let questionNumber; // number of the question on screen, from 1
+let quizOver = false;
+let imageRequest = 0; // the latest question image request; older ones are ignored
+// Game messages wait while the connection is down, and are sent once the server has the master back
+let inGame = false;
+let unsent = [];
 let questionAudioPlaying = false;
 let gameMusicPlaying = false;
 
 const progressBar = createProgressBar($('#progressbar'), QUESTION_TRANSITION_TIME * 1000);
 
+// The master runs the game: it moves on by itself and tells the server, which passes it on to the
+// players. It does not wait for its own messages to come back, so a lost one cannot stop the game.
 const socket = createSocket(data.wsUrl, {
     onOpen() {
-        if (game) {
-            sendJoin(game.id);
+        if (game && !quizOver) {
+            socket.send({action: 'join', role, gameId: game.id, pin: gamePin}); // reconnect
         }
     },
+    onClose() {
+        inGame = false;
+    },
     handlers: {
-        joinAck: (msg) => {
-            if (!game) {
-                displayJoinPanel(msg);
-            }
-        },
+        joinAck: handleJoinAck,
         playerJoined: (msg) => handlePlayerJoined(msg.nick),
-        questBegin: (msg) => handleShowQuestion(msg.question, msg.number),
-        playerAnswer: (msg) => handlePlayerAnswer(msg),
-        questEnd: () => handleQuestEnded(),
-        showScores: () => handleShowScores(),
-        quizEnd: () => handleQuizEnd()
+        playerAnswer: (msg) => handlePlayerAnswer(msg)
     }
 });
 
@@ -68,6 +70,8 @@ $('#joinStart').addEventListener('click', (event) => {
     }
 });
 
+$('#reload').addEventListener('click', () => location.reload());
+
 $('#selectPanelLogo img').addEventListener('click', () => {
     if (document.fullscreenEnabled && !document.fullscreenElement) {
         document.body.requestFullscreen().catch(() => {
@@ -77,6 +81,33 @@ $('#selectPanelLogo img').addEventListener('click', () => {
 });
 
 // HANDLERS
+
+function handleJoinAck(msg) {
+    if (!game) {
+        if (msg.error) {
+            showSelectError('That game could not be started. Reload the page and pick a game again.');
+        } else {
+            displayJoinPanel(msg);
+        }
+    } else if (msg.pin === gamePin) {
+        // back in the game after a lost connection
+        inGame = true;
+        const pending = unsent;
+        unsent = [];
+        pending.forEach(send);
+    } else {
+        // the server no longer has this game (e.g. after a restart) or its quiz: players cannot reach it either
+        unsent = [];
+        show($('#gameLost'));
+    }
+}
+
+function showSelectError(text) {
+    const error = $('#selectError');
+    error.textContent = text;
+    show(error);
+    $('#games').value = '';
+}
 
 function handlePlayerJoined(nick) {
     players.push(nick);
@@ -127,7 +158,7 @@ function handleShowQuestion(question, number) {
 }
 
 function handlePlayerAnswer({nick, answer, timeUsed, number}) {
-    if (!questionOpen || !players.includes(nick) || !getQuestion(currentQuestNum)[answer]) {
+    if (!questionOpen || !players.includes(nick) || !COLORS.includes(answer) || !getQuestion(currentQuestNum)[answer]) {
         return; // late, unknown or bogus answer
     }
     if (number != null && questionNumber != null && number !== questionNumber) {
@@ -181,6 +212,7 @@ function handleShowScores() {
 }
 
 function handleQuizEnd() {
+    quizOver = true;
     displayScoreBoard(false);
     setTimeout(() => {
         fadeOutScores().then(() => {
@@ -195,6 +227,7 @@ function handleQuizEnd() {
 function displayJoinPanel(msg) {
     game = msg.game;
     gamePin = msg.pin;
+    inGame = true;
 
     showOnly(panels, $('#joinPanel'));
     $('#pin').textContent = msg.pin;
@@ -220,10 +253,13 @@ function displayQuestionPanel(question) {
 
     const image = $('#questionImage');
     hide(image);
+    const request = ++imageRequest;
     if (question.image) {
         getJson(data.mediaUrl, {imageId: question.image}).then((result) => {
-            image.src = result.url;
-            show(image);
+            if (request === imageRequest && questionOpen) {
+                image.src = result.url;
+                show(image);
+            }
         }).catch(console.error);
     }
 
@@ -311,6 +347,7 @@ function showAnswersPie() {
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
 
     hide($('#questionImage'));
+    imageRequest++; // a late image must not cover the pie
 
     // pie as a conic-gradient
     let offset = 0;
@@ -391,20 +428,26 @@ function startAudio(audio, fadeTime) {
 
 // SEND
 
+/** Sends a game message, or keeps it until the game is rejoined if the connection is down. */
 function send(msg) {
-    if (!msg.pin && gamePin) {
-        msg.pin = gamePin;
+    msg.pin = gamePin;
+    if (!inGame || !socket.send(msg)) {
+        unsent.push(msg);
     }
-    socket.send(msg);
 }
 
 function sendJoin(gameId) {
-    send({action: 'join', role, gameId});
+    hide($('#selectError'));
+    if (!socket.send({action: 'join', role, gameId})) {
+        showSelectError('Not connected to the game server yet. Try again in a moment.');
+    }
 }
 
 function sendQuestBegin() {
     const {answer, ...question} = getQuestion(currentQuestNum);
-    send({action: 'questBegin', question});
+    const number = currentQuestNum + 1;
+    send({action: 'questBegin', question, number});
+    handleShowQuestion(question, number);
 }
 
 function sendQuestEnd() {
@@ -413,14 +456,17 @@ function sendQuestEnd() {
     }
     progressBar.reset();
     send({action: 'questEnd', correctAnswer: getQuestion(currentQuestNum).answer});
+    handleQuestEnded();
 }
 
 function sendShowScores() {
     send({action: 'showScores'});
+    handleShowScores();
 }
 
 function sendQuizEnd() {
     send({action: 'quizEnd', scores: playerScores});
+    handleQuizEnd();
 }
 
 // UTILS

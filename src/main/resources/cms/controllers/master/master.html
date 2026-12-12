@@ -33,6 +33,7 @@
             <select name="games" id="games" aria-label="Game">
                 <option value="" selected="selected">&nbsp;Select a game to start</option>
             </select>
+            <p id="selectError" role="alert" hidden></p>
         </div>
     </div>
 
@@ -108,6 +109,11 @@
 </div>
 
 </main>
+
+<div id="gameLost" role="alert" hidden>
+    <p>This game is no longer on the server, so players cannot reach it. Reload to start a new game.</p>
+    <button type="button" id="reload">Reload</button>
+</div>
 
 <script type="module" data-th-src="${assets.js}" src="../../../assets/js/xphoot-master.js"></script>
 </body>

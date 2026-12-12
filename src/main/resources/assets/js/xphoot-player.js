@@ -20,10 +20,11 @@ const changeButton = $('#changeAnswer');
 const connection = $('#connection');
 
 let gamePin, playerNick, sessionId;
-let currentQuestion, currentAnswer, startTime;
-// Numbers of the question on screen and of the last result shown; the server numbers questions
+let currentQuestion, currentAnswer, answerTime, startTime;
+// Numbers of the question on screen and of the last result shown (the master numbers them from 1)
 let questionNumber = null, resultNumber = null;
 let acceptingAnswers = false;
+let answerUnsent = false; // the answer was picked while the connection was down
 let currentPanel = null;
 let wasDisconnected = false;
 
@@ -47,6 +48,8 @@ const socket = createSocket(data.wsUrl, {
             sendJoin(playerNick, gamePin, sessionId); // reconnect
         } else if (!currentPanel) {
             showJoinPanel();
+        } else if (joinButton.disabled) {
+            resetJoinButton(); // the connection dropped before the game answered; let the player try again
         }
     },
     onClose() {
@@ -159,6 +162,9 @@ function handleJoined(msg) {
     saveSession();
 
     if (isReconnect && currentPanel && currentPanel !== $('#joinPanel')) {
+        if (answerUnsent && questionNumber !== resultNumber) {
+            sendPlayerAnswer(); // picked while offline and the question may still be open
+        }
         return;
     }
     $('#readyNick').textContent = msg.nick;
@@ -175,6 +181,7 @@ function handleQuestionBegin({question, number = null, elapsed = 0}) {
     }
     questionNumber = number;
     currentAnswer = null;
+    answerUnsent = false;
     currentQuestion = question;
 
     $('#questionText').textContent = question.question || 'Pick an answer';
@@ -203,7 +210,8 @@ function handlePlayerAnswered(color) {
     if (color !== currentAnswer) {
         // a new or changed answer: its time is what counts
         currentAnswer = color;
-        sendPlayerAnswer(color, Math.round(performance.now() - startTime));
+        answerTime = Math.round(performance.now() - startTime);
+        sendPlayerAnswer();
         navigator.vibrate?.(30);
     }
     lockAnswers();
@@ -248,8 +256,8 @@ function handleQuestionEnded({correctAnswer, number = null}) {
     acceptingAnswers = false;
     changeButton.hidden = true;
 
-    if (number !== null && number !== questionNumber) {
-        // the question went by while the phone was disconnected
+    if ((number !== null && number !== questionNumber) || answerUnsent) {
+        // the question went by while the phone was disconnected, or the answer never got through
         showPanel($('#missedPanel'));
         return;
     }
@@ -294,8 +302,8 @@ function sendJoin(nick, pin, reconnectId) {
     return send({action: 'join', role, nick, pin, reconnectId});
 }
 
-function sendPlayerAnswer(answer, timeUsed) {
-    send({action: 'playerAnswer', answer, timeUsed, number: questionNumber});
+function sendPlayerAnswer() {
+    answerUnsent = !send({action: 'playerAnswer', answer: currentAnswer, timeUsed: answerTime, number: questionNumber});
 }
 
 // DISPLAY

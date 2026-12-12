@@ -97,15 +97,18 @@ exports.hasPlayer = function (pin, nick) {
     return !!game && game.nicks.indexOf(nick) !== -1;
 };
 
-/** Remembers the question being asked, so players who (re)connect late still get it. Returns it, numbered. */
-exports.beginQuestion = function (pin, question) {
+/**
+ * Remembers the question being asked, so players who (re)connect late still get it. The master numbers
+ * its questions; without a number the next one is used. Returns the question, numbered.
+ */
+exports.beginQuestion = function (pin, question, number) {
     var game = modifyGame(pin, function (existing) {
         if (!existing || existing.ended) {
             return existing;
         }
         return copy(existing, {
             current: {
-                number: (existing.current ? existing.current.number : 0) + 1,
+                number: number || (existing.current ? existing.current.number : 0) + 1,
                 question: question,
                 startedAt: Date.now(),
                 correctAnswer: null
@@ -113,6 +116,19 @@ exports.beginQuestion = function (pin, question) {
         });
     });
     return game && game.current;
+};
+
+/**
+ * Where an answer from a player session goes: {pin, nick, master, current} while its game has an open
+ * question and its master is connected, otherwise null.
+ */
+exports.openQuestionFor = function (sessionId) {
+    var session = sessions.get(sessionId);
+    var game = session && session.nick ? games.get(session.pin) : null;
+    if (!game || game.ended || !game.master || !game.current || game.current.correctAnswer !== null) {
+        return null;
+    }
+    return {pin: session.pin, nick: session.nick, master: game.master, current: game.current};
 };
 
 /** Closes the current question. Returns it, with its correct answer. */
