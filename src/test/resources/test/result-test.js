@@ -10,6 +10,7 @@ t.mock('/lib/xp/portal.js', {
     ...cspMock.portal,
     getContent: () => content,
     getSite: () => ({_path: '/xphoot'}),
+    getSiteConfig: () => ({}), // the standard theme
     pageUrl: ({path}) => path
 });
 t.mock('/lib/xp/content.js', {

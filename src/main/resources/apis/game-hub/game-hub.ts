@@ -27,7 +27,6 @@ import {
     type Game,
     type Question
 } from '/lib/xphoot/play';
-import {seasonSound} from '/lib/xphoot/assets';
 import {error} from '/lib/xphoot/http';
 import {normalize} from '/lib/xphoot/nick';
 import {leaveGroup, toGroup, toSession} from '/lib/xphoot/relay';
@@ -281,7 +280,7 @@ const command = (event: GameEvent, message: ClientMessage) => {
     if (name === 'sound') {
         // a moment's fun, not part of the game: the big screens play it unless muted
         if (getGame(pin)?.muted === false) {
-            toGroup(screenGroup(pin), JSON.stringify({action: 'sound', pin, sound: seasonSound()}));
+            toGroup(screenGroup(pin), JSON.stringify({action: 'sound', pin})); // the site's theme says which
         }
         return;
     }

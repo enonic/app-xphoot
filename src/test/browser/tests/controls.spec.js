@@ -62,9 +62,8 @@ test('the big screen follows the remote control: pause, the time left and mute',
     await expect(screen.locator('#muteButton')).toHaveCount(0);
     expect(await screen.evaluate(() => [questionAudio.muted, gameAudio.muted])).toEqual([false, false]);
     // the remote control's sound button: the big screen plays it over the music
-    await server.receive({action: 'sound', pin: PIN, sound: 'toString'});
-    expect(await screen.evaluate(() => soundAudio.getAttribute('src')), 'only the sounds it has').toBeNull();
-    await server.receive({action: 'sound', pin: PIN, sound: 'cheers'});
+    expect(await screen.evaluate(() => soundAudio.getAttribute('src'))).toBeNull();
+    await server.receive({action: 'sound', pin: PIN});
     await expect.poll(() => screen.evaluate(() => soundAudio.getAttribute('src'))).toBe('/assets/audio/cheers.mp3');
     await quiz.mute();
     await expect.poll(() => screen.evaluate(() => [questionAudio.muted, gameAudio.muted, soundAudio.muted])).toEqual([true, true, true]);

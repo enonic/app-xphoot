@@ -3,7 +3,8 @@ import {attachmentUrl} from '/lib/xp/portal';
 import {query} from '/lib/xp/content';
 import {render as renderTemplate} from '/lib/thymeleaf';
 import {apiUrl, getSiteUrl} from '/lib/xphoot/urls';
-import {assetUrls, logo} from '/lib/xphoot/assets';
+import {assetUrls, logo, sound} from '/lib/xphoot/assets';
+import {christmas} from '/lib/xphoot/site';
 import {PAGE} from '/lib/xphoot/http';
 import {pageModel} from '/lib/xphoot/pwa';
 import {language, phrases} from '/lib/xphoot/i18n';
@@ -25,6 +26,7 @@ export const GET = (req?: Request): Response => {
     const lang = language(req);
     const t = phrases(lang, ['host', 'shape']);
     const screen = screenCode(req) ?? '';
+    const theme = christmas();
     const config = {
         wsUrl: apiUrl('game-hub', {type: 'websocket'}),
         mediaUrl: apiUrl('media'),
@@ -32,8 +34,8 @@ export const GET = (req?: Request): Response => {
         qrCodeUrl: apiUrl('qrcode'),
         // each quiz's music, by id
         music: Object.fromEntries(getGames().filter((g) => g.musicUrl).map((g) => [g.id, g.musicUrl])),
-        // what the remote control's sound button plays
-        sounds: assetUrls({bells: 'audio/bells.mp3', cheers: 'audio/cheers.mp3'}),
+        // what the remote control's Play sound plays: sleigh bells with the Christmas theme, else cheers
+        soundUrl: assetUrls({sound: sound(theme)}).sound,
         screen,
         lang,
         t
@@ -56,7 +58,7 @@ export const GET = (req?: Request): Response => {
             remoteUrl: `${getSiteUrl()}/remote`,
             assets: assetUrls({
                 css: 'css/xphoot-host.css',
-                logo: logo(),
+                logo: logo(theme),
                 js: 'js/xphoot-host.js',
                 common: 'js/xphoot-common.js',
                 pwa: 'js/xphoot-pwa.js'

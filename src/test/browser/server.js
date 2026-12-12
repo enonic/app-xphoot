@@ -32,7 +32,7 @@ const PWA = {
 
 const HOST_CONFIG = {
     wsUrl: 'ws://localhost/ws',
-    sounds: {bells: '/assets/audio/bells.mp3', cheers: '/assets/audio/cheers.mp3'},
+    soundUrl: '/assets/audio/cheers.mp3',
     mediaUrl: '/media',
     songUrl: '/song',
     qrCodeUrl: '/qrcode',

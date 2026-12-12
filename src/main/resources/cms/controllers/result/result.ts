@@ -3,6 +3,7 @@ import {getContent} from '/lib/xp/portal';
 import {get as getContentByKey} from '/lib/xp/content';
 import {render} from '/lib/thymeleaf';
 import {assetUrls, logo} from '/lib/xphoot/assets';
+import {christmas} from '/lib/xphoot/site';
 import {PAGE} from '/lib/xphoot/http';
 import {pageModel} from '/lib/xphoot/pwa';
 import {format, language, phrases} from '/lib/xphoot/i18n';
@@ -68,7 +69,7 @@ export const GET = (req: Request): Response => {
             count: format(ranked.length === 1 ? t.result.players.one : t.result.players.other, ranked.length),
             assets: assetUrls({
                 css: 'css/xphoot-result.css',
-                logo: logo()
+                logo: logo(christmas())
             })
         })
     };

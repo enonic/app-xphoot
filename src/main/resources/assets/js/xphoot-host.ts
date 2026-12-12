@@ -10,8 +10,8 @@ interface HostConfig {
     qrCodeUrl: string;
     /** Each quiz's music, by id. */
     music: Record<string, string>;
-    /** The sounds the remote control plays here: sleigh bells and cheers. */
-    sounds: Record<string, string>;
+    /** What the remote control's Play sound plays here: sleigh bells with the Christmas theme, else cheers. */
+    soundUrl: string;
     /** The screen code in the address, <host page>/<code>, or ''. */
     screen: string;
     lang: string;
@@ -76,7 +76,7 @@ interface ScreenState {
 interface HostMessages {
     joinAck: {error?: unknown; errorType?: unknown; pin?: unknown};
     state: {state?: ScreenState};
-    sound: {sound?: unknown};
+    sound: object;
 }
 
 /** What the music services answer: where to play a question's music, if anywhere. */
@@ -139,7 +139,7 @@ const socket = createSocket<HostMessages>(data.wsUrl, {
     handlers: {
         joinAck: handleJoinAck,
         state: (msg) => msg.state && showState(msg.state),
-        sound: (msg) => playSound(msg.sound)
+        sound: playSound
     }
 });
 
@@ -676,16 +676,15 @@ function setMuted(muted: boolean) {
 }
 
 /**
- * A sound from the remote control, over the game music: sleigh bells or cheers. Again from the start if it
- * is still on. A question's music comes first: no sound while it plays.
+ * The remote control's Play sound, over the game music: sleigh bells or cheers, by the site's theme. Again
+ * from the start if it is still on. A question's music comes first: no sound while it plays.
  */
-function playSound(name: unknown) {
-    const url = typeof name === 'string' && Object.hasOwn(data.sounds, name) ? data.sounds[name] : '';
-    if (!joined || !url || questionAudioPlaying) {
+function playSound() {
+    if (!joined || !data.soundUrl || questionAudioPlaying) {
         return;
     }
-    if (soundAudio.getAttribute('src') !== url) {
-        soundAudio.src = url;
+    if (soundAudio.getAttribute('src') !== data.soundUrl) {
+        soundAudio.src = data.soundUrl;
     }
     soundAudio.currentTime = 0;
     soundAudio.play().catch(() => undefined);

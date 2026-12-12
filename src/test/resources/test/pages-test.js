@@ -29,7 +29,6 @@ exports.testPlayerAndFrontPage = () => {
     const page = JSON.parse(front.body).model;
     ok(page.hostUrl === '/xphoot/remote' && page.playerUrl === '/xphoot/player', 'front page links: hosts start on the remote control', page);
     ok(page.screenUrl === '/xphoot/host', 'and a big screen shows a game by its screen code', page);
-    ok(page.christmas === (new Date().getMonth() === 11), 'snow at Christmas', page);
 };
 
 exports.testInstallableApp = () => {
@@ -61,16 +60,23 @@ exports.testInstallableApp = () => {
     state.portalSite = fixtures.site;
 };
 
-exports.testSeasonalLogo = () => {
-    const assets = require('/lib/xphoot/assets.js');
-    ok(assets.logo(new Date(2026, 10, 30)) === 'img/logo.svg', 'plain logo in November');
-    ok(assets.logo(new Date(2026, 11, 1)) === 'img/logo-christmas.svg', 'Christmas logo from 1 December');
-    ok(assets.logo(new Date(2026, 11, 31, 23, 59)) === 'img/logo-christmas.svg', 'Christmas logo until 31 December');
-    ok(assets.logo(new Date(2027, 0, 1)) === 'img/logo.svg', 'plain logo from 1 January');
-    ok(assets.christmas(new Date(2026, 11, 1)) && !assets.christmas(new Date(2027, 0, 1)) && !assets.christmas(new Date(2026, 10, 30)),
-        'snow on the front page through December only');
-    ok(assets.seasonSound(new Date(2026, 11, 24)) === 'bells' && assets.seasonSound(new Date(2027, 1, 1)) === 'cheers',
-        'the remote control rings sleigh bells through December, else cheers');
+exports.testTheme = () => {
+    state.portalSite = fixtures.site;
+    const saved = fixtures.siteConfig;
+    const front = () => JSON.parse(require('/cms/pages/default/default.js').GET({}).body).model;
+    const host = () => JSON.parse(JSON.parse(require('/cms/controllers/host/host.js').GET({}).body).model.config);
+    try {
+        let page = front();
+        ok(!page.christmas && page.assets.logo.endsWith('/img/logo.svg'), 'the standard theme by default: the plain logo, no snow', page);
+        ok(host().soundUrl.endsWith('/audio/cheers.mp3'), 'and cheers for Play sound', host());
+        fixtures.siteConfig = {...saved, theme: 'christmas'};
+        page = front();
+        ok(page.christmas && page.assets.logo.endsWith('/img/logo-christmas.svg'), 'the Christmas theme of the site: the Christmas logo and snow', page);
+        ok(host().soundUrl.endsWith('/audio/bells.mp3'), 'and sleigh bells for Play sound', host());
+    } finally {
+        fixtures.siteConfig = saved;
+    }
+    drain();
 };
 
 exports.testGamePreview = () => {

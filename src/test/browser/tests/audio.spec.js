@@ -90,7 +90,7 @@ test('a question\'s music comes before the remote control\'s sound', async ({bro
     await quiz.show();
     const media = () => host.evaluate(() => window.__media);
 
-    await server.receive({action: 'sound', pin: PIN, sound: 'cheers'});
+    await server.receive({action: 'sound', pin: PIN});
     await expect.poll(media, 'the lobby has no question music: the sound plays').toContain('play soundAudio');
     await quiz.start();
     await expect.poll(media).toContain('play questionAudio');
@@ -98,7 +98,7 @@ test('a question\'s music comes before the remote control\'s sound', async ({bro
     expect(played.indexOf('pause soundAudio'), 'the question stops the sound first').toBeGreaterThan(played.indexOf('play soundAudio'));
     expect(played.indexOf('pause soundAudio')).toBeLessThan(played.indexOf('play questionAudio'));
 
-    await server.receive({action: 'sound', pin: PIN, sound: 'cheers'});
+    await server.receive({action: 'sound', pin: PIN});
     await host.waitForTimeout(200);
     expect((await media()).filter((m) => m === 'play soundAudio'), 'no sound over the question music').toHaveLength(1);
     expect(host.errors.filter((e) => !/song\.m4a|Failed to load|NotSupported/.test(e))).toEqual([]);

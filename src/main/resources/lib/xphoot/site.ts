@@ -6,6 +6,8 @@ import {run} from '/lib/xp/context';
 export interface SiteConfig {
     playerUrl?: string;
     musicCountry?: string;
+    /** standard, or christmas */
+    theme?: string;
 }
 
 /**
@@ -45,4 +47,7 @@ const findSite = () => {
     return result.hits[0] || null;
 };
 
-export {getSite, getSiteConfig, getSiteConfigForContent};
+/** Whether the site has the Christmas theme (site config): the Christmas logo, snow and sleigh bells. */
+const christmas = () => getSiteConfig()?.theme === 'christmas';
+
+export {getSite, getSiteConfig, getSiteConfigForContent, christmas};

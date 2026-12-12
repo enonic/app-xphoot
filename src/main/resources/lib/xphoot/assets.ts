@@ -8,11 +8,8 @@ export const assetUrls = <Name extends string>(paths: Record<Name, string>): Rec
     Object.entries<string>(paths).map(([name, path]) => [name, assetUrl({path})])
 ) as Record<Name, string>;
 
-/** Christmas: through December, by server time. */
-export const christmas = (date = new Date()) => date.getMonth() === 11;
+/** The logo, dressed for Christmas with the Christmas theme (see christmas in lib/xphoot/site). */
+export const logo = (christmas: boolean) => (christmas ? 'img/logo-christmas.svg' : 'img/logo.svg');
 
-/** The sound the remote control plays on the big screens: sleigh bells through December, else cheers. */
-export const seasonSound = (date = new Date()) => (christmas(date) ? 'bells' : 'cheers');
-
-/** The logo: dressed for Christmas through December. */
-export const logo = (date = new Date()) => (christmas(date) ? 'img/logo-christmas.svg' : 'img/logo.svg');
+/** What the remote control's Play sound plays on the big screens: sleigh bells with the Christmas theme, else cheers. */
+export const sound = (christmas: boolean) => (christmas ? 'audio/bells.mp3' : 'audio/cheers.mp3');

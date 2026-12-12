@@ -2,6 +2,7 @@ import type {Request, Response} from '@enonic-types/core';
 import {render} from '/lib/thymeleaf';
 import {apiUrl} from '/lib/xphoot/urls';
 import {assetUrls, logo} from '/lib/xphoot/assets';
+import {christmas} from '/lib/xphoot/site';
 import {PAGE} from '/lib/xphoot/http';
 import {pageModel} from '/lib/xphoot/pwa';
 import {language, phrases} from '/lib/xphoot/i18n';
@@ -32,7 +33,7 @@ export const GET = (req: Request): Response => {
             config: JSON.stringify(config),
             assets: assetUrls({
                 css: 'css/xphoot-player.css',
-                logo: logo(),
+                logo: logo(christmas()),
                 js: 'js/xphoot-player.js',
                 common: 'js/xphoot-common.js',
                 pwa: 'js/xphoot-pwa.js'

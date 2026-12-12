@@ -29,7 +29,8 @@ After only two days of travel, the beast of css stood before them, the last obst
 * Results are saved, and each result has its own page.
 * English and Norwegian, following the browser's language.
 * Works well on phones, with a screen reader and with a keyboard; installable as an app.
-* Background music for the quiz; through December, a Christmas logo and snow on the front page.
+* Background music for the quiz, and a Christmas theme in the site config: a Santa hat on the logo, snow on the
+  front page and sleigh bells.
 
 ## Requirements
 
@@ -72,7 +73,7 @@ The remote control has the buttons:
 | Pause  | Stops the clock, the music and answering on phones. Press again to go on. |
 | Next   | Ends the question now, or moves on from the answers or scores. |
 | Mute   | Turns the sound off on all big screens, and on again. Also in the lobby. |
-| Play sound | Plays a crowd cheering on the big screens, over the game music; sleigh bells through December. A question's music comes first: it stops the sound, and no sound plays over it. |
+| Play sound | Plays a crowd cheering on the big screens, over the game music; sleigh bells with the Christmas theme. A question's music comes first: it stops the sound, and no sound plays over it. |
 
 In the lobby, the × next to a nickname removes that player, e.g. for an unfitting nickname. They can join
 again with another one.
@@ -101,6 +102,8 @@ seconds unless it sets its own time (5 to 240 seconds). Time while paused does n
 
 Edit the xpHoot site in Content Studio and open the app's settings:
 
+* **Theme**: Standard, or Christmas: a Santa hat on the logo, snow on the front page, and sleigh bells instead of
+  cheers for the remote control's **Play sound**.
 * **Base public URL**: the address players see on the big screen and in the QR code, e.g. when XP is behind
   a proxy. The address of the request is used when empty.
 * **Music country**: the two-letter code of the Apple Music store that songs come from, e.g. NO. The US store

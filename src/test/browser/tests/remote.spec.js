@@ -45,7 +45,7 @@ test('a game starts on the remote control, which drives it to the end', async ({
     await expect(phone.locator('#players li span')).toHaveText(['alice', 'troll']);
     await expectAccessible(phone, 'the remote control in the lobby');
     await expect(phone.locator('#muteButton'), 'the lobby music can be muted too').toBeVisible();
-    // a sound on the big screens, for fun: cheers, or sleigh bells through December
+    // a sound on the big screens, for fun: cheers, or sleigh bells with the Christmas theme
     await expect(phone.locator('#soundButton')).toHaveText('Play sound');
     await phone.click('#soundButton');
     expect(await remote.last()).toEqual({action: 'remote', pin: PIN, command: 'sound'});

@@ -1,5 +1,5 @@
-// Snow falls on the front page at Christmas only: the page has the christmas class through December
-// (by server time; see the XP pages test).
+// Snow falls on the front page with the Christmas theme only: the site config gives the page the christmas
+// class (see the XP pages test).
 const {test, expect} = require('@playwright/test');
 const {openPage} = require('../helpers');
 

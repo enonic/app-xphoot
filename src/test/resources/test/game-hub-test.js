@@ -263,9 +263,8 @@ exports.testRemoteControl = () => {
     out = msg('rc-phone', {action: 'remote', pin, command: 'quizEnd'});
     ok(out.length === 0, 'unknown commands are dropped', out);
     out = msg('rc-phone', {action: 'remote', pin, command: 'sound'});
-    const season = new Date().getMonth() === 11 ? 'bells' : 'cheers';
-    ok(JSON.stringify(grouped(out, `${pin}/screen`)) === JSON.stringify([{action: 'sound', pin, sound: season}]),
-        'the sound button plays the sound of the season on the big screens', out);
+    ok(JSON.stringify(grouped(out, `${pin}/screen`)) === JSON.stringify([{action: 'sound', pin}]),
+        'Play sound plays the sound of the site\'s theme on the big screens', out);
     ok(grouped(out, pin).length === 0 && sent(out, 'rc-phone').length === 0, 'only there: it changes nothing in the game', out);
     out = msg('rc-remote', {action: 'remote', pin, command: 'sound'});
     ok(out.length === 0, 'not from a replaced remote control', out);
