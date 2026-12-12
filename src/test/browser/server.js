@@ -36,6 +36,7 @@ const HOST_CONFIG = {
     mediaUrl: '/media',
     songUrl: '/song',
     qrCodeUrl: '/qrcode',
+    qrCodeSize: 600,
     music: {},
     screen: ''
 };
