@@ -134,7 +134,7 @@ test('a game starts on the remote control, which opens the big screen in a new t
     expect(start).toEqual({action: 'join', role: 'control', gameId: 'g1', hostPin: 'Quiz42', hostKey: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/)});
 
     await remote.receive({action: 'joinAck', pin: '12345', name: 'Nerd quiz', gameId: 'g1', created: true});
-    await expect(control.locator('#status')).toHaveText('Open the big screen to show the lobby.');
+    await expect(control.locator('#status')).toBeHidden();
     const link = control.locator('#screenLink');
     await expect(link).toHaveAttribute('target', '_blank');
     const href = await link.getAttribute('href');

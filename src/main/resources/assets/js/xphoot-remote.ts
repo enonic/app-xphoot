@@ -11,7 +11,7 @@ interface RemoteConfig {
     lang: string;
     t: {
         remote: Record<'connect' | 'waitingForHost' | 'noGame' | 'locked' | 'gamePinMissing' | 'hostPinMissing'
-            | 'notConnected' | 'quizMissing' | 'openScreenFirst' | 'lobby' | 'question' | 'answers' | 'scores' | 'over'
+            | 'notConnected' | 'quizMissing' | 'lobby' | 'question' | 'answers' | 'scores' | 'over'
             | 'resume' | 'unmute' | 'connectionLost' | 'reconnected', string> & {answered: string};
         host: {
             hostPinWrong: string;
@@ -210,9 +210,9 @@ function handleJoinAck(msg: RemoteMessages['joinAck']) {
         link.href = `${data.hostUrl}#${fragment}`;
         show(screen);
     }
-    if (!$('#status').textContent) {
-        // until the big screen tells where the game is
-        $('#status').textContent = controlled.hostKey ? t.remote.openScreenFirst : t.remote.waitingForHost;
+    if (!controlled.hostKey && !$('#status').textContent) {
+        // until the big screen tells where the game is; a page that started the game has the button to open it
+        $('#status').textContent = t.remote.waitingForHost;
     }
 }
 
