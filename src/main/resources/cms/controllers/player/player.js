@@ -21,7 +21,7 @@ exports.get = () => {
             config: JSON.stringify(config),
             assets: assets.assetUrls({
                 css: 'css/xphoot-player.css',
-                logo: 'img/logo.svg',
+                logo: assets.logo(),
                 js: 'js/xphoot-player.js',
                 common: 'js/xphoot-common.js',
                 pwa: 'js/xphoot-pwa.js'

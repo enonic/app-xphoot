@@ -30,7 +30,7 @@ exports.get = () => {
             joinUrl: urls.getSiteUrl().replace(/^[a-z]+:\/\//i, ''),
             assets: assets.assetUrls({
                 css: 'css/xphoot-host.css',
-                logo: 'img/logo.svg',
+                logo: assets.logo(),
                 js: 'js/xphoot-host.js',
                 common: 'js/xphoot-common.js',
                 pwa: 'js/xphoot-pwa.js'

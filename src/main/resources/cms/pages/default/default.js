@@ -20,7 +20,7 @@ exports.get = () => {
             playerUrl: portalLib.pageUrl({path: `${sitePath}/player`}),
             assets: assets.assetUrls({
                 css: 'css/main.css',
-                logo: 'img/logo.svg',
+                logo: assets.logo(),
                 pwa: 'js/xphoot-pwa.js'
             })
         })
