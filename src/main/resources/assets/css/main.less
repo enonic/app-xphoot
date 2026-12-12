@@ -31,18 +31,17 @@ body {
 
 /*
  * Snow falls behind everything: two layers of
- * flakes, the near one bigger and faster. Each layer repeats a tile of flakes and moves down by one tile
- * height, so the loop is seamless.
+ * flakes, the near one bigger and faster. Each layer repeats a tile of flakes and falls by exactly one tile
+ * height, so the loop has no visible jump; a separate back-and-forth sway adds the drift sideways.
  */
 body::before,
 body::after {
     content: "";
     position: fixed;
-    inset: -500px 0 0; // at least one tile above the screen
+    inset: -500px -80px 0; // at least one tile above the screen, and room for the sway at the sides
     z-index: -1;
     pointer-events: none;
     background-repeat: repeat;
-    animation: snowfall linear infinite;
 }
 
 // far: small, slow flakes
@@ -58,9 +57,9 @@ body::before {
         radial-gradient(circle at 56% 21%, rgba(255, 255, 255, 0.69) 0 1.7px, transparent 2.9px),
         radial-gradient(circle at 74% 90%, rgba(255, 255, 255, 0.7) 0 1.4px, transparent 2.6px);
     background-size: 310px 310px;
-    animation-duration: 24s;
-    --drift: 40px;
     --tile: 310px;
+    --drift: 40px;
+    animation: snowfall 24s linear infinite, snowsway 7s ease-in-out infinite alternate;
 }
 
 // near: bigger, faster flakes
@@ -73,9 +72,9 @@ body::after {
         radial-gradient(circle at 26% 92%, rgba(255, 255, 255, 0.81) 0 3.8px, transparent 5.0px),
         radial-gradient(circle at 41% 70%, rgba(255, 255, 255, 0.85) 0 3.4px, transparent 4.6px);
     background-size: 470px 470px;
-    animation-duration: 14s;
-    --drift: -60px;
     --tile: 470px;
+    --drift: -60px;
+    animation: snowfall 14s linear infinite, snowsway 5s ease-in-out infinite alternate;
 }
 
 @keyframes snowfall {
@@ -83,7 +82,16 @@ body::after {
         transform: translate3d(0, 0, 0);
     }
     to {
-        transform: translate3d(var(--drift), var(--tile), 0);
+        transform: translate3d(0, var(--tile), 0);
+    }
+}
+
+@keyframes snowsway {
+    from {
+        translate: 0;
+    }
+    to {
+        translate: var(--drift);
     }
 }
 
