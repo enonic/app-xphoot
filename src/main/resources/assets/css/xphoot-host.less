@@ -1006,6 +1006,7 @@ body.hostview {
 
 #answerChart ul {
     flex: 1;
+    min-height: 0;
     display: flex;
     align-items: flex-end;
     gap: 2vw;
@@ -1029,9 +1030,18 @@ body.hostview {
     font-weight: bold;
 }
 
+/*
+ * The bars share the room the chart has, whatever is left between the question and the answers: the
+ * biggest takes it all, the others their share, and an empty space above each takes the rest
+ */
+#answerChart li::before {
+    content: "";
+    flex: calc(1 - var(--share)) 1 0;
+}
+
 .bar {
-    /* a sliver even for no answers, so every colour shows */
-    height: calc(0.4vh + var(--share) * 18vh);
+    flex: var(--share) 1 0;
+    min-height: 0.4vh; /* a sliver even for no answers, so every colour shows */
     border-radius: 4px 4px 0 0;
     transform-origin: bottom;
 }

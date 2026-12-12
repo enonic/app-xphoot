@@ -73,3 +73,31 @@ test('on a 16-inch screen a wide image gets the room, the answers a third', asyn
     expect((await screen.locator('.answer-grid-wrapper').boundingBox()).height).toBeCloseTo(height / 2, 0);
     expect(screen.errors).toEqual([]);
 });
+
+for (const [width, height] of [[1728, 1117], [1280, 720], [700, 434]]) {
+    for (const image of [true, false]) {
+        test(`the answer chart fits between a long question and the answers at ${width}×${height}${image ? ', after an image' : ''}`, async ({browser}) => {
+            const screen = await openScreen(await browser.newContext({viewport: {width, height}}));
+            const question = {...QUIZ.questions[0], question: `${QUIZ.questions[0].question} And in which year was it built?`};
+            if (!image) {
+                delete question.image;
+            }
+            const quiz = createGame(screen, {quiz: {...QUIZ, questions: [question]}, nicks: ['alice', 'bob']});
+            await quiz.start();
+            await quiz.answer('alice', 'blue');
+            await quiz.answer('bob', 'blue');
+            await quiz.next();
+            await expect(screen.locator('#answerChart figcaption')).toHaveText('Everyone answered');
+            const text = await screen.locator('#questionText').boundingBox();
+            const chart = await screen.locator('#answerChart').boundingBox();
+            const caption = await screen.locator('#answerChart figcaption').boundingBox();
+            const answers = await screen.locator('.answer-grid-wrapper').boundingBox();
+            expect(chart.y, 'below the question').toBeGreaterThanOrEqual(text.y + text.height);
+            expect(caption.y + caption.height, 'the caption above the answers').toBeLessThanOrEqual(answers.y);
+            for (const bar of await screen.locator('#answerChart li').all()) {
+                expect((await bar.boundingBox()).y, 'every bar below the question').toBeGreaterThanOrEqual(text.y + text.height);
+            }
+            expect(screen.errors).toEqual([]);
+        });
+    }
+}
