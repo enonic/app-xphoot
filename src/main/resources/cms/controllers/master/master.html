@@ -25,11 +25,15 @@
 <main id="panels">
 
 <div id="selectPanel">
-    <div id="selectPanelLogo">
+    <h1 id="selectPanelLogo">
         <img alt="xpHoot (click for full screen)" data-th-src="${assets.logo}"/>
-    </div>
+    </h1>
     <div id="selectGame">
         <div>
+            <p id="hostPinField" hidden>
+                <label for="hostPin">Host PIN</label>
+                <input type="password" id="hostPin" autocomplete="current-password" spellcheck="false"/>
+            </p>
             <select name="games" id="games" aria-label="Game">
                 <option value="" selected="selected">&nbsp;Select a game to start</option>
             </select>

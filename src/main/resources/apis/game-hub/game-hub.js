@@ -1,13 +1,20 @@
 var webSocketLib = require('/lib/xp/websocket');
 var contentLib = require('/lib/xp/content');
 var contextLib = require('/lib/xp/context');
+var gridLib = require('/lib/xp/grid');
 var games = require('/lib/xphoot/games');
 var http = require('/lib/xphoot/http');
+var siteLib = require('/lib/xphoot/site');
 
 // Messages the master sends to drive the game; forwarded to everyone in the game
 var MASTER_ACTIONS = ['questBegin', 'questEnd', 'showScores', 'quizEnd'];
 
 var ANSWERS = ['red', 'blue', 'green', 'yellow'];
+
+// Wrong host PINs allowed from one address before it has to wait
+var HOST_PIN_ATTEMPTS = 10;
+var HOST_PIN_LOCK_SECONDS = 10 * 60;
+var hostPinFailures = gridLib.getMap(app.name + '.hostPinFailures');
 
 // Highest score a player can get for one question (see calculateScore in xphoot-master.js)
 var MAX_QUESTION_SCORE = 1000;
@@ -18,7 +25,8 @@ var LATENCY_ALLOWANCE_MS = 3000;
 
 /**
  * Opens the game websocket. The repository and branch of the request (the site's project) are kept
- * with the connection, since websocket events run without a request context.
+ * with the connection, since websocket events run without a request context, and so is the site's
+ * host PIN. The data stays on the server.
  */
 exports.get = function (req) {
     if (!req.webSocket) {
@@ -26,11 +34,14 @@ exports.get = function (req) {
     }
 
     var context = contextLib.get();
+    var siteConfig = siteLib.getSiteConfig() || {};
     return {
         webSocket: {
             data: {
                 repository: context.repository,
-                branch: context.branch
+                branch: context.branch,
+                hostPin: siteConfig.hostPin ? String(siteConfig.hostPin).trim() : '',
+                address: req.remoteAddress || ''
             },
             subProtocols: ['game']
         }
@@ -77,6 +88,11 @@ function handleMessage(event) {
 
 function joinMaster(event, message) {
     var sessionId = getId(event);
+    var hostPinError = checkHostPin(event, message.hostPin);
+    if (hostPinError) {
+        sendToClient(sessionId, {action: 'joinAck', error: hostPinError, errorType: 'wrongHostPin'});
+        return;
+    }
     var game = fetchGame(event, toKey(message.gameId));
     if (!game) {
         sendToClient(sessionId, {action: 'joinAck', error: 'Game not found'});
@@ -90,6 +106,33 @@ function joinMaster(event, message) {
     }
     webSocketLib.addToGroup(pin, sessionId);
     sendToClient(sessionId, {action: 'joinAck', pin: pin, game: game});
+}
+
+/**
+ * Hosts see every answer, so when the site has a host PIN, every master join needs it, also the rejoin
+ * after a lost connection. Returns an error message, or null when the master may join.
+ */
+function checkHostPin(event, hostPin) {
+    var expected = event.data.hostPin;
+    if (!expected) {
+        return null;
+    }
+    var key = event.data.address || 'unknown';
+    var failures = hostPinFailures.get(key) || 0;
+    if (failures >= HOST_PIN_ATTEMPTS) {
+        return 'Too many wrong host PINs. Try again in a few minutes.';
+    }
+    if (String(hostPin || '').trim() === expected) {
+        return null;
+    }
+    hostPinFailures.modify({
+        key: key,
+        ttlSeconds: HOST_PIN_LOCK_SECONDS,
+        func: function (count) {
+            return (count || 0) + 1;
+        }
+    });
+    return hostPin ? 'Wrong host PIN.' : 'Enter the host PIN.';
 }
 
 function joinPlayer(event, message) {

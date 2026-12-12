@@ -5,6 +5,7 @@ var urls = require('/lib/xphoot/urls');
 var assets = require('/lib/xphoot/assets');
 var http = require('/lib/xphoot/http');
 var pwa = require('/lib/xphoot/pwa');
+var siteLib = require('/lib/xphoot/site');
 
 var view = resolve('master.html');
 
@@ -16,6 +17,7 @@ exports.get = function () {
         mediaUrl: urls.apiUrl('media'),
         trackUrl: urls.apiUrl('spotify-track'),
         qrCodeUrl: urls.apiUrl('qrcode'),
+        hostPinRequired: !!(siteLib.getSiteConfig() || {}).hostPin,
         games: getGames()
     };
 

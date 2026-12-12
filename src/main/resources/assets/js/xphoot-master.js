@@ -38,6 +38,7 @@ let imageRequest = 0; // the latest question image request; older ones are ignor
 // Game messages wait while the connection is down, and are sent once the server has the master back
 let inGame = false;
 let unsent = [];
+let hostPin = ''; // kept for rejoining after a lost connection
 let questionAudioPlaying = false;
 let gameMusicPlaying = false;
 
@@ -48,7 +49,7 @@ const progressBar = createProgressBar($('#progressbar'), QUESTION_TRANSITION_TIM
 const socket = createSocket(data.wsUrl, {
     onOpen() {
         if (game && !quizOver) {
-            socket.send({action: 'join', role, gameId: game.id, pin: gamePin}); // reconnect
+            socket.send({action: 'join', role, gameId: game.id, pin: gamePin, hostPin}); // reconnect
         }
     },
     onClose() {
@@ -84,7 +85,14 @@ $('#selectPanelLogo img').addEventListener('click', () => {
 
 function handleJoinAck(msg) {
     if (!game) {
-        if (msg.error) {
+        if (msg.errorType === 'wrongHostPin') {
+            showSelectError(msg.error);
+            const input = $('#hostPin');
+            show($('#hostPinField'));
+            input.setAttribute('aria-invalid', 'true');
+            input.select();
+            input.focus();
+        } else if (msg.error) {
             showSelectError('That game could not be started. Reload the page and pick a game again.');
         } else {
             displayJoinPanel(msg);
@@ -438,7 +446,8 @@ function send(msg) {
 
 function sendJoin(gameId) {
     hide($('#selectError'));
-    if (!socket.send({action: 'join', role, gameId})) {
+    hostPin = $('#hostPin').value.trim();
+    if (!socket.send({action: 'join', role, gameId, hostPin})) {
         showSelectError('Not connected to the game server yet. Try again in a moment.');
     }
 }
@@ -516,6 +525,16 @@ function startActionTimer(duration, action, onTick) {
 }
 
 function loadGames() {
+    if (data.hostPinRequired) {
+        show($('#hostPinField'));
+        const input = $('#hostPin');
+        input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                $('#games').focus();
+            }
+        });
+    }
     const select = $('#games');
     for (const g of data.games) {
         select.add(new Option(g.name, g.id));

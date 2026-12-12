@@ -46,6 +46,9 @@ body.masterview {
 }
 
 #selectPanelLogo {
+    margin: 0;
+    font-size: inherit;
+    line-height: 0;
 }
 
 #selectPanelLogo > img {
@@ -93,6 +96,35 @@ body.masterview {
     background: #fafad2;
     color: #1a1a1a;
     cursor: pointer;
+}
+
+#hostPinField {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0 0 1em;
+    font-size: 20px;
+    font-weight: bold;
+    color: #1a1a1a;
+}
+
+#hostPin {
+    width: 45vw;
+    min-width: 250px;
+    max-width: 350px;
+    box-sizing: border-box;
+    height: 50px;
+    padding: 5px 10px;
+    font-size: 25px;
+    border: 1px solid #333;
+    background: lightgoldenrodyellow;
+    color: #1a1a1a;
+}
+
+#hostPin:focus-visible,
+#games:focus-visible {
+    outline: 3px solid #1a1a1a;
+    outline-offset: 2px;
 }
 
 #selectGame {
