@@ -15,6 +15,13 @@
 <circle cx="322" cy="148" r="1.8" fill="#ffd23f" stroke-width="1"/>
 <path d="M320 129.5l1.9 4 4.3.5-3.2 2.9.9 4.3-3.9-2.2-3.9 2.2.9-4.3-3.2-2.9 4.3-.5z" fill="#ffd23f" stroke-width="1.4"/>
 </g>
+<g id="christmas-ball" stroke="#000" stroke-linejoin="round">
+<path d="M161 167v12" stroke-width="1.4" fill="none"/>
+<circle cx="164" cy="194" r="9" fill="#000" stroke="none"/>
+<path d="M158.5 179h5v4h-5z" fill="#ffd23f" stroke-width="1.4"/>
+<circle cx="161" cy="191" r="9" fill="#d7263d" stroke-width="2.2"/>
+<path d="M156.5 188.5a5 5 0 0 1 4-3.5" stroke="#fafbd0" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+</g>
 <g id="santa-hat" transform="translate(0 2)" stroke-linejoin="round" stroke-linecap="round">
   <g fill="#000" transform="translate(3.5 3.5)">
     <path d="M398 125C397 109 410 101 428 101C452 101 468 125 476 164L467 167C461 140 452 126 441 121Z"/>
