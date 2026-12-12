@@ -37,7 +37,7 @@ const getSong = (_siteConfig: unknown, id: string): Song | false | null => {
 const searchSongs = (_siteConfig: unknown, text: string, start: number, count: number): SongPage | null => {
     const limit = Math.min(count, MAX_COUNT);
     if (limit <= 0) {
-        return {songs: [], more: false};
+        return {songs: [], next: start, more: false};
     }
     const result = request<{data?: DeezerTrack[]; next?: string}>('https://api.deezer.com/search', {
         q: text,
@@ -47,9 +47,11 @@ const searchSongs = (_siteConfig: unknown, text: string, start: number, count: n
     if (!result) {
         return null;
     }
+    const tracks = result.data ?? [];
     return {
-        songs: (result.data ?? []).filter((track) => track.readable !== false && track.preview).map(toSong),
-        more: !!result.next
+        songs: tracks.filter((track) => track.readable !== false && track.preview).map(toSong),
+        next: start + tracks.length,
+        more: !!result.next && tracks.length > 0
     };
 };
 

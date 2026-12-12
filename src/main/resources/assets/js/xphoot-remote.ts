@@ -79,6 +79,7 @@ let controlled: Controlled | null = loadControlled(); // after a reload, the gam
 let joined = !!controlled; // a reload or a reconnect joins again
 let wasConnected = false;
 let pendingStart: {hostPin: string; gameId: string} | null = null; // a game this page asked to start
+const startButton = $<HTMLButtonElement>('#startForm button[type="submit"]');
 let tickTimer: ReturnType<typeof setTimeout> | undefined;
 
 const socket = createSocket<RemoteMessages>(data.wsUrl, {
@@ -94,6 +95,7 @@ const socket = createSocket<RemoteMessages>(data.wsUrl, {
     onClose() {
         clearTimeout(tickTimer);
         connection.textContent = t.remote.connectionLost;
+        setPendingStart(null); // its reply will not come: starting again is up to the host
     },
     handlers: {
         joinAck: handleJoinAck,
@@ -120,6 +122,9 @@ if (PIN_PATTERN.test(linked)) {
 
 $('#startForm').addEventListener('submit', (event) => {
     event.preventDefault();
+    if (pendingStart) {
+        return; // one game at a time: a second would take the remote control from the first
+    }
     clearInvalid();
     const hostPin = newHostPinInput.value.trim();
     if (!quizSelect.value) {
@@ -129,9 +134,15 @@ $('#startForm').addEventListener('submit', (event) => {
     } else if (!socket.send({action: 'join', role: 'control', gameId: quizSelect.value, hostPin, screen: newScreenCode()})) {
         showError(t.remote.notConnected);
     } else {
-        pendingStart = {hostPin, gameId: quizSelect.value};
+        setPendingStart({hostPin, gameId: quizSelect.value});
     }
 });
+
+/** Start waits for the game it asked for: the button is off meanwhile. */
+function setPendingStart(start: typeof pendingStart) {
+    pendingStart = start;
+    startButton.disabled = !!start;
+}
 
 $('#connectForm').addEventListener('submit', (event) => {
     event.preventDefault();
@@ -219,7 +230,7 @@ function handleReplaced(msg: RemoteMessages['replaced']) {
 
 function handleJoinAck(msg: RemoteMessages['joinAck']) {
     const starting = pendingStart;
-    pendingStart = null;
+    setPendingStart(null);
     if (msg.error) {
         showForms();
         if (starting && msg.errorType === 'notConnected') {

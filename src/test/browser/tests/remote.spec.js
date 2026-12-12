@@ -26,6 +26,11 @@ test('a game starts on the remote control, which drives it to the end', async ({
     await phone.press('#newHostPin', 'Enter');
     const start = await remote.last();
     expect(start).toEqual({action: 'join', role: 'control', gameId: 'g1', hostPin: 'Quiz42', screen: expect.stringMatching(/^[a-hjkmnp-z2-9]{8}$/)});
+    // a second Start before the game is there would start another, taking the remote control from this one
+    const sent = await remote.count();
+    await expect(phone.locator('#startForm button[type=submit]'), 'Start waits for the game').toBeDisabled();
+    await phone.press('#newHostPin', 'Enter');
+    expect(await remote.count(), 'so it asks once').toBe(sent);
 
     const quiz = createGame(phone);
     await started(remote, quiz);

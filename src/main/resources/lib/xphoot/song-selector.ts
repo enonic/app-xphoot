@@ -12,6 +12,21 @@ const optionCache = newCache({
     expire: 60 * 60
 });
 
+// The songs a search has found so far (as JSON), while an editor scrolls through them
+const searchCache = newCache({
+    size: 100,
+    expire: 5 * 60
+});
+
+// Pages of the service's results asked for at most per request from Content Studio
+const MAX_PAGES = 5;
+
+interface Found {
+    songs: Song[];
+    next: number;
+    more: boolean;
+}
+
 /**
  * A Content Studio custom selector (contentstudio.customselector) for songs with a 30 second preview
  * from a music service: the controller of the service's admin extension.
@@ -73,21 +88,45 @@ const getOption = (service: SongService, siteConfig: SiteConfig | null, id: stri
     return option;
 };
 
+/**
+ * Content Studio pages through the hits it is given, so start counts songs with a preview. The services
+ * page through all their results, also those without: their pages are gathered until there are enough
+ * songs, also past pages with none.
+ */
 const search = (
     service: SongService, siteConfig: SiteConfig | null, query: string | undefined, start: number, count: number, icon: string
 ): SelectorResult => {
     const text = String(query || '').trim().substring(0, 100); // the services do not search more
-    const result = text ? service.searchSongs(siteConfig, text, start, count) : null;
-    if (!result) {
+    if (!text) {
         return {hits: [], total: 0};
     }
-    const hits = result.songs.map((song) => {
+    const key = cacheKey(service, siteConfig, `search:${text}`);
+    const cached = searchCache.getIfPresent<string>(key);
+    const found: Found = cached ? JSON.parse(cached) : {songs: [], next: 0, more: true};
+    let changed = false;
+    let failed = false;
+    for (let pages = 0; found.more && found.songs.length < start + count && pages < MAX_PAGES; pages++) {
+        const page = service.searchSongs(siteConfig, text, found.next, Math.max(count, 1));
+        if (!page) {
+            failed = true; // the service did not answer: what was found, and maybe more later
+            break;
+        }
+        found.songs.push(...page.songs);
+        found.more = page.more && page.next > found.next;
+        found.next = page.next;
+        changed = true;
+    }
+    if (changed) {
+        searchCache.put(key, JSON.stringify(found));
+    }
+    const hits = found.songs.slice(start, start + count).map((song) => {
         const option = toOption(song, icon);
         optionCache.put(cacheKey(service, siteConfig, option.id), JSON.stringify(option));
         return option;
     });
-    // tells Content Studio to ask for more while the service may have more
-    return {hits, total: start + hits.length + (result.more ? count : 0)};
+    // tells Content Studio to ask for more while there may be more; not while the service does not answer
+    const more = found.songs.length > start + count || (found.more && !failed);
+    return {hits, total: start + hits.length + (more ? count : 0)};
 };
 
 const toOption = (song: Song, icon: string): SelectorOption => ({

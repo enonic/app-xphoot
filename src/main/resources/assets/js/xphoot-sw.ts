@@ -32,8 +32,9 @@ function offlinePage(): Response {
         status: 503,
         headers: {
             'Content-Type': 'text/html; charset=utf-8',
-            // its style and its one script are inline, the script allowed by its hash; nothing else may load
-            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-ZedtmhwMtMRB7c8a/+811WgS0IffqXw5baTkw7fFD4I='; base-uri 'none'",
+            // its style and its one script are inline, the script allowed by its hash (no inline event handlers);
+            // nothing else may load
+            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-AFDaFcpdZbORxYIvi9gTmlx/3x7hmqM1d8FYcm0O3VI='; base-uri 'none'",
             'Cache-Control': 'no-store'
         }
     });
@@ -68,8 +69,8 @@ const OFFLINE_HTML = `<!doctype html>
 <main>
     <h1>You're offline</h1>
     <p>xpHoot needs a connection to play. Check your Wi-Fi or mobile data – the game comes back by itself.</p>
-    <button type="button" onclick="location.reload()">Try again</button>
+    <button type="button">Try again</button>
 </main>
-<script>addEventListener('online', () => location.reload());</script>
+<script>document.querySelector('button').addEventListener('click', () => location.reload()); addEventListener('online', () => location.reload());</script>
 </body>
 </html>`;

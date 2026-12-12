@@ -15,9 +15,13 @@ export interface Song {
     artworkUrl?: string;
 }
 
-/** Songs from the start asked for, and whether there may be more. */
+/**
+ * One page of the service's search results: the songs on it with a preview, where the next page starts,
+ * and whether there may be more. Start and next count all the service's results, also those left out.
+ */
 export interface SongPage {
     songs: Song[];
+    next: number;
     more: boolean;
 }
 
@@ -32,7 +36,7 @@ export interface SongService {
     variant(siteConfig: SiteConfig | null): string;
     /** A song by id; false when the service does not have it, null when the request fails. */
     getSong(siteConfig: SiteConfig | null, id: string): Song | false | null;
-    /** Songs with a preview matching a text; null when the request fails. */
+    /** A page of songs with a preview matching a text, from start, of at most count results; null when the request fails. */
     searchSongs(siteConfig: SiteConfig | null, text: string, start: number, count: number): SongPage | null;
     /** What a selected song that the service does not have is shown as. */
     missing: {displayName: string; description: string};

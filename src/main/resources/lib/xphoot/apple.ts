@@ -1,6 +1,6 @@
 import {request as httpRequest} from '/lib/http-client';
 import type {SiteConfig} from '/lib/xphoot/site';
-import type {Song, SongService} from '/lib/xphoot/songs';
+import type {Song, SongPage, SongService} from '/lib/xphoot/songs';
 
 /**
  * Songs and their 30 second previews from Apple's iTunes Search API
@@ -59,13 +59,13 @@ const getAppleSong = (siteConfig: SiteConfig | null, id: string): AppleSong | fa
 };
 
 /**
- * Songs with a preview matching a text, as {songs, more}: the songs from start, at most count of them,
- * and whether there may be more.
+ * Songs with a preview matching a text: the results from start, at most count of them. Apple has no
+ * offset, so it is asked for all results up to the page's end.
  */
-const searchSongs = (siteConfig: SiteConfig | null, text: string, start: number, count: number) => {
+const searchSongs = (siteConfig: SiteConfig | null, text: string, start: number, count: number): SongPage | null => {
     const limit = Math.min(start + count, MAX_RESULTS);
     if (limit <= start) {
-        return {songs: [], more: false};
+        return {songs: [], next: start, more: false};
     }
     const result = request('https://itunes.apple.com/search', {
         term: text,
@@ -80,6 +80,7 @@ const searchSongs = (siteConfig: SiteConfig | null, text: string, start: number,
     const results = result.results ?? [];
     return {
         songs: results.slice(start).filter((song) => song.kind === 'song' && song.previewUrl).map(toSong),
+        next: Math.max(start, results.length),
         more: results.length === limit && limit < MAX_RESULTS
     };
 };

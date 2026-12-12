@@ -17,6 +17,7 @@ const fixtures = {
         i1: {_id: 'i1', type: 'media:image'},
         a1: {_id: 'a1', type: 'media:audio'},
         img1: {_id: 'img1', type: 'media:image', x: {media: {imageInfo: {imageHeight: 900, imageWidth: 1600}}}},
+        svg1: {_id: 'svg1', type: 'media:vector'},
         g1: {
             _id: 'g1', _path: '/xphoot/sample-quizzes/nerd-quiz', type: 'com.enonic.app.xphoot:game', displayName: 'Nerd quiz',
             data: {

@@ -103,3 +103,27 @@ test('a question\'s music comes before the remote control\'s sound', async ({bro
     expect((await media()).filter((m) => m === 'play soundAudio'), 'no sound over the question music').toHaveLength(1);
     expect(host.errors.filter((e) => !/song\.m4a|Failed to load|NotSupported/.test(e))).toEqual([]);
 });
+
+test('a slow song lookup does not play over the next question', async ({browser}) => {
+    const page = await (await browser.newContext({viewport: {width: 1280, height: 800}})).newPage();
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route('**/song?*', async (route) => {
+        const songId = new URL(route.request().url()).searchParams.get('songId');
+        if (songId === '111') {
+            await held; // the first question's song answers late
+        }
+        await route.fulfill({json: {url: `/sample/song-${songId}.m4a`}});
+    });
+    const host = await openScreen({newPage: async () => page}, {clock: false});
+    const questions = ['111', '222'].map((songId) => ({question: 'Name the artist', red: 'A', blue: 'B', answer: 'red', audio: {songId}}));
+    const quiz = createGame(host, {quiz: {id: 'g1', name: 'x', questions}, nicks: ['a']});
+    await quiz.start();
+    while (quiz.game.number < 2 || quiz.game.step.phase !== 'question') {
+        await quiz.next(); // the host skips on
+    }
+    await expect.poll(() => questionAudioSrc(host)).toContain('/sample/song-222.m4a');
+    release();
+    await host.waitForTimeout(300);
+    expect(await questionAudioSrc(host), 'the second question keeps its song').toContain('/sample/song-222.m4a');
+});

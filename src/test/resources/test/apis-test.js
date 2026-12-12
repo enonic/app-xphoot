@@ -26,6 +26,8 @@ exports.testMedia = () => {
     ok(imgUrl({imageId: 'i1', height: '99999'}) === '/img/i1/height(4000)', 'image of unknown size capped');
     ok(imgUrl({imageId: 'i1', height: 'x'}) === '/img/i1/full' && imgUrl({imageId: 'i1', height: '-5'}) === '/img/i1/full',
         'bad height ignored');
+    ok(imgUrl({imageId: 'svg1', height: '345'}) === '/img/svg1/full', 'an SVG image comes as it is');
+    ok(media.GET({params: {audioId: 'svg1'}}).status === 404, 'an SVG image is no audio');
     ok(media.GET({params: {audioId: 'a1'}}).body.url === '/att/a1', 'audio url');
     ok(media.GET({params: {}}).status === 400, 'nothing: 400');
     ok(media.GET({params: {imageId: 'a1'}}).status === 404, 'audio is not an image');
@@ -159,8 +161,19 @@ exports.testDeezer = () => {
     ok(res.body.total === 1, 'no more pages when Deezer has no more', res.body);
     const search = drain().find((e) => e.http);
     ok(search.params.q === 'house' && search.params.index === '0' && search.params.limit === '10', 'search paging', search);
-    res = selector.GET({params: {...params, query: 'house', start: '0', count: '1'}});
+    res = selector.GET({params: {...params, query: 'home', start: '0', count: '1'}});
     ok(res.body.total === 2, 'more pages tell Content Studio to ask for more', res.body);
+
+    // pages of Deezer's results with no song to play: Content Studio has had 501 and asks for the next
+    TRACKS[505] = {...TRACKS[501], id: 505, title: 'After the silence'};
+    drain();
+    res = selector.GET({params: {...params, query: 'silence', start: '0', count: '1'}});
+    ok(res.body.count === 1 && res.body.hits[0].id === '501' && res.body.total === 2, 'the first song with a preview', res.body);
+    res = selector.GET({params: {...params, query: 'silence', start: '1', count: '1'}});
+    ok(res.body.count === 1 && res.body.hits[0].id === '505', 'the next comes after results it cannot play', res.body);
+    const indexes = drain().filter((e) => e.http).map((e) => e.params.index);
+    ok(indexes.join() === '0,1,2,3', 'each of Deezer\'s results is asked for once', indexes);
+    delete TRACKS[505];
 
     drain();
     res = selector.GET({params: {...params, ids: '["501","999"]'}});

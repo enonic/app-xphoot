@@ -16,12 +16,15 @@ export const GET = (req: Request): Response => {
     const {imageId, audioId, height} = req.params;
     const id = imageId || audioId;
     const content = id && String(id).length <= 100 ? getContent({key: String(id)}) : null;
-    // only the kind of media asked for: the API is open to everyone
-    if (!content || content.type !== (imageId ? 'media:image' : 'media:audio')) {
+    // only the kind of media asked for: the API is open to everyone. An image may be an SVG (media:vector),
+    // which Content Studio's image selector offers too.
+    const types = imageId ? ['media:image', 'media:vector'] : ['media:audio'];
+    if (!content || !types.includes(content.type)) {
         return error(imageId || audioId ? 404 : 400);
     }
     const url = imageId
-        ? imageUrl({id: content._id, scale: imageScale(content, height)})
+        // a vector image is served as it is stored, at the full scale only
+        ? imageUrl({id: content._id, scale: content.type === 'media:vector' ? 'full' : imageScale(content, height)})
         : attachmentUrl({id: content._id});
 
     return {

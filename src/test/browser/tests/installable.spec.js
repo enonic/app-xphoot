@@ -41,6 +41,14 @@ test('installable app', async ({browser}) => {
   await p.goto(BASE + '/player.html?pin=12345').catch(() => {});
   ok('offline page shown', (await p.textContent('h1')) === "You're offline", await p.textContent('body'));
   await p.screenshot({path: test.info().outputPath('pwa-offline.png')});
+  // Try again reloads: the page's script does it, which its policy allows
+  const violations = [];
+  p.on('console', (m) => /Content Security Policy/i.test(m.text()) && violations.push(m.text()));
+  await p.evaluate(() => (window.__before = true));
+  await p.click('button');
+  await p.waitForLoadState('load');
+  await expect.poll(() => p.evaluate(() => window.__before === undefined).catch(() => false), {message: 'Try again reloads'}).toBe(true);
+  ok('Try again keeps to the page policy', violations.length === 0, violations);
   await ctx.setOffline(false);
   await p.waitForLoadState('load');
   await p.waitForTimeout(1500);

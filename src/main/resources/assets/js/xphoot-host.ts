@@ -122,6 +122,8 @@ let imageRequest = 0; // the latest question image request; older ones are ignor
 const imageUrls = new Map<string, Promise<string>>(); // image id and height -> promise of its URL; fetched ahead of its question
 const playerItems = new Map<string, HTMLLIElement>(); // the lobby's list, by nick
 let questionAudioPlaying = false;
+// counts the questions' music lookups: one that answers after a newer began, or the music stopped, is dropped
+let audioLookup = 0;
 let gameMusicPlaying = false;
 
 const progressBar = createProgressBar($('#progressbar'), $<SVGElement>('#countdown .ring'));
@@ -502,6 +504,7 @@ function displayAnswers(state: ScreenState, before: ScreenState | null) {
     progressBar.reset();
     countdown.stop();
     hide($('#countdown'));
+    audioLookup++;
     if (questionAudioPlaying) {
         questionAudioPlaying = false;
         questionAudio.dataset.wanted = 'false';
@@ -910,12 +913,14 @@ function playQuestionAudio(audio: QuestionAudio) {
     }
     questionAudioPlaying = true;
     stopSound(); // the question's music comes first
+    const lookup = ++audioLookup;
+    const current = () => lookup === audioLookup && questionAudioPlaying;
     const tryNext = (): Promise<string | null | undefined> | null => {
-        const next = sources.shift();
+        const next = current() ? sources.shift() : undefined;
         return next ? next().catch((): AudioUrl => ({})).then((result) => result.url || tryNext()) : null;
     };
     tryNext()!.then((url) => {
-        if (url && questionAudioPlaying) {
+        if (url && current()) {
             questionAudio.src = url;
             startAudio(questionAudio, 1500);
         }
