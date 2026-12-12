@@ -136,6 +136,13 @@ export const addRemote = (pin: string, remoteId: string, hostPin: string | null)
     return {game: game!, previous}; // no error: there is a game
 };
 
+/** The PIN of the game a big screen code shows, while the game is in its lobby; null otherwise. */
+export const lobbyPin = (code: string) => {
+    const pin = screens.get(code);
+    const game = pin ? getGame(pin) : null;
+    return game?.screen === code && !game.ended && game.step.phase === 'lobby' ? pin! : null;
+};
+
 /** Adds a big screen to the game of a screen code. Returns {pin, game}, or null if there is no such game. */
 export const addScreen = (code: string, screenId: string) => {
     const pin = screens.get(code);

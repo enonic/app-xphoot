@@ -8,6 +8,7 @@ interface HostConfig {
     mediaUrl: string;
     songUrl: string;
     qrCodeUrl: string;
+    qrCodeSize: number;
     /** Each quiz's music, by id. */
     music: Record<string, string>;
     /** What the remote control's Play sound plays here: sleigh bells with the Christmas theme, else cheers. */
@@ -321,9 +322,9 @@ function displayJoinQrCode(pin: string) {
     const img = $<HTMLImageElement>('img', figure);
     const url = new URL(data.qrCodeUrl, location.href);
     url.searchParams.set('pin', pin);
-    url.searchParams.set('size', '600');
-    if (img.src === url.href) {
-        return;
+    url.searchParams.set('size', String(data.qrCodeSize));
+    if (img.src && new URL(img.src).searchParams.get('pin') === pin) {
+        return; // this game's code, maybe from the page itself
     }
     // the code's room is kept while it loads, so the address and the PIN do not move when it comes
     figure.classList.add('loading');

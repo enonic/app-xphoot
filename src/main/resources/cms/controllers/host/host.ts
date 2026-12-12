@@ -9,6 +9,7 @@ import {PAGE} from '/lib/xphoot/http';
 import {pageModel} from '/lib/xphoot/pwa';
 import {language, phrases} from '/lib/xphoot/i18n';
 import {page} from '/lib/xphoot/csp';
+import {lobbyPin} from '/lib/xphoot/games';
 
 /** The game content fields read here. */
 interface GameData {
@@ -16,6 +17,9 @@ interface GameData {
 }
 
 const view = resolve('host.html');
+
+// The lobby's QR code, in pixels: big enough to stay sharp on a large screen
+const JOIN_QR_SIZE = 600;
 
 /**
  * A big screen, e.g. on the projector: it shows a game, which the remote control runs. At
@@ -32,6 +36,7 @@ export const GET = (req?: Request): Response => {
         mediaUrl: apiUrl('media'),
         songUrl: apiUrl('song'),
         qrCodeUrl: apiUrl('qrcode'),
+        qrCodeSize: JOIN_QR_SIZE,
         // each quiz's music, by id
         music: Object.fromEntries(getGames().filter((g) => g.musicUrl).map((g) => [g.id, g.musicUrl])),
         // what the remote control's Play sound plays: sleigh bells with the Christmas theme, else cheers
@@ -42,6 +47,11 @@ export const GET = (req?: Request): Response => {
     };
 
     page(req, {music: true});
+
+    // a big screen link to a game in its lobby: the QR code comes with the page, the largest thing on it,
+    // rather than once the script has the game
+    const pin = screen ? lobbyPin(screen) : null;
+    const joinQr = pin ? apiUrl('qrcode', {params: {pin, size: String(JOIN_QR_SIZE)}}) : null;
 
     // never cached: a reload must get the asset URLs of the current build
     return {
@@ -54,6 +64,7 @@ export const GET = (req?: Request): Response => {
             config: JSON.stringify(config),
             // a big screen link: the game shows once the server has it, without the form for a code first
             showing: !!screen,
+            joinQr,
             christmas: theme, // snow behind the game
             joinUrl: getSiteUrl().replace(/^[a-z]+:\/\//i, ''),
             remoteUrl: `${getSiteUrl()}/remote`,

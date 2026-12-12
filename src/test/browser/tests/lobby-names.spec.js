@@ -1,7 +1,7 @@
 // Players pick long names: the lobby shows each on one line, bigger the fewer the players, and keeps the list
 // on the screen, or lets it scroll when even the smallest names do not fit.
 const {test, expect} = require('@playwright/test');
-const {openScreen, createGame} = require('../helpers');
+const {openScreen, createGame, PIN, SCREEN} = require('../helpers');
 
 const NAMES = ['sergey', 'Alexandra the Great', 'mo', 'QuizMaster3000', 'Kristoffer', 'anne-marie', 'Bjørn', 'xXx_sniper_xXx'];
 const names = (n) => Array.from({length: n}, (_, i) => (i < NAMES.length ? NAMES[i] : `${NAMES[i % NAMES.length]}${i}`));
@@ -80,3 +80,19 @@ for (const [width, height] of [[1280, 720], [400, 800]]) {
         expect(screen.errors).toEqual([]);
     });
 }
+
+test('a big screen link to a game in its lobby comes with the QR code', async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 1280, height: 720}});
+    const requests = [];
+    context.on('request', (request) => request.url().includes('/qrcode') && requests.push(request.url()));
+    const screen = await openScreen(context, {path: `/host.html/${SCREEN.toUpperCase()}?pin=${PIN}`});
+    expect(requests.length, 'asked for with the page, before the game is there').toBe(1);
+    const img = screen.locator('#joinQr img');
+    await expect(img).toHaveAttribute('fetchpriority', 'high');
+    await expect(img).toHaveAttribute('loading', 'eager');
+    const quiz = createGame(screen);
+    await quiz.join('sergey');
+    await expect(img).toBeVisible();
+    expect(requests, 'and not again once the game is there').toHaveLength(1);
+    expect(screen.errors).toEqual([]);
+});

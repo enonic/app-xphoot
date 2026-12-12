@@ -173,7 +173,12 @@ const server = http.createServer((req, res) => {
     if (screen) {
         const host = page('cms/controllers/host/host.html', ['host', 'shape'], {css: 'css/xphoot-host.css', js: 'js/xphoot-host.js'},
             {...HOST_CONFIG, screen}, {music: true});
-        const html = host(language(req), url).replace('<div id="selectPanel"', '<div id="selectPanel" hidden'); // data-th-hidden="${showing}"
+        let html = host(language(req), url).replace('<div id="selectPanel"', '<div id="selectPanel" hidden'); // data-th-hidden="${showing}"
+        // ?pin=: the game is in its lobby, so the page comes with its QR code (data-th-src="${joinQr}")
+        const pin = url.searchParams.get('pin');
+        if (/^\d{5}$/.test(pin ?? '')) {
+            html = html.replace(/(<figure id="joinQr">[^]*?<img )/, `$1src="/qrcode?pin=${pin}&amp;size=600" `);
+        }
         return send(res, 200, 'text/html', html, host.csp);
     }
     if (PAGES[route]) {
