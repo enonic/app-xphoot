@@ -9,7 +9,7 @@ form:
   - type: "TextLine"
     name: "hostPin"
     label: "Host PIN"
-    helpText: "Needed to host a game on the master page. Leave empty to let anyone host.\
+    helpText: "Needed to host a game on the host page (<site>/host). Leave empty to let anyone host.\
       \ Hosts see all answers, so use one players cannot guess."
     occurrences:
       min: 0

@@ -16,7 +16,7 @@ exports.get = function () {
         headers: http.NO_CACHE,
         body: thymeleafLib.render(view, {
             pwa: pwa.pageModel(),
-            masterUrl: portalLib.pageUrl({path: sitePath + '/master'}),
+            hostUrl: portalLib.pageUrl({path: sitePath + '/host'}),
             playerUrl: portalLib.pageUrl({path: sitePath + '/player'}),
             assets: assets.assetUrls({
                 css: 'css/main.css',

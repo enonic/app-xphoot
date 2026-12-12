@@ -9,10 +9,10 @@
     <link rel="icon" type="image/svg+xml" data-th-href="${pwa.icon}" href="../../../assets/img/icon.svg"/>
     <link rel="apple-touch-icon" data-th-href="${pwa.touchIcon}" href="../../../assets/img/apple-touch-icon.png"/>
     <meta name="apple-mobile-web-app-title" content="xpHoot"/>
-    <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/xphoot-master.css"
+    <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/xphoot-host.css"
           type="text/css"/>
 </head>
-<body class="masterview" data-th-data-config="${config}" data-th-data-sw-url="${pwa.swUrl}" data-th-data-sw-scope="${pwa.swScope}">
+<body class="hostview" data-th-data-config="${config}" data-th-data-sw-url="${pwa.swUrl}" data-th-data-sw-scope="${pwa.swScope}">
 
 <!-- Same shapes as on the players' phones, so colour is never the only cue -->
 <svg xmlns="http://www.w3.org/2000/svg" class="shape-defs" aria-hidden="true">
@@ -119,6 +119,6 @@
     <button type="button" id="reload">Reload</button>
 </div>
 
-<script type="module" data-th-src="${assets.js}" src="../../../assets/js/xphoot-master.js"></script>
+<script type="module" data-th-src="${assets.js}" src="../../../assets/js/xphoot-host.js"></script>
 </body>
 </html>

@@ -16,7 +16,7 @@ var HOST_PIN_ATTEMPTS = 10;
 var HOST_PIN_LOCK_SECONDS = 10 * 60;
 var hostPinFailures = gridLib.getMap(app.name + '.hostPinFailures');
 
-// Highest score a player can get for one question (see calculateScore in xphoot-master.js)
+// Highest score a player can get for one question (see calculateScore in xphoot-host.js)
 var MAX_QUESTION_SCORE = 1000;
 
 // How much less time than the server measured a player may report for an answer:

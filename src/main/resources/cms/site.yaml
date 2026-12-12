@@ -1,6 +1,9 @@
 kind: "Site"
 mappings:
-  - controller: "/cms/controllers/master/master.js"
+  - controller: "/cms/controllers/host/host.js"
+    order: 50
+    pattern: "/host"
+  - controller: "/cms/controllers/redirect/master.js"
     order: 50
     pattern: "/master"
   - controller: "/cms/controllers/player/player.js"

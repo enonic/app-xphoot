@@ -1,6 +1,6 @@
 // What makes xpHoot an installable web app: the manifest and service worker URLs, and the icons.
 // Both are served from the site's own path (see mappings in cms/site.yaml), so the service worker can
-// cover the front page, the player page and the master page.
+// cover the front page, the player page and the host page.
 
 var portalLib = require('/lib/xp/portal');
 var assets = require('/lib/xphoot/assets');
@@ -60,7 +60,7 @@ exports.manifest = function () {
         ],
         shortcuts: [
             {name: 'Join a game', short_name: 'Join', url: base + '/player'},
-            {name: 'Host a game', short_name: 'Host', url: base + '/master'}
+            {name: 'Host a game', short_name: 'Host', url: base + '/host'}
         ]
     };
 };

@@ -28,7 +28,7 @@ let answerUnsent = false; // the answer was picked while the connection was down
 let currentPanel = null;
 let wasDisconnected = false;
 
-// A pin in the URL (e.g. from the QR code on the master screen) leaves only the nick to enter
+// A pin in the URL (e.g. from the QR code on the host screen) leaves only the nick to enter
 const urlPin = new URLSearchParams(location.search).get('pin')?.trim();
 if (urlPin) {
     pinInput.value = urlPin;

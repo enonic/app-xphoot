@@ -1,4 +1,4 @@
-// Tiny shared helpers for the master and player views. No dependencies.
+// Tiny shared helpers for the host and player views. No dependencies.
 
 export const $ = (selector, root = document) => root.querySelector(selector);
 export const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];

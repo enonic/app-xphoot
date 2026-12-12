@@ -7,9 +7,9 @@ var http = require('/lib/xphoot/http');
 var pwa = require('/lib/xphoot/pwa');
 var siteLib = require('/lib/xphoot/site');
 
-var view = resolve('master.html');
+var view = resolve('host.html');
 
-/** The game master screen, shown on the big screen. */
+/** The host screen, shown on the big screen. */
 exports.get = function () {
     var siteUrl = urls.getSiteUrl();
     var config = {
@@ -30,9 +30,9 @@ exports.get = function () {
             config: JSON.stringify(config),
             joinUrl: siteUrl.replace(/^[a-z]+:\/\//i, ''),
             assets: assets.assetUrls({
-                css: 'css/xphoot-master.css',
+                css: 'css/xphoot-host.css',
                 logo: 'img/logo.svg',
-                js: 'js/xphoot-master.js'
+                js: 'js/xphoot-host.js'
             })
         })
     };

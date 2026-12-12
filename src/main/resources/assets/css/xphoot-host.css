@@ -23,7 +23,7 @@ body {
     overflow: hidden;
 }
 
-body.masterview {
+body.hostview {
     background-color: #51a8fa;
     display: flex;
     flex-direction: row;
