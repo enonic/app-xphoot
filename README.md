@@ -1,11 +1,12 @@
-
 # xpHoot App
 
 ![xpHoot Logo](./src/main/resources/assets/img/logo.svg)
 
+A quiz game for [Enonic XP](https://enonic.com): the quiz runs on a big screen, and everyone plays on their phone.
+
 ## The Quest
 
-Once upon a time, three backend-developers that were awed by the enjoyment of http://kahoot.it asked themselves how difficult it would be to create a (suspiciously) similar app using Enonic XP. They wondered if the powers of [lib/xp/websockets](http://repo.enonic.com/public/com/enonic/xp/docs/6.5.2/docs-6.5.2-libdoc.zip!/module-lib_xp_websocket.html), a single sprint, their bare hands and meagre front-end skills would be enough to conquer this quest?
+Once upon a time, three backend-developers that were awed by the enjoyment of [Kahoot!](https://kahoot.it) asked themselves how difficult it would be to create a (suspiciously) similar app using Enonic XP. They wondered if the powers of [lib/xp/websocket](https://developer.enonic.com/docs/xp/stable/api/lib-websocket), a single sprint, their bare hands and meagre front-end skills would be enough to conquer this quest?
 
 ## The Journey
 
@@ -16,35 +17,103 @@ After only two days of travel, the beast of css stood before them, the last obst
 
 ## Features
 
-* Easily create and manage quizzes in the Content Studio
-* Players join by scanning a QR code on the game screen, only a nick left to enter
-* Support for Images in questions
-* Support for Spotify-id's and uploaded mp3-files in questions
-* Quiz background music
-* Results are stored and will be used for statistics in future versions
+* Quizzes are made and kept in Content Studio: questions with two to four answers, an image, a song or an
+  audio file, and their own time to answer.
+* Players join by scanning the QR code on the big screen, so only a nickname is left to enter.
+* Players can change their answer while the question is open. After each question their phone shows the points
+  they got and their place so far.
+* The big screen shows how many picked each answer, then the scores for the question and the scoreboard.
+* The host can remove a player from the lobby, and pause, skip ahead or mute during the game.
+* Phones that go to sleep or lose the connection catch up where the game is when they come back.
+* Results are saved, and each result has its own page.
+* English and Norwegian, following the browser's language.
+* Works well on phones, with a screen reader and with a keyboard; installable as an app.
+* Background music for the quiz, and a Christmas logo through December.
 
-## Upcoming features
+## Requirements
 
-* ~~Client keep-alive handling~~
-* ~~End question-timer when all connected players have answered~~
-* Quiz statistics
-* Show score stats/changes on client on answer
+Enonic XP 8.1 or later, on a single node: running games are kept in memory on the node.
 
-## Spotify Integration
+## Getting started
 
-Using Spotify music tracks in the questions requires access to their [API](https://developer.spotify.com/web-api/). 
-Previously Spotify API was open but [now the requests need to be authenticated](https://developer.spotify.com/news-stories/2017/01/27/removing-unauthenticated-calls-to-the-web-api/).
+Install the app. The first time it starts, it creates the **xpHoot** project with a site and some sample
+quizzes, and publishes them. In a local XP, the site is at http://localhost:8080/site/xphoot/master/xphoot.
 
-To set up Spotify in xpHoot follow these steps:
-- Go to https://developer.spotify.com/my-applications/ 
-- Sign in or register as a new user.
-- Click on "Create an App" and enter a name and a description.
-- Copy the text from the generated **Client ID** and **Client Secret**.
-- Edit the xpHoot site in Enonic XP.
-- Click the pencil icon to edit the xpHoot App settings.
-- Enter the **Client ID** and **Client Secret**. Click Apply and then Save.
+* The front page lets players join and hosts start a game.
+* **`<site>/host`** is the big screen: pick a quiz, and players join with the game PIN or the QR code.
+  Press **Go!** when everyone is in.
+* **`<site>/player`** is where players join on their phones.
 
-Note that _not all_ the tracks available provide the 30 second preview that can be used in xpHoot questions. (See also [issue #592](https://github.com/spotify/web-api/issues/592) and [issue #516](https://github.com/spotify/web-api/issues/516)). 
+In Content Studio, the preview of a quiz is the host screen with that quiz picked: press **Start game** to try
+it out, also before it is published.
 
-Tracks that support the preview will appear with a small music note icon :musical_note: in Content Studio editor. 
+### During a game
 
+The host screen has buttons, and keys, to control the game:
+
+| Key | Button | What it does |
+|-----|--------|--------------|
+| P   | Pause  | Stops the clock, the music and answering on phones. Press again to go on. |
+| N   | Next   | Ends the question now, or moves on from the answers or scores. |
+| M   | Mute   | Turns the sound off or on. The choice is remembered. |
+
+In the lobby, the × next to a nickname removes that player, e.g. for an unfitting nickname. They can join
+again with another one.
+
+### Scoring
+
+A right answer gets 1000 points if given at once, down to 500 at the last moment. A question has 20
+seconds unless it sets its own time (5 to 240 seconds). Time while paused does not count.
+
+## Site settings
+
+Edit the xpHoot site in Content Studio and open the app's settings:
+
+* **Base public URL**: the address players see on the big screen and in the QR code, e.g. when XP is behind
+  a proxy. The address of the request is used when empty.
+* **Host PIN**: needed to host a game. Hosts see every answer, so use one players cannot guess. Anyone can host
+  when it is empty.
+* **Music country**: the two-letter code of the Apple Music store that songs come from, e.g. NO. The US store
+  is used when empty, and for songs the store does not have.
+* **Spotify Integration (old)**: see below.
+
+## Music in questions
+
+A question can play music while it is open, from the first of these that works:
+
+1. **Song**: pick a song from Apple Music in the question. Its 30 second preview plays; no account or key is
+   needed.
+2. **Spotify track (old)**: Spotify only gives previews to apps registered before November 2024. For such an
+   app, enter its **Client ID** and **Client Secret** in the site settings.
+3. **Audio file**: an audio file uploaded to Content Studio.
+
+**Background music** for the whole quiz is an audio file set on the quiz.
+
+## Results
+
+When a game ends, its results are saved in the **results** folder of the site and published. Open a result
+to see the players ranked by score.
+
+## Languages
+
+The pages are in Norwegian (bokmål) for browsers that ask for Norwegian (nb, nn or no), and in English
+otherwise. The text is in `src/main/resources/i18n`: `phrases.properties` (English) and
+`phrases_no.properties`. To add a language, add a `phrases_<code>.properties` with the same keys and let
+`lib/xphoot/i18n.js` choose it.
+
+## Development
+
+Build with `./gradlew build`; it needs JDK 25. This also runs the server tests (XP's script test runner,
+in `src/test`).
+
+The browser tests use [Playwright](https://playwright.dev) and need Node 22. They serve the pages without XP
+and stand in for the game server:
+
+```sh
+cd src/test/browser
+npm ci
+npx playwright install chromium
+npx playwright test
+```
+
+Both run in GitHub Actions on every push.
