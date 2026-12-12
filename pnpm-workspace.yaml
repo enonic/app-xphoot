@@ -1,0 +1,3 @@
+# esbuild's install script checks that its binary for this platform is there
+onlyBuiltDependencies:
+  - esbuild

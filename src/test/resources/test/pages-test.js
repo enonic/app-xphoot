@@ -49,7 +49,7 @@ exports.testInstallableApp = () => {
     const sw = require('/cms/controllers/pwa/sw.js').GET({});
     ok(sw.contentType === 'text/javascript' && sw.headers['Cache-Control'] === 'private, no-cache', 'service worker is javascript, revalidated', sw.headers);
     ok(sw.headers['Service-Worker-Allowed'] === '/xphoot', 'service worker may cover the front page', sw.headers);
-    ok(sw.body.includes("addEventListener('fetch'") && !sw.body.includes('caches.'), 'service worker source is served, without caching', sw.body.length);
+    ok(/addEventListener\(["']fetch["']/.test(sw.body) && !sw.body.includes('caches.'), 'service worker source is served, without caching', sw.body.length);
     const pwa = render('/cms/controllers/player/player.js').model.pwa;
     ok(pwa.manifestUrl === '/xphoot/manifest.webmanifest' && pwa.swUrl === '/xphoot/sw.js' && pwa.swScope === '/xphoot'
        && pwa.touchIcon === '/_/asset/fp/img/apple-touch-icon.png', 'pages link manifest and worker', pwa);

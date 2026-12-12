@@ -192,7 +192,10 @@ resources in `src/main/resources` and are compiled to `build/compiled`:
   `@enonic-types`, e.g. `import {csp} from '/lib/xp/portal'`;
 * page scripts to ES modules the browser loads as they are (`assets/js/tsconfig.json`), and the service worker
   as a classic worker script (`assets/js/tsconfig.sw.json`);
-* stylesheets with `build-css.mjs`.
+* stylesheets with `build-css.mjs`;
+* then `build-assets.mjs` minifies the scripts and stylesheets with [esbuild](https://esbuild.github.io), each
+  file on its own, and writes a Brotli (`.br`) and a gzip (`.gz`) copy of them and of the SVGs beside them.
+  lib-asset serves the copy the browser accepts, so nothing is compressed per request.
 
 Build with `./gradlew build`; it needs JDK 25. Gradle downloads Node and [pnpm](https://pnpm.io) itself
 ([node-gradle](https://github.com/node-gradle/gradle-node-plugin)); with `-PnodeDownload=false` it uses
@@ -202,7 +205,7 @@ Without Gradle:
 
 ```sh
 pnpm install
-pnpm build          # or build:server, build:client, build:css
+pnpm build          # or build:server, build:client, build:css, build:assets
 ```
 
 The browser tests use [Playwright](https://playwright.dev). They serve the compiled pages without XP and stand

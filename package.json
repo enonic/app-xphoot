@@ -4,10 +4,11 @@
   "description": "Build and browser tests of the xpHoot app",
   "packageManager": "pnpm@10.28.0",
   "scripts": {
-    "build": "node -e \"fs.rmSync('build/compiled', {recursive: true, force: true})\" && pnpm run build:server && pnpm run build:client && pnpm run build:css",
+    "build": "node -e \"fs.rmSync('build/compiled', {recursive: true, force: true})\" && pnpm run build:server && pnpm run build:client && pnpm run build:css && pnpm run build:assets",
     "build:server": "tsc -p tsconfig.json",
     "build:client": "tsc -p src/main/resources/assets/js/tsconfig.json && tsc -p src/main/resources/assets/js/tsconfig.sw.json",
     "build:css": "node build-css.mjs",
+    "build:assets": "node build-assets.mjs",
     "test:browser": "playwright test -c src/test/browser",
     "serve": "node src/test/browser/server.js"
   },
@@ -32,6 +33,7 @@
     "@enonic-types/lib-websocket": "8.1.4",
     "@playwright/test": "1.63.0",
     "axe-core": "^4.14.1",
+    "esbuild": "^0.28.2",
     "less": "^4.9.1",
     "typescript": "^7.0.2"
   }
