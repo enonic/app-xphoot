@@ -12,7 +12,7 @@ const MAX_HEIGHT = 4000;
  * For an image, height is the height in device pixels it is shown at: the image is scaled to that,
  * rounded up to a step, but never above its own size. Without a height the image comes as it is.
  */
-export const get = (req: Request): Response => {
+export const GET = (req: Request): Response => {
     const {imageId, audioId, height} = req.params;
     const id = imageId || audioId;
     const content = id && String(id).length <= 100 ? getContent({key: String(id)}) : null;

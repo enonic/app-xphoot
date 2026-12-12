@@ -8,7 +8,7 @@ const PIN_PATTERN = /^\d{5}$/;
  * Returns a PNG QR code linking to the player page for the given game pin, or with remote=true, to
  * the game's remote control.
  */
-export const get = (req: Request): Response => {
+export const GET = (req: Request): Response => {
     const {pin, remote} = req.params as {pin?: string; remote?: string}; // one value: a repeated parameter fails the pattern anyway
     if (!pin || !PIN_PATTERN.test(pin)) {
         return error(400);

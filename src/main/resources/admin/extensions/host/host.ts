@@ -19,7 +19,7 @@ const PROJECT_REPOSITORY = 'com.enonic.cms.';
  * picked, to start it there or pass on. Quizzes are hosted from the published site, so the
  * panel says when the quiz is not published yet.
  */
-export const get = (req: Request): Response => {
+export const GET = (req: Request): Response => {
     const {contentId, repository} = req.params as PanelParams;
     const t = (phrases(language(req), ['panel']) as {panel: Phrases}).panel as Record<string, string>;
     const html = (body: string) => ({

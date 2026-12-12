@@ -10,7 +10,7 @@ import {page} from '/lib/xphoot/csp';
 const view = resolve('default.html');
 
 /** The site's front page: join a game, or host one. */
-export const get = (req: Request): Response => {
+export const GET = (req: Request): Response => {
     const lang = language(req);
     const sitePath = getSite()!._path; // the site's own page
 

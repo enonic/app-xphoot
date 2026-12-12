@@ -41,10 +41,10 @@ const timeUp = (pin, from) => {
 };
 
 exports.testHandshake = () => {
-    const handshake = hub.get({webSocket: {}});
+    const handshake = hub.GET({webSocket: {}});
     ok(handshake.webSocket.data.repository === 'com.enonic.cms.xphoot' && handshake.webSocket.data.branch === 'master',
         'handshake keeps repository and branch', handshake);
-    ok(hub.get({}).status === 404, 'no websocket: 404');
+    ok(hub.GET({}).status === 404, 'no websocket: 404');
     drain();
 };
 
@@ -124,7 +124,7 @@ exports.testBigScreens = () => {
     ok(remoteStates(out, 'b-remote')[0]?.screens === 1, 'and the remote control is told', out);
 
     // the big screen page at the link
-    const hostPage = (path) => JSON.parse(JSON.parse(require('/cms/controllers/host/host.js').get({path}).body).model.config);
+    const hostPage = (path) => JSON.parse(JSON.parse(require('/cms/controllers/host/host.js').GET({path}).body).model.config);
     ok(hostPage(`/site/host/${code.toUpperCase()}`).screen === code, 'the big screen link has the code', hostPage(`/site/host/${code}`));
     ok(hostPage('/site/host').screen === '', 'without one, the page asks for it');
 };

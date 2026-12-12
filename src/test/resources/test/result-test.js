@@ -19,7 +19,7 @@ t.mock('/lib/enonic/asset/index.js', {
     assetUrl: ({path}) => `/_/asset/fp/${path}`
 });
 
-const render = () => require('/cms/controllers/result/result.js').get({}).body;
+const render = () => require('/cms/controllers/result/result.js').GET({}).body;
 const rows = (html) => [...html.matchAll(/<tr(?: class="([^"]*)")?>\s*<td class="place">(\d+)<\/td>\s*<th class="nick" scope="row">([^<]*)<\/th>\s*<td class="score">(\d+)<\/td>/g)]
     .map(([, cls = '', place, nick, score]) => `${place}|${nick}|${score}|${cls}`);
 
@@ -49,7 +49,7 @@ exports.testResultsPage = () => {
     ok(JSON.stringify(rows(single)) === '["1|solo|12|top place-1"]', 'a single player is a list too', rows(single));
     ok(!single.includes('<time') && !single.includes('·'), 'no time when not known', single);
 
-    const norwegian = require('/cms/controllers/result/result.js').get({headers: {'Accept-Language': 'nb-NO'}}).body;
+    const norwegian = require('/cms/controllers/result/result.js').GET({headers: {'Accept-Language': 'nb-NO'}}).body;
     ok(norwegian.includes('<html lang="no">') && norwegian.includes('<span>1 spiller</span>') && norwegian.includes('>Plass</th>'),
         'in Norwegian for a Norwegian browser', norwegian);
 

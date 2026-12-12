@@ -21,7 +21,7 @@ const view = resolve('host.html');
  * <host page>/<screen code> it shows the game of that code; without one it asks for the code. Any
  * number of big screens can show a game.
  */
-export const get = (req?: Request): Response => {
+export const GET = (req?: Request): Response => {
     const lang = language(req);
     const t = phrases(lang, ['host', 'shape']);
     const config = {

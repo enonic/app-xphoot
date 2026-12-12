@@ -8,7 +8,7 @@ import {serviceWorker} from '/lib/xphoot/csp';
  * assets, because a service worker only covers pages at or below its own path.
  * The source is assets/js/xphoot-sw.js.
  */
-export const get = (): Response => {
+export const GET = (): Response => {
     serviceWorker();
     return {
         contentType: 'text/javascript',

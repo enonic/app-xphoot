@@ -16,7 +16,7 @@ const FAILED = '\u0000';
  * The 30 second preview URL of a song, for questions with a song: an Apple Music song (songId) or a
  * Deezer song (deezerId). Responds with {url: null} when the song has no preview.
  */
-export const get = (req: Request): Response => {
+export const GET = (req: Request): Response => {
     const params = req.params as Partial<Record<SongField, string>>; // read as one value
     const field = (Object.keys(SERVICES) as SongField[]).find((name) => params[name]);
     if (!field) {

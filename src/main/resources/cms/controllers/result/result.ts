@@ -32,7 +32,7 @@ type ResultPhrases = {
 const view = resolve('result.html');
 
 /** A saved game's results: the players ranked by score. Equal scores share a place. */
-export const get = (req: Request): Response => {
+export const GET = (req: Request): Response => {
     const lang = language(req);
     const t = phrases(lang, ['result']) as ResultPhrases;
     const result = getContent<Content<GameResultData>>()!; // this controller is mapped to gameResult contents

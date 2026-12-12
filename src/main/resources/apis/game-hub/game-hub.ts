@@ -83,7 +83,7 @@ const COMMANDS: Record<string, (game: Game, now: number) => Game | null> = {
  * with the connection, since websocket events run without a request context. The data stays on the
  * server.
  */
-export const get = (req: Request): Response => {
+export const GET = (req: Request): Response => {
     if (!req.webSocket) {
         return error(404);
     }

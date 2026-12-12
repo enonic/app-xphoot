@@ -15,7 +15,7 @@ const view = resolve('remote.html');
  * host PIN, then open big screens to show it, e.g. on the projector. Or take over a running game with
  * its game PIN and host PIN. ?game=<id> picks a quiz, ready to start.
  */
-export const get = (req: Request): Response => render(req.params?.game, req);
+export const GET = (req: Request): Response => render(req.params?.game, req);
 
 /** The remote control, with the given quiz picked if there is one by that id. */
 export const render = (gameId: string | string[] | undefined, req: Request): Response => {

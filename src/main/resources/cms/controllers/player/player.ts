@@ -10,7 +10,7 @@ import {page} from '/lib/xphoot/csp';
 const view = resolve('player.html');
 
 /** The player screen, used on phones. */
-export const get = (req: Request): Response => {
+export const GET = (req: Request): Response => {
     const lang = language(req);
     const t = phrases(lang, ['player', 'shape']);
     const config = {

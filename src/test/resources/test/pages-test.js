@@ -1,10 +1,10 @@
 const {drain, fixtures, state, ok} = require('/test/mocks.js');
 
-const render = (controller) => JSON.parse(require(controller).get({}).body);
+const render = (controller) => JSON.parse(require(controller).GET({}).body);
 
 exports.testHostPage = () => {
     state.portalSite = fixtures.site;
-    const res = require('/cms/controllers/host/host.js').get({});
+    const res = require('/cms/controllers/host/host.js').GET({});
     const {model} = JSON.parse(res.body);
     const config = JSON.parse(model.config);
     ok(res.headers['Cache-Control'] === 'private, no-cache', 'host page is revalidated', res.headers);
@@ -20,11 +20,11 @@ exports.testHostPage = () => {
 
 exports.testPlayerAndFrontPage = () => {
     state.portalSite = fixtures.site;
-    const res = require('/cms/controllers/player/player.js').get({});
+    const res = require('/cms/controllers/player/player.js').GET({});
     ok(res.headers['Cache-Control'] === 'private, no-cache', 'player page is revalidated', res.headers);
     const {model} = JSON.parse(res.body);
     ok(Object.keys(JSON.parse(model.config)).join() === 'wsUrl,lang,t', 'player config: the websocket url and the text', model);
-    const front = require('/cms/pages/default/default.js').get({});
+    const front = require('/cms/pages/default/default.js').GET({});
     ok(front.headers['Cache-Control'] === 'private, no-cache', 'front page is revalidated');
     const page = JSON.parse(front.body).model;
     ok(page.hostUrl === '/xphoot/remote' && page.playerUrl === '/xphoot/player', 'front page links: hosts start on the remote control', page);
@@ -32,7 +32,7 @@ exports.testPlayerAndFrontPage = () => {
 
 exports.testInstallableApp = () => {
     state.portalSite = fixtures.site;
-    const mf = require('/cms/controllers/pwa/manifest.js').get({});
+    const mf = require('/cms/controllers/pwa/manifest.js').GET({});
     const manifest = JSON.parse(mf.body);
     ok(mf.contentType === 'application/manifest+json' && mf.headers['Cache-Control'] === 'private, no-cache', 'manifest type and cache rule', mf);
     ok(manifest.scope === '/xphoot' && manifest.start_url === '/xphoot' && manifest.id === '/xphoot', 'manifest covers the site', manifest);
@@ -45,7 +45,7 @@ exports.testInstallableApp = () => {
     ok(manifest.shortcuts.every((s) => s.icons[0].src === '/_/asset/fp/img/icon-192.png'), 'shortcuts have the icon too', manifest.shortcuts);
     ok(manifest.shortcuts.map((s) => s.url).join() === '/xphoot/player,/xphoot/remote', 'manifest shortcuts to join and host', manifest.shortcuts);
 
-    const sw = require('/cms/controllers/pwa/sw.js').get({});
+    const sw = require('/cms/controllers/pwa/sw.js').GET({});
     ok(sw.contentType === 'text/javascript' && sw.headers['Cache-Control'] === 'private, no-cache', 'service worker is javascript, revalidated', sw.headers);
     ok(sw.headers['Service-Worker-Allowed'] === '/xphoot', 'service worker may cover the front page', sw.headers);
     ok(sw.body.includes("addEventListener('fetch'") && !sw.body.includes('caches.'), 'service worker source is served, without caching', sw.body.length);
@@ -71,13 +71,13 @@ exports.testGamePreview = () => {
     state.portalSite = fixtures.site;
     const config = (res) => JSON.parse(JSON.parse(res.body).model.config);
     const remote = require('/cms/controllers/remote/remote.js');
-    ok(config(remote.get({params: {game: 'g1'}})).selectedGame === 'g1', '?game= picks that quiz on the remote control');
-    ok(config(remote.get({params: {game: 'nope'}})).selectedGame === '', 'an unknown quiz is not picked');
-    ok(config(remote.get({params: {}})).selectedGame === '', 'no quiz picked by default');
+    ok(config(remote.GET({params: {game: 'g1'}})).selectedGame === 'g1', '?game= picks that quiz on the remote control');
+    ok(config(remote.GET({params: {game: 'nope'}})).selectedGame === '', 'an unknown quiz is not picked');
+    ok(config(remote.GET({params: {}})).selectedGame === '', 'no quiz picked by default');
 
     // the page of a game, e.g. its preview in Content Studio
     state.portalContent = fixtures.content.g1;
-    const res = require('/cms/controllers/game/game.js').get({});
+    const res = require('/cms/controllers/game/game.js').GET({});
     ok(config(res).selectedGame === 'g1' && JSON.parse(res.body).view.includes('remote.html'), 'a game shows the remote control with it picked', res);
     state.portalContent = null;
     drain();
@@ -120,12 +120,12 @@ exports.testLanguages = () => {
     ok(i18n.format('{0} of {1}', 2, 3) === '2 of 3' && i18n.format('{0} {2}', 'a') === 'a {2}', 'format');
 
     state.portalSite = fixtures.site;
-    const player = JSON.parse(require('/cms/controllers/player/player.js').get({headers: {'Accept-Language': 'nb'}}).body).model;
+    const player = JSON.parse(require('/cms/controllers/player/player.js').GET({headers: {'Accept-Language': 'nb'}}).body).model;
     ok(player.lang === 'no' && player.t.player.join === 'Bli med' && player.t.shape.red === 'Sirkel', 'player page in Norwegian', player.t);
     ok(!('host' in player.t), 'only the sections the page uses', Object.keys(player.t));
     const config = JSON.parse(player.config);
     ok(config.lang === 'no' && config.t.player.score.other === '{0} poeng', "the page's script gets the phrases too", config.t.player.score);
-    const res = require('/cms/controllers/host/host.js').get({headers: {}});
+    const res = require('/cms/controllers/host/host.js').GET({headers: {}});
     ok(JSON.parse(res.body).model.t.host.getReady === 'Get ready!' && res.headers.Vary === 'Accept-Language', 'host page in English, varying by language', res.headers);
     drain();
 };
@@ -136,7 +136,7 @@ exports.testContentSecurityPolicy = () => {
     state.portalSite = fixtures.site;
     take();
 
-    require('/cms/controllers/host/host.js').get({mode: 'live'});
+    require('/cms/controllers/host/host.js').GET({mode: 'live'});
     const host = directives(take());
     ok(host['default-src'] === "'none'" && host['base-uri'] === "'none'" && host['object-src'] === undefined,
         'strict baseline: everything not allowed is denied', host);
@@ -146,25 +146,25 @@ exports.testContentSecurityPolicy = () => {
     ok(host['frame-ancestors'] === "'self'", 'live pages are framed only by the site', host);
     ok(host['require-trusted-types-for'] === "'script'" && host['trusted-types'] === 'xphoot', 'trusted types', host);
 
-    require('/cms/controllers/player/player.js').get({mode: 'live'});
+    require('/cms/controllers/player/player.js').GET({mode: 'live'});
     ok(directives(take())['media-src'] === "'self'", 'players play nothing from elsewhere');
-    require('/cms/pages/default/default.js').get({});
+    require('/cms/pages/default/default.js').GET({});
     ok(directives(take())['script-src'] === "'self'", 'the front page has the policy too');
 
     state.portalContent = fixtures.content.g1;
-    require('/cms/controllers/game/game.js').get({mode: 'preview'});
+    require('/cms/controllers/game/game.js').GET({mode: 'preview'});
     const preview = directives(take());
     ok(preview['frame-ancestors'] === undefined && preview['script-src'] === "'self'", 'Content Studio may frame previews', preview);
 
-    require('/cms/controllers/pwa/sw.js').get({});
+    require('/cms/controllers/pwa/sw.js').GET({});
     ok(take() === "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; connect-src 'self'", 'the worker only passes pages on');
-    require('/cms/controllers/pwa/manifest.js').get({});
+    require('/cms/controllers/pwa/manifest.js').GET({});
     ok(take() === '', 'the manifest is no page');
     state.portalContent = null;
 };
 
 exports.testHostLinkPanel = () => {
-    const panel = (params, headers = {}) => require('/admin/extensions/host/host.js').get({params, headers});
+    const panel = (params, headers = {}) => require('/admin/extensions/host/host.js').GET({params, headers});
     const res = panel({contentId: 'g1', repository: 'com.enonic.cms.xphoot', branch: 'draft'});
     ok(res.contentType === 'text/html' && res.body.includes('href="https://quiz.example.com/site/remote?game=g1"')
         && res.body.includes('Host this quiz'), 'a quiz gets the link that hosts it, on the public site address', res.body);
@@ -189,7 +189,7 @@ exports.testHostLinkPanel = () => {
 
 exports.testRemotePage = () => {
     state.portalSite = fixtures.site;
-    const res = require('/cms/controllers/remote/remote.js').get({});
+    const res = require('/cms/controllers/remote/remote.js').GET({});
     ok(res.headers['Cache-Control'] === 'private, no-cache', 'remote page is revalidated', res.headers);
     const config = JSON.parse(JSON.parse(res.body).model.config);
     ok(config.wsUrl.startsWith('ws://') && config.t.remote.title === 'Host a game' && config.t.remote.pause === 'Pause',
@@ -199,7 +199,7 @@ exports.testRemotePage = () => {
     const site = require('/lib/xp/io').readText(require('/lib/xp/io').getResource('/cms/site.yaml').getStream());
     ok(site.includes('pattern: "/remote"'), 'the site serves it at /remote');
 
-    const host = JSON.parse(require('/cms/controllers/host/host.js').get({}).body).model;
+    const host = JSON.parse(require('/cms/controllers/host/host.js').GET({}).body).model;
     ok(host.remoteUrl === 'https://quiz.example.com/site/remote', 'the host links to it on the public address', host.remoteUrl);
     drain();
 };
