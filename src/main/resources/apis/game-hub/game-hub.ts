@@ -14,6 +14,7 @@ import {
     getNicks,
     isRemote,
     isRemoteSession,
+    isHostSession,
     leave as leaveGame,
     openQuestionFor,
     pauseQuestion,
@@ -224,7 +225,7 @@ const joinRemote = (event: GameEvent, message: ClientMessage) => {
         return;
     }
     addToGroup(remoteGroup(pin!), sessionId); // added means a pin
-    reply(sessionId, {action: 'joinAck', pin, name: fetchGame(event, added.game.gameId)?.name ?? ''});
+    reply(sessionId, {action: 'joinAck', pin, name: fetchGame(event, added.game.gameId)?.name ?? '', bigScreen: !!added.game.host});
     // the host shows its buttons no more, and sends where the game is
     sendToClient(getHost(pin!), {action: 'remoteJoined', pin, remotes: remoteCount(pin!)});
 };
@@ -419,7 +420,9 @@ const removePlayer = (event: GameEvent, message: ClientMessage) => {
 
 const leave = (event: GameEvent) => {
     const id = getId(event);
-    const remoteLeft = isRemoteSession(id); // before the session is forgotten
+    // before the session is forgotten
+    const remoteLeft = isRemoteSession(id);
+    const hostLeft = isHostSession(id);
     const pin = leaveGame(id);
     if (!pin) {
         return;
@@ -430,6 +433,10 @@ const leave = (event: GameEvent) => {
         sendToClient(getHost(pin), {action: 'remoteLeft', pin, remotes: remoteCount(pin)});
     } else {
         removeFromGroup(pin, id);
+    }
+    if (hostLeft && getHost(pin) === null) {
+        // the big screen is gone, unless another took the game over: the remote controls say so
+        toGroup(remoteGroup(pin), JSON.stringify({action: 'remoteState', pin, state: {phase: 'noScreen'}}));
     }
 };
 

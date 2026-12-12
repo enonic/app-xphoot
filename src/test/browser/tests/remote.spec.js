@@ -203,11 +203,13 @@ test('a link to the remote control shows the forms; Leave lets the game go', asy
     await expect(phone.locator('#controlPanel')).toBeHidden();
     await expect.poll(() => remote.count()).toBe(0);
 
-    // back in the game, then out of it with the button
+    // back in the game, where the big screen has gone away: then out of it with the button
     await phone.fill('#gamePin', '12345');
     await phone.fill('#hostPin', 'Quiz42');
     await phone.click('#connectForm button[type=submit]');
-    await remote.receive({action: 'joinAck', pin: '12345', name: 'Nerd quiz'});
+    await remote.receive({action: 'joinAck', pin: '12345', name: 'Nerd quiz', bigScreen: false});
+    await expect(phone.locator('#status')).toHaveText('The big screen is not connected. The game goes on when it is back.');
+    await expect(phone.locator('.controls'), 'no buttons that cannot work').toBeHidden();
     await remote.receive({action: 'remoteState', pin: '12345', state: {phase: 'lobby', players: []}});
     await expect(phone.locator('#leaveButton')).toHaveText('Leave this game');
     await remote.receive({action: 'remoteState', pin: '12345', state: {phase: 'over'}});

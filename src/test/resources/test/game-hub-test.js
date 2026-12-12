@@ -363,6 +363,7 @@ exports.testRemoteControl = () => {
     ok(sent(out, 'rc-phone')[0].errorType === 'wrongPin', 'and a running game', out);
     out = msg('rc-phone', {action: 'join', role: 'remote', pin, hostPin: HOST_PIN});
     ok(sent(out, 'rc-phone')[0].pin === pin && sent(out, 'rc-phone')[0].name === 'Nerd quiz', 'a remote joins with the host PIN', out);
+    ok(sent(out, 'rc-phone')[0].bigScreen === true, 'and learns the big screen is there, to tell where the game is', out);
     ok(out.some((e) => e.ws === 'addToGroup' && e.group === `${pin}/remote`), 'in the remote group, not the players', out);
     ok(sent(out, 'rc-host')[0]?.action === 'remoteJoined' && sent(out, 'rc-host')[0].remotes === 1, 'the host is told', out);
 
@@ -390,6 +391,17 @@ exports.testRemoteControl = () => {
     out = close('rc-phone2');
     ok(out.some((e) => e.ws === 'removeFromGroup' && e.group === `${pin2}/remote`), 'a remote leaves its group', out);
     ok(sent(out, 'rc-host2')[0]?.action === 'remoteLeft' && sent(out, 'rc-host2')[0].remotes === 0, 'the host shows its buttons again', out);
+
+    // the big screen goes away
+    msg('rc-phone3', {action: 'join', role: 'remote', pin: pin2, hostPin: HOST_PIN});
+    out = close('rc-host2');
+    ok(grouped(out).some((e) => e.group === `${pin2}/remote` && e.msg.state.phase === 'noScreen'), 'the remotes learn the big screen is gone', out);
+    out = msg('rc-phone4', {action: 'join', role: 'remote', pin: pin2, hostPin: HOST_PIN});
+    ok(sent(out, 'rc-phone4')[0].bigScreen === false, 'and so do the ones that join while it is', out);
+    out = msg('rc-host2b', {action: 'join', role: 'host', gameId: 'g1', pin: pin2, hostKey: KEY});
+    ok(sent(out, 'rc-host2b')[0].pin === pin2 && sent(out, 'rc-host2b')[0].remotes === 2, 'it comes back, and sends where the game is', out);
+    out = close('rc-phone3');
+    ok(!grouped(out).some((e) => e.msg.state?.phase === 'noScreen'), 'a remote leaving says nothing of the big screen', out);
 
 };
 

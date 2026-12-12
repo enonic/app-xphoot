@@ -63,7 +63,7 @@
 
         <button type="button" id="goButton" class="primary go" hidden data-th-text="${t.host.go}">Go!</button>
 
-        <div class="controls" role="group" aria-label="Game controls" data-th-aria-label="${t.host.controls}">
+        <div class="controls" role="group" aria-label="Game controls" data-th-aria-label="${t.host.controls}" hidden>
             <button type="button" id="pauseButton" aria-pressed="false" data-th-text="${t.host.pause}">Pause</button>
             <button type="button" id="nextButton" data-th-text="${t.host.next}">Next</button>
             <button type="button" id="muteButton" aria-pressed="false" data-th-text="${t.host.mute}">Mute</button>

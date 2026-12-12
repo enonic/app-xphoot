@@ -198,6 +198,9 @@ export const isRemote = (sessionId: string, pin: string) => {
 /** Whether a session is a remote control of any game. */
 export const isRemoteSession = (sessionId: string) => !!sessions.get(sessionId)?.remote;
 
+/** Whether a websocket session is the host of a game, the big screen. */
+export const isHostSession = (sessionId: string) => !!sessions.get(sessionId)?.host;
+
 /** The game's remote controls, as a websocket group. */
 export const remoteGroup = (pin: string) => `${pin}/remote`;
 

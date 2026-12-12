@@ -10,7 +10,7 @@ interface RemoteConfig {
     games: {id: string; name: string}[];
     lang: string;
     t: {
-        remote: Record<'connect' | 'waitingForHost' | 'noGame' | 'locked' | 'gamePinMissing' | 'hostPinMissing'
+        remote: Record<'connect' | 'noScreen' | 'noGame' | 'locked' | 'gamePinMissing' | 'hostPinMissing'
             | 'notConnected' | 'quizMissing' | 'lobby' | 'question' | 'answers' | 'scores' | 'over'
             | 'resume' | 'unmute' | 'connectionLost' | 'reconnected' | 'leave' | 'newGame', string> & {answered: string};
         host: {
@@ -46,7 +46,11 @@ interface RemoteState {
 }
 
 interface RemoteMessages {
-    joinAck: {error?: unknown; errorType?: unknown; pin?: unknown; name?: unknown; gameId?: unknown; created?: unknown};
+    joinAck: {
+        error?: unknown; errorType?: unknown; pin?: unknown; name?: unknown; gameId?: unknown; created?: unknown;
+        // whether the big screen is connected: if it is, it sends where the game is
+        bigScreen?: unknown;
+    };
     remoteState: {state?: RemoteState};
 }
 
@@ -221,9 +225,8 @@ function handleJoinAck(msg: RemoteMessages['joinAck']) {
         $<HTMLAnchorElement>('#screenLink').href = `${data.hostUrl}/${controlled.screen}`;
         show(screen);
     }
-    if (!controlled.screen && !$('#status').textContent) {
-        // until the big screen tells where the game is; a page that started the game has the button to open it
-        $('#status').textContent = t.remote.waitingForHost;
+    if (msg.bigScreen === false) {
+        showState({phase: 'noScreen'});
     }
 }
 
@@ -243,8 +246,9 @@ function showState(state: RemoteState) {
             + (count(state.answered) ? ` · ${format(t.remote.answered, count(state.answered), players.length)}` : ''),
         answers: t.remote.answers,
         scores: t.remote.scores,
-        over: t.remote.over
-    }[phase] ?? t.remote.waitingForHost;
+        over: t.remote.over,
+        noScreen: t.remote.noScreen
+    }[phase] ?? '';
     $('#status').textContent = status;
 
     const lobby = phase === 'lobby';
@@ -260,7 +264,8 @@ function showState(state: RemoteState) {
     const muteButton = $<HTMLButtonElement>('#muteButton');
     muteButton.textContent = state.muted === true ? t.remote.unmute : t.host.mute;
     muteButton.setAttribute('aria-pressed', String(state.muted === true));
-    $('.controls').hidden = lobby || phase === 'over';
+    // only during the questions, when the big screen is there to take them
+    $('.controls').hidden = !['question', 'answers', 'scores'].includes(phase);
     const leaveButton = $('#leaveButton');
     leaveButton.textContent = phase === 'over' ? t.remote.newGame : t.remote.leave;
     leaveButton.classList.toggle('primary', phase === 'over');
