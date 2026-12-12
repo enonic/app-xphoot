@@ -86,8 +86,9 @@ export const fadeVolume = (audio: HTMLMediaElement, to: number, duration: number
             if (volumeFades.get(audio) !== token) {
                 return;
             }
-            const t = duration > 0 ? Math.min((now - start) / duration, 1) : 1;
-            audio.volume = from + (to - from) * t;
+            // a frame's time is when the frame began, which may be a moment before the fade did: never below 0
+            const t = duration > 0 ? Math.min(Math.max((now - start) / duration, 0), 1) : 1;
+            audio.volume = Math.min(Math.max(from + (to - from) * t, 0), 1);
             if (t < 1) {
                 requestAnimationFrame(step);
             } else {
