@@ -168,39 +168,47 @@ select {
 }
 
 #joinStart {
+    font-family: inherit;
+    background: none;
+    border: 0;
     margin-top: 40px;
     margin-bottom: 40px;
     padding-right: 10px;
     padding-left: 10px;
     font-size: 5vw;
-    color: #fff;
+    color: #1a1a1a;
     border-radius: 10px;
 }
 
-.start-ready {
+#joinStart:focus-visible {
+    outline: 4px solid #1a1a1a;
+    outline-offset: 4px;
+}
+
+#joinStart.start-ready {
     background-color: #fff;
-    color: #51a8fa;
+    color: #1f6fbf;
     animation: start-pulse 2s ease-in-out infinite;
     cursor: pointer;
 }
 
 @keyframes start-pulse {
     0% {
-        color: #51a8fa;
+        color: #1f6fbf;
         font-size: 6vw;
     }
     25% {
-        color: firebrick;
+        color: #b22222;
     }
     50% {
-        color: #51a8fa;
+        color: #1f6fbf;
         font-size: 8vw;
     }
     75% {
-        color: firebrick;
+        color: #b22222;
     }
     100% {
-        color: #51a8fa;
+        color: #1f6fbf;
         font-size: 6vw;
     }
 }
@@ -261,7 +269,7 @@ select {
 
 #players {
     font-size: 2.8vw;
-    color: #fff;
+    color: #1a1a1a;
     list-style-type: none;
 
     display: flex;
@@ -483,7 +491,7 @@ select {
 
 #scoresPlayers li {
     font-size: 2.8vw;
-    color: whitesmoke;
+    color: #1a1a1a;
     list-style-type: none;
     padding-left: 5px;
     padding-right: 5px;
@@ -557,13 +565,13 @@ select {
 
 @keyframes pulse {
     0% {
-        color: #51a8fa;
+        color: #1f6fbf;
     }
     50% {
-        color: firebrick;
+        color: #b22222;
     }
     100% {
-        color: #51a8fa;
+        color: #1f6fbf;
     }
 }
 
@@ -696,4 +704,12 @@ select {
 .legend span {
     float: right;
     padding-left: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
 }

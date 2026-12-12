@@ -61,8 +61,9 @@ const socket = createSocket(data.wsUrl, {
 
 loadGames();
 
-$('#joinStart').addEventListener('click', () => {
+$('#joinStart').addEventListener('click', (event) => {
     if (players.length > 0) {
+        event.currentTarget.disabled = true;
         handleQuizBegin();
     }
 });
@@ -92,6 +93,7 @@ function handlePlayerJoined(nick) {
     const joinStart = $('#joinStart');
     joinStart.textContent = 'Go!';
     joinStart.classList.add('start-ready');
+    joinStart.disabled = false;
 }
 
 function handleQuizBegin() {
