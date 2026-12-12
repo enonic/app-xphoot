@@ -68,6 +68,13 @@ const quizSelect = $<HTMLSelectElement>('#quiz');
 const newHostPinInput = $<HTMLInputElement>('#newHostPin');
 const gamePinInput = $<HTMLInputElement>('#gamePin');
 const hostPinInput = $<HTMLInputElement>('#hostPin');
+// Taking over a running game is for the few times a host needs it: behind a link, under the start form
+const connectDetails = $<HTMLDetailsElement>('#connectDetails');
+connectDetails.addEventListener('toggle', () => {
+    if (connectDetails.open && (document.activeElement?.id === 'controlTitle' || !connectDetails.contains(document.activeElement))) {
+        gamePinInput.focus(); // opened by the link: the first field, unless the page already put the focus in the form
+    }
+});
 let controlled: Controlled | null = loadControlled(); // after a reload, the game this page controlled
 let joined = !!controlled; // a reload or a reconnect joins again
 let wasConnected = false;
@@ -105,6 +112,7 @@ const linked = new URLSearchParams(location.hash.substring(1)).get('pin') ?? '';
 if (PIN_PATTERN.test(linked)) {
     gamePinInput.value = linked;
     hide($('#startForm'));
+    connectDetails.open = true;
     hostPinInput.focus();
 } else {
     (data.selectedGame ? newHostPinInput : quizSelect).focus();
@@ -171,6 +179,9 @@ function command(name: string, nick?: string) {
 }
 
 function invalid(input: HTMLInputElement | HTMLSelectElement, text: string) {
+    if (input === gamePinInput || input === hostPinInput) {
+        connectDetails.open = true;
+    }
     input.setAttribute('aria-invalid', 'true');
     if (input instanceof HTMLInputElement) {
         input.select();
@@ -198,6 +209,8 @@ function showForms() {
 /** Another device took the game over: this page no longer controls it. */
 function handleReplaced(msg: RemoteMessages['replaced']) {
     if (controlled && String(msg.pin) === controlled.pin) {
+        gamePinInput.value = controlled.pin; // to take it back
+        connectDetails.open = true;
         showForms();
         showError(t.remote.replaced);
     }

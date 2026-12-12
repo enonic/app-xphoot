@@ -136,6 +136,11 @@ test('the remote control opens the big screen in a new tab, and a reload goes on
 test('the remote control takes a game over with the game PIN and the host PIN', async ({browser}) => {
     const phone = await openPage(await browser.newContext(devices['iPhone 13']), '/remote.html');
     const remote = game(phone);
+    // a link under the start form, as taking a game over is rare
+    await expect(phone.locator('#connectForm'), 'hidden behind the link').toBeHidden();
+    await expect(phone.locator('#controlTitle')).toHaveText('Control a running game');
+    await phone.click('#controlTitle');
+    await expect(phone.locator('#gamePin'), 'ready for the game PIN').toBeFocused();
     await phone.click('#connectForm button[type=submit]');
     await expect(phone.locator('#message')).toHaveText('Enter the game PIN: 5 digits.');
     await expect(phone.locator('#gamePin')).toHaveAttribute('aria-invalid', 'true');
@@ -168,6 +173,7 @@ test('the remote control takes a game over with the game PIN and the host PIN', 
     // one remote control at a time: another device takes over
     await remote.receive({action: 'replaced', pin: PIN});
     await expect(phone.locator('#connectPanel')).toBeVisible();
+    await expect(phone.locator('#gamePin'), 'open, to take the game back').toHaveValue(PIN);
     await expect(phone.locator('#message')).toHaveText('This game is now controlled from another device.');
     await phone.reload();
     await expect(phone.locator('#controlPanel'), 'and a reload does not take it back').toBeHidden();
@@ -180,6 +186,7 @@ test('a link to the remote control shows the forms; Leave lets the game go', asy
     // the quiz picker draws its own arrow, not the browser's
     await expect(phone.locator('#quiz')).toHaveCSS('appearance', 'none');
     await expect(phone.locator('#quiz')).toHaveCSS('background-image', /chevron-down\.svg/);
+    await phone.click('#controlTitle');
     await phone.fill('#gamePin', '12345');
     await phone.fill('#hostPin', 'Quiz42');
     await phone.click('#connectForm button[type=submit]');
@@ -194,6 +201,7 @@ test('a link to the remote control shows the forms; Leave lets the game go', asy
     await expect(phone.locator('#controlPanel')).toBeHidden();
     await expect.poll(() => remote.count()).toBe(0);
 
+    await phone.click('#controlTitle');
     await phone.fill('#gamePin', '12345');
     await phone.fill('#hostPin', 'Quiz42');
     await phone.click('#connectForm button[type=submit]');
