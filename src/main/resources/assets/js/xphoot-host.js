@@ -35,7 +35,7 @@ let questionOpen = false;
 let questionNumber; // number of the question on screen, from 1
 let quizOver = false;
 let imageRequest = 0; // the latest question image request; older ones are ignored
-const imageUrls = new Map(); // image id -> promise of its URL; fetched ahead of its question
+const imageUrls = new Map(); // image id and height -> promise of its URL; fetched ahead of its question
 // Game messages wait while the connection is down, and are sent once the server has the host back
 let inGame = false;
 let unsent = [];
@@ -394,17 +394,24 @@ function showAnswersPie() {
     show($('.pieContainer'));
 }
 
-/** Fetches a question image's URL and the image itself, once. */
+/** Fetches a question image's URL and the image itself, once per shown size. */
 function loadImage(imageId) {
-    if (!imageUrls.has(imageId)) {
-        const request = getJson(data.mediaUrl, {imageId}).then(({url}) => {
+    const height = imageHeight();
+    const key = `${imageId}@${height}`;
+    if (!imageUrls.has(key)) {
+        const request = getJson(data.mediaUrl, {imageId, height}).then(({url}) => {
             new Image().src = url; // into the browser cache
             return url;
         });
-        request.catch(() => imageUrls.delete(imageId)); // try again next time
-        imageUrls.set(imageId, request);
+        request.catch(() => imageUrls.delete(key)); // try again next time
+        imageUrls.set(key, request);
     }
-    return imageUrls.get(imageId);
+    return imageUrls.get(key);
+}
+
+/** The height the question image is shown at, in device pixels (its CSS height also applies while hidden). */
+function imageHeight() {
+    return Math.round(parseFloat(getComputedStyle($('#questionImage')).height) * devicePixelRatio) || '';
 }
 
 function preloadQuestion(index) {
