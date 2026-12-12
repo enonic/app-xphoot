@@ -1,3 +1,4 @@
+var qrCodeLib = require('/lib/qrcode');
 var urls = require('/lib/xphoot/urls');
 
 var PIN_PATTERN = /^\d{5}$/;
@@ -23,17 +24,10 @@ exports.get = function (req) {
         headers: {
             'Cache-Control': 'private, max-age=3600'
         },
-        body: generateQrCode(urls.getPlayerUrl(pin), size)
+        body: qrCodeLib.generateQrCode({
+            text: urls.getPlayerUrl(pin),
+            size: size
+        })
     };
 };
 
-/**
- * Same as lib-qrcode's generateQrCode(), but calls the bean's setters explicitly:
- * the library assigns bean properties (bean.text = ...), which GraalJS does not support.
- */
-function generateQrCode(text, size) {
-    var bean = __.newBean('com.enonic.lib.qrcode.QRCodeHandler');
-    bean.setText(String(text));
-    bean.setSize(size);
-    return bean.generateQrCode();
-}
