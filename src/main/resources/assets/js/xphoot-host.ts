@@ -494,7 +494,7 @@ function displayAnswerGrid(question: Question) {
 
 function showAnswerCount(count: number) {
     const value = Number.isInteger(count) ? count : 0;
-    $('.answerCountValue').textContent = String(value);
+    showDigits($('.answerCountValue'), value);
     $('.answerCountLabel').textContent = new Intl.PluralRules(lang).select(value) === 'one' ? t.host.answers.one : t.host.answers.other;
 }
 
@@ -939,6 +939,59 @@ function easeInOutCubic(x: number) {
     return x < .5 ? 4 * x * x * x : (x - 1) * (2 * x - 2) * (2 * x - 2) + 1;
 }
 
+// Seven-segment digits, like a clock's display: the unlit segments show faintly, so an 8 lights them all.
+// Each digit is 56 × 100, its segments 14 thick, at their ends a 2 gap.
+const SEGMENT_WIDTH = 56, SEGMENT_HEIGHT = 100, SEGMENT_GAP = 14;
+const SEGMENTS = ((w: number, h: number, t: number, g: number) => {
+    const half = t / 2;
+    const across = (y: number) => {
+        const x1 = half + g, x2 = w - half - g;
+        return `M${x1} ${y}L${x1 + half} ${y - half}H${x2 - half}L${x2} ${y}L${x2 - half} ${y + half}H${x1 + half}Z`;
+    };
+    const down = (x: number, y1: number, y2: number) =>
+        `M${x} ${y1}L${x + half} ${y1 + half}V${y2 - half}L${x} ${y2}L${x - half} ${y2 - half}V${y1 + half}Z`;
+    const top = half + g, middle = h / 2, bottom = h - half - g;
+    return {
+        a: across(half), b: down(w - half, top, middle - g), c: down(w - half, middle + g, bottom),
+        d: across(h - half), e: down(half, middle + g, bottom), f: down(half, top, middle - g), g: across(middle)
+    };
+})(SEGMENT_WIDTH, SEGMENT_HEIGHT, 14, 2);
+const LIT = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
+
+/**
+ * Shows a number in seven-segment digits, two at least: a leading blank digit shows its unlit segments,
+ * as on a real display. The number itself stays in the element as text, for screen readers.
+ */
+function showDigits(element: HTMLElement, value: number) {
+    const text = String(value);
+    if (element.dataset.value === text) {
+        return;
+    }
+    element.dataset.value = text;
+    const digits = text.padStart(2, ' ');
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${digits.length * (SEGMENT_WIDTH + SEGMENT_GAP) - SEGMENT_GAP} ${SEGMENT_HEIGHT}`);
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.classList.add('segments');
+    [...digits].forEach((digit, i) => {
+        const lit = LIT[Number(digit)] ?? '';
+        const group = document.createElementNS(SVG_NS, 'g');
+        group.setAttribute('transform', `translate(${i * (SEGMENT_WIDTH + SEGMENT_GAP)} 0)`);
+        for (const [name, path] of Object.entries(SEGMENTS)) {
+            const segment = document.createElementNS(SVG_NS, 'path');
+            segment.setAttribute('d', path);
+            segment.classList.add(lit.includes(name) && digit !== ' ' ? 'lit' : 'unlit');
+            group.append(segment);
+        }
+        svg.append(group);
+    });
+    const number = document.createElement('span');
+    number.className = 'visually-hidden';
+    number.textContent = text;
+    element.replaceChildren(number, svg);
+}
+
 /** Seconds left of the question, shown inside the ring (see createProgressBar). */
 function createCountdown(element: HTMLElement) {
     const value = $('.countdownValue', element);
@@ -946,7 +999,7 @@ function createCountdown(element: HTMLElement) {
     let deadline = 0;
     const show = (milliseconds: number) => {
         const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
-        value.textContent = String(seconds);
+        showDigits(value, seconds);
         element.classList.toggle('ending', seconds <= 5);
     };
     return {

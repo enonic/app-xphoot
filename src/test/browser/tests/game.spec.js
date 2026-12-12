@@ -31,8 +31,11 @@ test('a big screen shows a game from the lobby to the final scoreboard', async (
     quiz.wait(2000);
     await quiz.answer('bob', 'red');
     await expect(screen.locator('.answerCountValue')).toHaveText('2');
-    // the countdown font (woff2) loads
-    expect(await screen.evaluate(() => document.fonts.load('16px "Digital-7 Mono"').then((faces) => faces.map((f) => f.status)))).toEqual(['loaded']);
+    // seven-segment digits: two at least, every segment there, the unlit ones faint (a 2 lights 5 of 7)
+    const segments = (selector) => screen.locator(selector).evaluate((el) => [...el.querySelectorAll('.segments g')]
+        .map((digit) => [...digit.children].filter((s) => s.classList.contains('lit')).length + '/' + digit.children.length));
+    expect(await segments('.answerCountValue')).toEqual(['0/7', '5/7']);
+    expect(await screen.locator('.answerCountValue .segments')).toHaveAttribute('aria-hidden', 'true');
 
     // everyone answered: a 2 s grace period to change answers, then the screen tells the server the time is up
     const ticks = async () => (await server.sent()).filter((m) => m.action === 'tick');

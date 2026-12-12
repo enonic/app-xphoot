@@ -7,13 +7,6 @@
 }
 @narrow: ~"(max-width: 40rem)";
 
-@font-face {
-    font-family: "Digital-7 Mono";
-    src: url("../fonts/digital-7-mono.woff2") format("woff2");
-    font-weight: normal;
-    font-style: normal;
-    font-display: swap;
-}
 
 /* Elements are shown and hidden with the hidden attribute; no component style may override it */
 [hidden] {
@@ -878,7 +871,7 @@ body.hostview {
     right: 2vw;
 }
 
-#countdown svg {
+#countdown > svg {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -905,9 +898,31 @@ body.hostview {
 .countdownValue,
 .answerCountValue {
     position: relative;
-    font-family: "Digital-7 Mono", monospace;
+    display: flex;
     font-size: calc(var(--disc) / 2);
     line-height: 1;
+}
+
+// seven-segment digits (see showDigits), slanted a little like a clock's
+.segments {
+    height: 0.9em;
+    width: auto;
+    transform: skewX(-6deg);
+    overflow: visible;
+
+    .lit {
+        fill: currentColor;
+    }
+
+    .unlit {
+        fill: currentColor;
+        opacity: 0.13;
+    }
+}
+
+// inside the ring: two digits keep clear of it
+#countdown .segments {
+    height: 0.72em;
 }
 
 .answerCountLabel {
