@@ -109,10 +109,14 @@ test('a player alone in the game hears how many they have right', async ({browse
         await server.receive({action: 'questEnd', number, correctAnswer: 'red', results});
         await server.receive({action: 'standing', number, results});
     }
-    await expect(player.locator('#standingTitle')).toHaveText('Standings');
+    await expect(player.locator('#standingTitle')).toHaveText('1st place of 1');
     await expect(player.locator('#standingScore')).toHaveText('900 points');
     await expect(player.locator('#standingStats li')).toHaveText(['1 of 2 right']);
-    await expect(player.locator('#standingBoard li'), 'no board for one').toHaveCount(0);
+    await expect(player.locator('#standingBoard li'), 'the board, as on the big screen').toHaveText(['1alice900']);
+    await expect(player.locator('#standingBoard .me')).toHaveAttribute('aria-current', 'true');
+    await server.receive({action: 'quizEnd', pin: '12345', scores: {alice: 900}, questions: 2,
+        results: {alice: {points: 900, total: 900, place: 1, previousPlace: 1, right: 1, streak: 1, bestStreak: 1, ahead: null, behind: null}}});
+    await expect(player.locator('#finalBoard li')).toHaveText(['1alice900']);
     expect(player.errors).toEqual([]);
 });
 

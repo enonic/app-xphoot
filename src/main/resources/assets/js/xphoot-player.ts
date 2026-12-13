@@ -431,7 +431,15 @@ function handleDeadline({number = null, time}: Deadline) {
     const gone = (paused ? pausedAt : performance.now()) - startTime;
     startTimeBar(time, gone);
     if (paused) {
-        timeBar?.pause();
+        pauseTimeBar();
+    }
+}
+
+/** Stops the bar where the question's clock stopped. A pause alone waits for the next frame, and the bar runs on until then. */
+function pauseTimeBar() {
+    if (timeBar) {
+        timeBar.pause();
+        timeBar.currentTime = pausedAt - startTime;
     }
 }
 
@@ -442,7 +450,7 @@ function handlePause({number = null}: PauseOrResume) {
     }
     paused = true;
     pausedAt = performance.now();
-    timeBar?.pause();
+    pauseTimeBar();
     answerGrid.classList.add('paused');
     changeButton.hidden = true;
     for (const color of COLORS) {
@@ -559,9 +567,10 @@ function handleStanding({number = null, results}: StandingNews) {
     const players = Object.keys(results!).length;
     const before = count(result.previousPlace);
     const tookLead = result.place === 1 && before > 1;
-    $('#standingTitle').textContent = players < 2
-        ? t.player.standings
-        : result.place === 1 ? (tookLead ? t.player.tookLead : t.player.lead) : format(t.player.placeOf, placeOrdinal(result.place), players);
+    // alone in the game: the place all the same, as the big screen's scoreboard has it
+    $('#standingTitle').textContent = result.place === 1 && players > 1
+        ? (tookLead ? t.player.tookLead : t.player.lead)
+        : format(t.player.placeOf, placeOrdinal(result.place), players);
     $('#standingScore').textContent = plural(lang, t.player.score, result.total);
 
     // about the player, not the leaders
@@ -658,8 +667,8 @@ function boardRows(standings: Standing[], nick: string | undefined): (Standing |
 }
 
 function showBoard(list: HTMLElement, standings: Standing[]) {
-    // only with someone to compare with
-    const rows = standings.length > 1 ? boardRows(standings, playerNick) : [];
+    // also for a player alone: the one row, as on the big screen
+    const rows = boardRows(standings, playerNick);
     list.replaceChildren(...rows.map((standing) => {
         const item = document.createElement('li');
         if (!standing) {
