@@ -10,12 +10,14 @@ interface RemoteConfig {
     games: {id: string; name: string}[];
     /** The quiz picked by the link, ?game=<id>, or ''. */
     selectedGame: string;
+    /** Whether starting a game takes the site's start PIN. */
+    startPin: boolean;
     lang: string;
     t: {
         remote: Record<'connect' | 'noGame' | 'locked' | 'gamePinMissing' | 'hostPinMissing' | 'newHostPinMissing'
             | 'hostPinWrong' | 'notConnected' | 'quizMissing' | 'lobby' | 'question' | 'answers' | 'scores' | 'over'
             | 'resume' | 'pause' | 'mute' | 'remove' | 'connectionLost' | 'reconnected' | 'leave'
-            | 'newGame' | 'replaced', string> & {answered: string; screens: PluralPhrases};
+            | 'newGame' | 'replaced' | 'startPinMissing' | 'startPinWrong' | 'startLocked', string> & {answered: string; screens: PluralPhrases};
         host: {joined: PluralPhrases};
     };
 }
@@ -66,6 +68,9 @@ const message = $('#message');
 const connection = $('#connection');
 const quizSelect = $<HTMLSelectElement>('#quiz');
 const newHostPinInput = $<HTMLInputElement>('#newHostPin');
+// only when the site wants one to start a game
+const startPinInput = data.startPin ? $<HTMLInputElement>('#startPin') : null;
+$('#startPinField').hidden = !startPinInput;
 const gamePinInput = $<HTMLInputElement>('#gamePin');
 const hostPinInput = $<HTMLInputElement>('#hostPin');
 // Taking over a running game is for the few times a host needs it: behind a link, under the start form
@@ -134,11 +139,15 @@ $('#startForm').addEventListener('submit', (event) => {
     }
     clearInvalid();
     const hostPin = newHostPinInput.value.trim();
+    const startPin = startPinInput?.value.trim() ?? '';
     if (!quizSelect.value) {
         invalid(quizSelect, t.remote.quizMissing);
     } else if (!HOST_PIN_PATTERN.test(hostPin)) {
         invalid(newHostPinInput, t.remote.newHostPinMissing);
-    } else if (!socket.send({action: 'join', role: 'control', gameId: quizSelect.value, hostPin, screen: newScreenCode()})) {
+    } else if (startPinInput && !startPin) {
+        invalid(startPinInput, t.remote.startPinMissing);
+    } else if (!socket.send({action: 'join', role: 'control', gameId: quizSelect.value, hostPin, screen: newScreenCode(),
+        ...(startPinInput ? {startPin} : {})})) {
         showError(t.remote.notConnected);
     } else {
         setPendingStart({hostPin, gameId: quizSelect.value});
@@ -209,7 +218,10 @@ function invalid(input: HTMLInputElement | HTMLSelectElement, text: string) {
 }
 
 function clearInvalid() {
-    for (const input of [quizSelect, newHostPinInput, gamePinInput, hostPinInput]) {
+    for (const input of [quizSelect, newHostPinInput, startPinInput, gamePinInput, hostPinInput]) {
+        if (!input) {
+            continue;
+        }
         input.removeAttribute('aria-invalid');
     }
 }
@@ -242,6 +254,10 @@ function handleJoinAck(msg: RemoteMessages['joinAck']) {
         showForms();
         if (starting && msg.errorType === 'notConnected') {
             showError(t.remote.notConnected); // the start did not take: start again
+        } else if (starting && startPinInput && msg.errorType === 'wrongStartPin') {
+            invalid(startPinInput, t.remote.startPinWrong);
+        } else if (starting && msg.errorType === 'startLocked') {
+            showError(t.remote.startLocked);
         } else if (starting) {
             invalid(msg.errorType === 'wrongGame' ? quizSelect : newHostPinInput,
                 msg.errorType === 'wrongGame' ? t.remote.quizMissing : t.remote.newHostPinMissing);

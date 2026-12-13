@@ -86,10 +86,15 @@ header {
     display: none;
 }
 
-form {
+form,
+form .field {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+}
+
+form .field[hidden] {
+    display: none;
 }
 
 .card {

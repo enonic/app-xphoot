@@ -8,6 +8,8 @@ export interface SiteConfig {
     musicCountry?: string;
     /** standard, or christmas */
     theme?: string;
+    /** Needed to start a new game, when set */
+    startPin?: string;
 }
 
 /**

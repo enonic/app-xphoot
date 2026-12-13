@@ -1,4 +1,4 @@
-const {drain, getMap, ok, eventListeners} = require('/test/mocks.js');
+const {drain, getMap, ok, eventListeners, fixtures} = require('/test/mocks.js');
 const hub = require('/apis/game-hub/game-hub.js');
 
 const WS_DATA = {repository: 'com.enonic.cms.xphoot', branch: 'master'};
@@ -96,6 +96,39 @@ exports.testStartingAndJoining = () => {
     ok(out.length === 0, 'unknown actions are ignored', out);
     out = msg('p1', {action: 'ping'});
     ok(out.length === 1 && sent(out, 'p1')[0].action === 'pong', 'ping is answered with pong to the sender only', out);
+};
+
+exports.testStartPin = () => {
+    drain();
+    const saved = fixtures.siteConfig;
+    fixtures.siteConfig = {...saved, startPin: 'Office7'};
+    try {
+        const start = (session, startPin) => sent(msg(session, {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, screen: newCode(), startPin}), session)[0];
+        ok(start('p-remote').errorType === 'wrongStartPin', 'a site with a start PIN starts no game without it', start('p-remote'));
+        ok(start('p-remote', 'nope1').errorType === 'wrongStartPin', 'nor with a wrong one');
+        const ack = start('p-remote', ' office7 ');
+        ok(/^\d{5}$/.test(ack.pin) && ack.created === true, 'the start PIN starts it, upper and lower case the same', ack);
+        ok(!JSON.stringify(gamesMap().get(ack.pin)).includes('ffice7'), 'and is not kept with the game', gamesMap().get(ack.pin));
+
+        // guessing: 10 wrong ones in a row, and the site starts no game for a while, not even with the right one
+        for (let i = 0; i < 10; i++) {
+            start('p-guess', `guess${i}`);
+        }
+        ok(start('p-guess', 'Office7').errorType === 'startLocked', 'after 10 wrong start PINs, no game starts', start('p-guess', 'Office7'));
+        ok(start('p-other', 'Office7').errorType === 'startLocked', 'from any remote control', start('p-other', 'Office7'));
+        getMap('com.enonic.app.xphoot.startPinTries').delete('com.enonic.cms.xphoot:s1'); // the lock runs out
+
+        // a running game is controlled with its host PIN only
+        const out = msg('p-remote2', {action: 'join', role: 'remote', pin: ack.pin, hostPin: HOST_PIN});
+        ok(sent(out, 'p-remote2')[0].pin === ack.pin, 'taking a game over needs no start PIN', out);
+    } finally {
+        fixtures.siteConfig = saved;
+    }
+    ok(start2() === true, 'a site without one starts games as before');
+
+    function start2() {
+        return sent(msg('p-plain', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, screen: newCode()}), 'p-plain')[0].created === true;
+    }
 };
 
 exports.testBigScreens = () => {

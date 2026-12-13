@@ -21,7 +21,8 @@ After only two days of travel, the beast of css stood before them, the last obst
 * Support for Apple Music and Deezer songs and uploaded audio files in questions
 * Quiz background music
 * Players join by scanning the QR code on the big screen, and may add a photo; the phone remembers both for the next game
-* The host runs the game from a remote control on a phone or laptop, and any number of big screens can show it
+* The host runs the game from a remote control on a phone or laptop (`<site>/host`), and any number of big screens can show it (`<site>/screen`)
+* A site may ask for a **Start PIN** before a new game can be started
 * Results are stored and will be used for statistics in future versions
 * English and Norwegian
 * Installs as an app: a scanned QR code goes to the open window, and on Android a photo can be shared to it
@@ -37,7 +38,7 @@ To choose the Apple Music store the songs come from:
 - Click the pencil icon to edit the xpHoot App settings.
 - Enter the two-letter **Music country**, e.g. NO. Click Apply and then Save.
 
-The US store is used when it is empty. The same settings have the **Theme** (Standard or Christmas) and the **Base public URL** used in the QR code.
+The US store is used when it is empty. The same settings have the **Theme** (Standard or Christmas) the **Base public URL** used in the QR code, and the **Start PIN**: when it is set, the remote control asks for it to start a game. Ten wrong ones in a row stop new games for ten minutes.
 
 ## Building
 

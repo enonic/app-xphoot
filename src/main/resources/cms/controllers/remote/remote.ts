@@ -7,6 +7,7 @@ import {PAGE} from '/lib/xphoot/http';
 import {pageModel} from '/lib/xphoot/pwa';
 import {language, phrases} from '/lib/xphoot/i18n';
 import {page} from '/lib/xphoot/csp';
+import {getSiteConfig} from '/lib/xphoot/site';
 
 const view = resolve('remote.html');
 
@@ -27,6 +28,8 @@ export const render = (gameId: string | string[] | undefined, req: Request): Res
         screenUrl: `${getSiteUrl()}/screen`,
         games,
         selectedGame: games.some((g) => g.id === gameId) ? gameId : '',
+        // whether starting a game takes the site's start PIN; the page never gets the PIN itself
+        startPin: !!getSiteConfig()?.startPin,
         lang,
         t
     };

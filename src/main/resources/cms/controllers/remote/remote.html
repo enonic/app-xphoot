@@ -31,6 +31,13 @@
             <input type="password" id="newHostPin" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off"
                    minlength="4" maxlength="32" enterkeyhint="go" aria-describedby="newHostPinHint message"/>
             <p id="newHostPinHint" class="hint" data-th-text="${t.remote.hostPinHint}">Pick one for this game: 4 to 32 letters and digits.</p>
+            <!-- shown when the site wants one to start a game (site config) -->
+            <div id="startPinField" class="field" hidden>
+                <label for="startPin" data-th-text="${t.remote.startPin}">Start PIN</label>
+                <input type="password" id="startPin" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off"
+                       maxlength="32" enterkeyhint="go" aria-describedby="startPinHint message"/>
+                <p id="startPinHint" class="hint" data-th-text="${t.remote.startPinHint}">Needed to start a game on this site.</p>
+            </div>
             <button type="submit" class="primary" data-th-text="${t.remote.start}">Start</button>
         </form>
 

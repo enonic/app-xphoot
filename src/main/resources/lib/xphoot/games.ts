@@ -39,6 +39,29 @@ const sessions = getMap<Record<string, Session>>(`${app.name}.sessions`);
 const TTL_SECONDS = 6 * 60 * 60;
 // How long a game that is over stays: its final standings, for big screens and players who reconnect
 const ENDED_TTL_SECONDS = 10 * 60;
+// Wrong start PINs a site takes (see checkStartPin), and for how long it then starts no game
+const MAX_START_PIN_TRIES = 10;
+const START_PIN_LOCK_SECONDS = 10 * 60;
+// site -> wrong start PINs in a row, until START_PIN_LOCK_SECONDS after the last
+const startPinTries = getMap<Record<string, number>>(`${app.name}.startPinTries`);
+
+/**
+ * Whether a remote control may start a game on a site that sets a start PIN (site config): upper and
+ * lower case are the same. After 10 wrong ones in a row, the site starts no game for 10 minutes, so a
+ * short PIN cannot be guessed by trying them all.
+ */
+export const checkStartPin = (site: string, expected: string, given: string | null): 'ok' | 'wrong' | 'locked' => {
+    if ((startPinTries.get(site) ?? 0) >= MAX_START_PIN_TRIES) {
+        return 'locked';
+    }
+    if (sameKey(expected.toLowerCase(), given?.toLowerCase() ?? null)) {
+        startPinTries.delete(site);
+        return 'ok';
+    }
+    startPinTries.modify({key: site, func: (tries) => (tries ?? 0) + 1, ttlSeconds: START_PIN_LOCK_SECONDS});
+    return 'wrong';
+};
+
 // Wrong host PINs a game takes from remote controls, so a short PIN cannot be guessed by trying them all
 const MAX_PIN_TRIES = 10;
 

@@ -1,11 +1,13 @@
 import type {Content, Request, Response, WebSocketEvent} from '@enonic-types/core';
-import {create, get as getContent, getSite, publish as publishContent} from '/lib/xp/content';
+import {create, get as getContent, getSite, getSiteConfig as getContentSiteConfig, publish as publishContent} from '/lib/xp/content';
 import {get as getContext, run} from '/lib/xp/context';
+import type {SiteConfig} from '/lib/xphoot/site';
 import {
     addPlayer,
     addRemote,
     addScreen,
     change,
+    checkStartPin,
     create as createGame,
     getGame,
     getSession,
@@ -167,6 +169,14 @@ const startGame = (event: GameEvent, message: ClientMessage) => {
     const game = fetchGame(event, toId(message.gameId));
     if (!game || !game.questions.length) {
         reply(sessionId, {action: 'joinAck', error: 'Game not found', errorType: 'wrongGame'});
+        return;
+    }
+    // a site may want a start PIN for new games (site config)
+    const startPin = game.startPin ? checkStartPin(game.site, game.startPin, toHostPin(message.startPin)) : 'ok';
+    if (startPin !== 'ok') {
+        reply(sessionId, startPin === 'locked'
+            ? {action: 'joinAck', error: 'Too many wrong start PINs', errorType: 'startLocked'}
+            : {action: 'joinAck', error: 'Wrong start PIN', errorType: 'wrongStartPin'});
         return;
     }
     const pin = createGame(sessionId, {gameId: game.id, name: game.name, questions: game.questions, hostPin, screen});
@@ -446,9 +456,15 @@ const fetchGame = (event: GameEvent, gameId: string | null) => {
     if (content?.type !== `${app.name}:game`) {
         return null;
     }
+    const config = runAsSystem(event, event.data.branch,
+        () => getContentSiteConfig<SiteConfig>({key: content._id, applicationKey: app.name}));
+    const site = runAsSystem(event, event.data.branch, () => getSite({key: content._id}));
     return {
         name: content.displayName,
         id: content._id,
+        startPin: typeof config?.startPin === 'string' ? config.startPin.trim() : '',
+        // the site's start PIN tries are counted together, whichever quiz is started
+        site: `${event.data.repository}:${site?._id ?? ''}`,
         questions: ([] as Question[]).concat(content.data.questions ?? [])
     };
 };

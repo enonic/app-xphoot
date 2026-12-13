@@ -131,7 +131,9 @@ const PAGES = {
             wsUrl: 'ws://localhost/ws',
             screenUrl: `http://localhost:${PORT}/host.html`,
             games: [{id: 'g1', name: 'Nerd quiz'}, {id: 'g2', name: 'Music quiz'}],
-            selectedGame: ['g1', 'g2'].includes(url.searchParams.get('game')) ? url.searchParams.get('game') : ''
+            selectedGame: ['g1', 'g2'].includes(url.searchParams.get('game')) ? url.searchParams.get('game') : '',
+            // ?startPin=1: as for a site whose config sets a start PIN
+            startPin: url.searchParams.has('startPin')
         })),
     '/index.html': page('cms/pages/default/default.html', ['front'], {css: 'css/main.css'}),
     // with the sample content of the template

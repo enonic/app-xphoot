@@ -221,3 +221,35 @@ test('a link to the remote control shows the forms; Leave lets the game go', asy
     await expect.poll(() => game(phone).count()).toBe(0);
     expect(phone.errors).toEqual([]);
 });
+
+test('a site with a start PIN asks for it to start a game', async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 390, height: 760}});
+    const plain = await openPage(context, '/remote.html');
+    await expect(plain.locator('#quiz')).toBeVisible();
+    await expect(plain.locator('#startPinField'), 'none without one').toBeHidden();
+    await plain.close();
+
+    const phone = await openPage(context, '/remote.html?startPin=1&game=g1');
+    const remote = game(phone);
+    await expect(phone.locator('#startPin')).toBeVisible();
+    await expect(phone.locator('label[for=startPin]')).toHaveText('Start PIN');
+    await expectAccessible(phone, 'the remote control with a start PIN');
+    await phone.fill('#newHostPin', 'Quiz42');
+    const sent = await remote.count();
+    await phone.press('#newHostPin', 'Enter');
+    await expect(phone.locator('#message')).toHaveText('Enter the start PIN.');
+    await expect(phone.locator('#startPin')).toBeFocused();
+    expect(await remote.count(), 'nothing sent without it').toBe(sent);
+
+    await phone.fill('#startPin', ' Office7 ');
+    await phone.press('#startPin', 'Enter');
+    expect(await remote.last()).toMatchObject({action: 'join', role: 'control', gameId: 'g1', hostPin: 'Quiz42', startPin: 'Office7'});
+    await remote.receive({action: 'joinAck', error: 'Wrong start PIN', errorType: 'wrongStartPin'});
+    await expect(phone.locator('#message')).toHaveText('Wrong start PIN.');
+    await expect(phone.locator('#startPin')).toHaveAttribute('aria-invalid', 'true');
+
+    await phone.press('#startPin', 'Enter');
+    await remote.receive({action: 'joinAck', error: 'Too many wrong start PINs', errorType: 'startLocked'});
+    await expect(phone.locator('#message')).toHaveText('Too many wrong start PINs. Try again in a few minutes.');
+    expect(phone.errors).toEqual([]);
+});

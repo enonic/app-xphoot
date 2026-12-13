@@ -27,3 +27,11 @@ form:
       min: 0
       max: 1
     regexp: "^[A-Za-z]{2}$"
+  - type: "TextLine"
+    name: "startPin"
+    label: "Start PIN"
+    helpText: "Needed to start a new game on the remote control (<site>/host): 4 to 32 letters and digits, upper and lower case the same. Anyone can start a game when empty. A game that runs is controlled with its own host PIN."
+    occurrences:
+      min: 0
+      max: 1
+    regexp: "^[A-Za-z0-9]{4,32}$"
