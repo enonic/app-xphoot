@@ -40,7 +40,7 @@
                 <label for="screenCode" data-th-text="${t.host.screenCode}">Screen code</label>
                 <input type="text" id="screenCode" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off"
                        minlength="8" maxlength="8" pattern="[A-Za-z0-9]{8}" aria-describedby="screenCodeHint"/>
-                <span id="screenCodeHint" data-th-text="${t.host.screenCodeHint}">The 8 letters and digits the remote control shows for its game.</span>
+                <span id="screenCodeHint" data-th-text="${t.host.screenCodeHint}">Shown on the remote control.</span>
             </p>
             <button id="showScreen" data-th-text="${t.host.show}">Show the game</button>
             <p id="codeError" role="alert" hidden></p>

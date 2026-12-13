@@ -30,13 +30,13 @@
             <label for="newHostPin" data-th-text="${t.remote.hostPin}">Host PIN</label>
             <input type="password" id="newHostPin" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off"
                    minlength="4" maxlength="32" enterkeyhint="go" aria-describedby="newHostPinHint message"/>
-            <p id="newHostPinHint" class="hint" data-th-text="${t.remote.hostPinHint}">Pick one for this game: 4 to 32 letters and digits.</p>
+            <p id="newHostPinHint" class="hint" data-th-text="${t.remote.hostPinHint}">4 to 32 letters and digits. Lets you control the game from another device.</p>
             <!-- shown when the site wants one to start a game (site config) -->
             <div id="startPinField" class="field" hidden>
                 <label for="startPin" data-th-text="${t.remote.startPin}">Start PIN</label>
                 <input type="password" id="startPin" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off"
                        maxlength="32" enterkeyhint="go" aria-describedby="startPinHint message"/>
-                <p id="startPinHint" class="hint" data-th-text="${t.remote.startPinHint}">Needed to start a game on this site.</p>
+                <p id="startPinHint" class="hint" data-th-text="${t.remote.startPinHint}">Ask whoever runs the site.</p>
             </div>
             <button type="submit" class="primary" data-th-text="${t.remote.start}">Start</button>
         </form>
@@ -46,7 +46,7 @@
         <details id="connectDetails">
             <summary id="controlTitle" data-th-text="${t.remote.controlRunning}">Control a running game</summary>
             <form id="connectForm" class="card" novalidate="novalidate" aria-labelledby="controlTitle">
-                <p data-th-text="${t.remote.intro}">Enter the game PIN from the big screen and the host PIN picked when the game started.</p>
+                <p data-th-text="${t.remote.intro}">Enter the game PIN and the host PIN.</p>
                 <label for="gamePin" data-th-text="${t.remote.gamePin}">Game PIN</label>
                 <input type="text" id="gamePin" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off"
                        autocorrect="off" spellcheck="false" enterkeyhint="next" aria-describedby="message"/>
@@ -69,9 +69,9 @@
             <a id="screenLink" class="button primary" target="_blank" rel="noopener" data-th-text="${t.remote.openScreen}">Open the big screen</a>
             <!-- where the browser can share: the link to the computer or TV at the projector, e.g. by AirDrop or a chat -->
             <button type="button" id="shareScreen" hidden data-th-text="${t.remote.shareScreen}">Share the big screen link</button>
-            <p class="hint" data-th-text="${t.remote.openScreenHelp}">Opens the lobby in a new tab: put it on the projector.</p>
+            <p class="hint" data-th-text="${t.remote.openScreenHelp}">Put it on the projector. Control the game from here.</p>
             <p><span data-th-text="${t.remote.screenCode}">Screen code:</span> <strong id="screenCode" class="code"></strong></p>
-            <p class="hint" data-th-text="${t.remote.screenCodeHelp}">To show the game on more screens, open the big screen page and enter the code.</p>
+            <p class="hint" data-th-text="${t.remote.screenCodeHelp}">Enter it on other big screens to show the game there.</p>
             <p id="screens" class="hint" aria-live="polite"></p>
         </div>
 

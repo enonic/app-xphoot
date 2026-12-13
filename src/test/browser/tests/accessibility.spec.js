@@ -11,7 +11,7 @@ test('player screens on a phone', async ({browser}) => {
     const server = game(player);
     await expectAccessible(player, 'join');
     await player.click('#sendJoin');
-    await expect(player.locator('#message')).toHaveText('Enter the 5-digit game PIN shown on the big screen.');
+    await expect(player.locator('#message')).toHaveText('Enter the 5-digit game PIN.');
     expect(await focused(player), 'focus moves to the field to fix').toBe('pin');
     await expect(player.locator('#pin')).toHaveAttribute('aria-invalid', 'true');
     await expectAccessible(player, 'join error');
@@ -28,7 +28,7 @@ test('player screens on a phone', async ({browser}) => {
     await expect(player.locator('#sendJoin')).toBeDisabled();
 
     await server.receive({action: 'joinAck', error: 'x', errorType: 'wrongNick'});
-    await expect(player.locator('#message')).toHaveText('That nickname is taken in this game. Try another one.');
+    await expect(player.locator('#message')).toHaveText('Nickname taken. Try another.');
     expect(await focused(player)).toBe('nick');
     await expect(player.locator('#sendJoin')).toBeEnabled();
     await player.fill('#nick', 'alice2');
@@ -45,7 +45,7 @@ test('player screens on a phone', async ({browser}) => {
     await expectAccessible(player, 'question');
     await player.click('#answerBlue');
     await expect(player.locator('#answerBlue')).toHaveAttribute('aria-pressed', 'true');
-    await expect(player.locator('#answerStatus')).toContainText('Answer sent. Waiting for the others…');
+    await expect(player.locator('#answerStatus')).toContainText('Answer sent.');
     await expect(player.locator('#answerStatus')).toContainText('You answered Square: Mars.');
     await expectAccessible(player, 'answered');
     await server.receive({action: 'questEnd', number: 1, correctAnswer: 'blue'});
@@ -61,7 +61,7 @@ test('player screens on a phone', async ({browser}) => {
     await player.reload();
     await expect.poll(server.sent).toEqual([{action: 'join', role: 'player', nick: 'alice2', pin: '12345', reconnectId: 's1'}]);
     await server.receive({action: 'joinAck', pin: '12345', nick: 'alice2', sessionId: 's2'});
-    await expect(player.locator('#readyText')).toHaveText('You are back in the game. Wait for the next question.');
+    await expect(player.locator('#readyText')).toHaveText("You're back. Wait for the next question.");
 
     await server.drop();
     await expect(player.locator('#connection')).toBeVisible();

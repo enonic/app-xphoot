@@ -21,7 +21,7 @@ test('a game starts on the remote control, which drives it to the end', async ({
     await expect(phone.locator('#message')).toHaveText('Pick a quiz.');
     await phone.selectOption('#quiz', 'g1');
     await phone.click('#startForm button[type=submit]');
-    await expect(phone.locator('#message')).toHaveText('Pick a host PIN for this game: 4 to 32 letters and digits.');
+    await expect(phone.locator('#message')).toHaveText('Pick a host PIN: 4 to 32 letters and digits.');
     await phone.fill('#newHostPin', 'Quiz42');
     await phone.press('#newHostPin', 'Enter');
     const start = await remote.last();
@@ -147,7 +147,7 @@ test('the remote control takes a game over with the game PIN and the host PIN', 
     await phone.click('#controlTitle');
     await expect(phone.locator('#gamePin'), 'ready for the game PIN').toBeFocused();
     await phone.click('#connectForm button[type=submit]');
-    await expect(phone.locator('#message')).toHaveText('Enter the game PIN: 5 digits.');
+    await expect(phone.locator('#message')).toHaveText('Enter the 5-digit game PIN.');
     await expect(phone.locator('#gamePin')).toHaveAttribute('aria-invalid', 'true');
     await phone.fill('#gamePin', '12345');
     await phone.click('#connectForm button[type=submit]');
@@ -162,9 +162,9 @@ test('the remote control takes a game over with the game PIN and the host PIN', 
     await expect(phone.locator('#message')).toHaveText('Wrong host PIN.');
     await expect(phone.locator('#hostPin')).toBeFocused();
     await remote.receive({action: 'joinAck', error: 'Too many wrong host PINs', errorType: 'locked'});
-    await expect(phone.locator('#message')).toContainText('takes no more remote controls');
+    await expect(phone.locator('#message')).toContainText('This game is locked');
     await remote.receive({action: 'joinAck', error: 'Game not found', errorType: 'wrongPin'});
-    await expect(phone.locator('#message')).toHaveText('No running game has that game PIN.');
+    await expect(phone.locator('#message')).toHaveText('No game with that PIN.');
     await expect(phone.locator('#controlPanel')).toBeHidden();
     await expectAccessible(phone, 'the remote control with an error');
 
@@ -250,6 +250,6 @@ test('a site with a start PIN asks for it to start a game', async ({browser}) =>
 
     await phone.press('#startPin', 'Enter');
     await remote.receive({action: 'joinAck', error: 'Too many wrong start PINs', errorType: 'startLocked'});
-    await expect(phone.locator('#message')).toHaveText('Too many wrong start PINs. Try again in a few minutes.');
+    await expect(phone.locator('#message')).toHaveText('Too many wrong PINs. Try again later.');
     expect(phone.errors).toEqual([]);
 });

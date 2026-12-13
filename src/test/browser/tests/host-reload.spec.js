@@ -86,7 +86,7 @@ test('the page asks for the screen code of a game to show', async ({browser}) =>
 
     await screen.fill('#screenCode', 'K3X9');
     await screen.press('#screenCode', 'Enter');
-    await expect(screen.locator('#codeError')).toHaveText('Enter the screen code: 8 letters and digits.');
+    await expect(screen.locator('#codeError')).toHaveText('Enter the 8-character code.');
     await expect(screen.locator('#screenCode')).toHaveAttribute('aria-invalid', 'true');
     expect(await server.sent()).toEqual([]);
 
@@ -94,7 +94,7 @@ test('the page asks for the screen code of a game to show', async ({browser}) =>
     await screen.click('#showScreen');
     expect(await server.last()).toEqual({action: 'join', role: 'screen', screen: 'zzzzzzzz'});
     await server.receive({action: 'joinAck', error: 'No game has that screen code', errorType: 'wrongScreen'});
-    await expect(screen.locator('#codeError')).toHaveText('No running game has that screen code.');
+    await expect(screen.locator('#codeError')).toHaveText('No game with that code.');
 
     await screen.fill('#screenCode', SCREEN.toUpperCase());
     await screen.press('#screenCode', 'Enter');
@@ -113,7 +113,7 @@ test('a big screen link to a game that is gone asks for another code', async ({b
     await expect.poll(() => server.last()).toEqual({action: 'join', role: 'screen', screen: 'zzzzzzzz'});
     await server.receive({action: 'joinAck', error: 'No game has that screen code', errorType: 'wrongScreen'});
     await expect(screen.locator('#selectPanel')).toBeVisible();
-    await expect(screen.locator('#codeError')).toHaveText('No running game has that screen code.');
+    await expect(screen.locator('#codeError')).toHaveText('No game with that code.');
     await expect(screen.locator('#screenCode')).toBeFocused();
 
     // and forgets it: a reload asks again

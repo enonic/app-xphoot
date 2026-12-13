@@ -63,8 +63,14 @@ body.hostview {
     padding-bottom: 35px;
 }
 
-#codeError {
+// the code field, the button and the error message line up in one column
+#screenForm > div {
+    width: 45vw;
+    min-width: 250px;
     max-width: 350px;
+}
+
+#codeError {
     margin: 1em 0 0;
     padding: 0.5em 0.75em;
     border-radius: 6px;
@@ -84,7 +90,6 @@ body.hostview {
 }
 
 #screenCodeHint {
-    max-width: 350px;
     font-size: 16px;
     font-weight: normal;
 }
@@ -105,9 +110,7 @@ body.hostview {
 }
 
 #screenCode {
-    width: 45vw;
-    min-width: 250px;
-    max-width: 350px;
+    width: 100%;
     box-sizing: border-box;
     height: 50px;
     padding: 5px 10px;
@@ -132,9 +135,7 @@ body.hostview {
 
 #showScreen {
     display: block;
-    width: 45vw;
-    min-width: 250px;
-    max-width: 350px;
+    width: 100%;
     height: 56px;
     margin-top: 1em;
     border: 0;
@@ -1138,8 +1139,7 @@ body.hostview {
 // Phones: the start page fields use most of the width, and the lobby's join details stack
 @media @narrow {
     #selectPanelLogo > img,
-    #screenCode,
-    #showScreen {
+    #screenForm > div {
         width: calc(100vw - 2rem);
         max-width: 24rem;
     }

@@ -14,7 +14,7 @@ test('player page in Norwegian', async ({browser}) => {
     await expect(player.locator('html')).toHaveAttribute('lang', 'no');
     await expect(player.locator('label[for="nick"]')).toHaveText('Kallenavn');
     await player.click('#sendJoin');
-    await expect(player.locator('#message')).toHaveText('Skriv inn den femsifrede spill-PIN-en fra storskjermen.');
+    await expect(player.locator('#message')).toHaveText('Skriv inn den femsifrede spill-PIN-en.');
 
     await player.fill('#pin', '12345');
     await player.fill('#nick', 'kari');
@@ -51,7 +51,7 @@ test('big screen in Norwegian', async ({browser}) => {
     await expect(empty.locator('html')).toHaveAttribute('lang', 'no');
     await expect(empty.locator('label[for=screenCode]')).toHaveText('Skjermkode');
     await empty.press('#screenCode', 'Enter');
-    await expect(empty.locator('#codeError')).toHaveText('Skriv inn skjermkoden: 8 bokstaver og tall.');
+    await expect(empty.locator('#codeError')).toHaveText('Skriv inn koden på 8 tegn.');
     await noMissingText(empty);
 
     const host = await openScreen(context, {clock: false});

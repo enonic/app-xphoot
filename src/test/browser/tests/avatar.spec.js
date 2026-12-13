@@ -81,7 +81,7 @@ test('the photo is up to the player', async ({browser}) => {
     const server = game(player);
 
     await player.locator('#avatarInput').setInputFiles({name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello')});
-    await expect(player.locator('#message')).toHaveText('That picture could not be used. Try another one.');
+    await expect(player.locator('#message')).toHaveText("Can't use that picture. Try another.");
     await expect(player.locator('#avatarPreview')).toBeHidden();
 
     await player.locator('#avatarInput').setInputFiles(await picture(player, 2000, 3000));
