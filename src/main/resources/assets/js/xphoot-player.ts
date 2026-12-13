@@ -369,6 +369,7 @@ function handleJoined(msg: JoinAck) {
         }
         if (msg.errorType === 'removed') {
             clearSession();
+            loadProfile(); // as above: removed from the game, not forgotten
             showJoinPanel();
             showRemoved();
         } else if (msg.errorType === 'wrongNick') {
@@ -403,10 +404,9 @@ function handleJoined(msg: JoinAck) {
 function handleRemoved() {
     socket.keepAlive(false);
     clearSession();
-    // removed from this game only, e.g. someone who had to leave: the next game still starts with them
-    remembered.hidden = true;
-    nickInput.value = '';
-    setAvatar(null); // the host may have removed the player for the photo
+    // removed from this game only, e.g. someone who had to leave: the nickname and photo stay in the form,
+    // for the next game or to join this one again (as a new player: the old session stays out)
+    loadProfile();
     showJoinPanel();
     showRemoved();
 }

@@ -131,7 +131,7 @@ test('a phone shows its points and place, waits while paused, and leaves when re
     await server.receive({action: 'removed', pin: '12345'});
     await expect(player.locator('#joinPanel')).toBeVisible();
     await expect(player.locator('#message')).toContainText('The host removed you');
-    await expect(player.locator('#nick')).toHaveValue('');
+    await expect(player.locator('#nick'), 'removed from the game, not forgotten').toHaveValue('bob');
     expect(await player.evaluate(() => sessionStorage.getItem('xphoot-player'))).toBeNull();
     expect(player.errors).toEqual([]);
 });
@@ -148,5 +148,6 @@ test('a phone the host removed while it slept cannot slip back in', async ({brow
     await server.receive({action: 'joinAck', error: 'Removed', errorType: 'removed'});
     await expect(player.locator('#joinPanel')).toBeVisible();
     await expect(player.locator('#message')).toContainText('The host removed you');
+    await expect(player.locator('#nick'), 'removed from the game, not forgotten').toHaveValue('troll');
     expect(player.errors).toEqual([]);
 });

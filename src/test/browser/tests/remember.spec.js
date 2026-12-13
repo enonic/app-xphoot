@@ -67,13 +67,20 @@ test('the next game starts with the nickname and photo of the last one; Forget m
     expect(blank.errors).toEqual([]);
 });
 
-test('a player the host removed is still remembered for the next game', async ({browser}) => {
+test('a player the host removed keeps the nickname and photo, for the next game or to join again', async ({browser}) => {
     const context = await browser.newContext({viewport: {width: 390, height: 760}});
     const first = await openPage(context, '/player.html?pin=12345');
     const {server} = await joinAs(first, 'carol');
     await server.receive({action: 'removed'});
-    await expect(first.locator('#nick')).toHaveValue('');
-    await expect(first.locator('#remembered')).toBeHidden();
+    await expect(first.locator('#message')).toContainText('The host removed you');
+    await expect(first.locator('#nick'), 'still in the form').toHaveValue('carol');
+    await expect(first.locator('#remembered')).toBeVisible();
+
+    // joining again is a new join: the removed session stays out
+    await first.click('#sendJoin');
+    const rejoin = await server.last();
+    expect(rejoin).toMatchObject({action: 'join', pin: '12345', nick: 'carol'});
+    expect(rejoin.reconnectId).toBeUndefined();
     await first.close();
 
     const next = await openPage(context, '/player.html?pin=12345');
