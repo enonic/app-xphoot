@@ -93,6 +93,7 @@
             <property-set name="questions">
                 <string name="answer">green</string>
                 <string name="question">Name the artist</string>
+                <reference name="image">8d540206-fe5d-435c-a263-9c7347d36b8b</reference>
                 <property-set name="audio">
                     <string name="songId">1174246889</string>
                 </property-set>
