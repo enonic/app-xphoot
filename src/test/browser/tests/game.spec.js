@@ -72,12 +72,13 @@ test('a big screen shows a game from the lobby to the final scoreboard', async (
     await expect(screen.locator('#scoresPlayers .gained').first(), 'points won in green').toHaveCSS('color', 'rgb(46, 125, 50)');
     await expect(screen.locator('#scoresPlayers .gained.none'), 'none in black').toHaveCSS('color', 'rgb(26, 26, 26)');
     await screen.clock.runFor(1100); // the rows come in one by one
-    expect(await boardRows(screen)).toEqual(['alice +925 0', 'bob +0 0']);
+    await expect.poll(() => boardRows(screen)).toEqual(['alice +925 0', 'bob +0 0']);
 
     await quiz.next();
     await screen.clock.runFor(2000); // the same board moves to the new totals
     await expect(screen.locator('.scoresHeaderText')).toHaveText('Scoreboard');
-    expect(await boardRows(screen), 'the points went into the totals: no badges').toEqual(['alice 925', 'bob 0']);
+    // the badges fade out in a Web Animation, which runs on real time, not on the page clock
+    await expect.poll(() => boardRows(screen), 'the points went into the totals: no badges').toEqual(['alice 925', 'bob 0']);
     await quiz.next();
     await expect(screen.locator('#answer-grid')).toHaveClass(/answer-grid-2/);
     await expect(screen.locator('#answerGreen')).toBeHidden();
@@ -93,7 +94,7 @@ test('a big screen shows a game from the lobby to the final scoreboard', async (
     await quiz.next();
     await screen.clock.runFor(2100);
     await expect(screen.locator('.scoresHeaderText')).toHaveText('Final Scoreboard');
-    expect(await boardRows(screen), 'the final scoreboard: the totals only').toEqual(['🥇 alice 925', 'bob 0']);
+    await expect.poll(() => boardRows(screen), 'the final scoreboard: the totals only').toEqual(['🥇 alice 925', 'bob 0']);
     await screen.clock.runFor(60000);
     expect((await ticks()).map((tick) => tick.step), 'the game is over: no more ticks').toEqual([2, 3, 6]);
     expect(screen.errors).toEqual([]);

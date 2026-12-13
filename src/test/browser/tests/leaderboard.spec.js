@@ -20,11 +20,12 @@ test('the scoreboard moves from the old standings to the new ones', async ({brow
     await quiz.next(); // the question's points
     await screen.clock.runFor(1500);
     await expect(screen.locator('.scoresHeaderText')).toHaveText('Scoreboard');
-    expect(await rows(screen), 'the points for the question, on the totals before it').toEqual(['alice +925 0', 'bob +0 0', 'carol +875 0']);
+    await expect.poll(() => rows(screen), 'the points for the question, on the totals before it').toEqual(['alice +925 0', 'bob +0 0', 'carol +875 0']);
     await quiz.next(); // the standings: the same board moves on, no new screen
     await screen.clock.runFor(2000);
     await expect(screen.locator('.scoresHeaderText')).toHaveText('Scoreboard');
-    expect(await rows(screen), 'the points went into the totals: no badges').toEqual(['alice 925', 'carol 875', 'bob 0']);
+    // the badges fade out in a Web Animation, which runs on real time, not on the page clock
+    await expect.poll(() => rows(screen), 'the points went into the totals: no badges').toEqual(['alice 925', 'carol 875', 'bob 0']);
     await expect(screen.locator('.fadeOut'), 'nothing fades out in between').toHaveCount(0);
     await expect(screen.locator('.rankChange'), 'no places moved after the first question: there was no board').toHaveCount(0);
 
@@ -39,7 +40,7 @@ test('the scoreboard moves from the old standings to the new ones', async ({brow
     await quiz.next(); // the last question's points: the final board from the start
     await screen.clock.runFor(1500);
     await expect(screen.locator('.scoresHeaderText')).toHaveText('Final Scoreboard');
-    expect(await rows(screen), 'first the standings before the question').toEqual(['alice +0 925', 'carol +950 875', 'bob +975 0']);
+    await expect.poll(() => rows(screen), 'first the standings before the question').toEqual(['alice +0 925', 'carol +950 875', 'bob +975 0']);
     await expect(screen.locator('#scoresPlayers li.scoreWinner')).toHaveCount(0);
 
     await quiz.next(); // over
@@ -51,7 +52,7 @@ test('the scoreboard moves from the old standings to the new ones', async ({brow
     expect(carol).toBeLessThan(1825);
 
     await screen.clock.runFor(1500);
-    expect(await rows(screen), 'the last question\'s points are gone: the final scoreboard is the totals')
+    await expect.poll(() => rows(screen), 'the last question\'s points are gone: the final scoreboard is the totals')
         .toEqual(['🥇 carol ▲ 1 1825', '🥈 bob ▲ 1 975', '🥉 alice ▼ 2 925']);
     // the final standings: winner gold, second silver, third bronze
     const places = screen.locator('#scoresPlayers li');
@@ -88,7 +89,7 @@ test('with reduced motion the new standings come at once', async ({browser}) => 
     }
     await screen.clock.runFor(2100 + 1500);
     await expect(screen.locator('.scoresHeaderText')).toHaveText('Final Scoreboard');
-    expect(await rows(screen)).toEqual(['🥇 bob 975', '🥈 alice 925']);
+    await expect.poll(() => rows(screen)).toEqual(['🥇 bob 975', '🥈 alice 925']);
     await screen.clock.runFor(3000);
     await expect(screen.locator('.rankChange')).toHaveCount(0);
     expect(screen.errors).toEqual([]);
