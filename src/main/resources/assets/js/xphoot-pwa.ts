@@ -35,5 +35,26 @@ if (swUrl && 'serviceWorker' in navigator) {
         .catch((error) => console.warn('Service worker not registered:', error));
 }
 
+// The installed app is opened with a link, e.g. by scanning the QR code, while it is open already: the
+// browser brings the open window to the front (launch_handler in the manifest) and hands the link over
+// here. The page may keep what it shows (an 'applaunch' event it cancels: a big screen stays on its game,
+// a phone in the game the link is for stays in it); else the window goes to the link.
+interface LaunchParams {
+    readonly targetURL?: string;
+}
+declare global {
+    var launchQueue: {setConsumer(consumer: (params: LaunchParams) => void): void} | undefined; // Chrome and Edge only
+}
+
+globalThis.launchQueue?.setConsumer(({targetURL}) => {
+    if (!targetURL || targetURL === location.href) {
+        return; // the launch that opened this page
+    }
+    const url = new URL(targetURL);
+    if (url.origin === location.origin && dispatchEvent(new CustomEvent('applaunch', {detail: url, cancelable: true}))) {
+        location.assign(url);
+    }
+});
+
 // A module, as the pages load it: its names stay its own (and it is strict without a "use strict")
 export {};

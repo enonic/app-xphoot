@@ -24,6 +24,8 @@ exports.testPlayerAndFrontPage = () => {
     ok(res.headers['Cache-Control'] === 'private, no-cache', 'player page is revalidated', res.headers);
     const {model} = JSON.parse(res.body);
     ok(Object.keys(JSON.parse(model.config)).join() === 'wsUrl,lang,t', 'player config: the websocket url and the text', model);
+    const shared = require('/cms/controllers/player/player.js').POST({path: '/xphoot/player'});
+    ok(shared.status === 303 && shared.headers.Location === '/xphoot/player', 'a share with no service worker to take it opens the join form', shared);
     const front = require('/cms/pages/default/default.js').GET({});
     ok(front.headers['Cache-Control'] === 'private, no-cache', 'front page is revalidated');
     const page = JSON.parse(front.body).model;
@@ -45,11 +47,18 @@ exports.testInstallableApp = () => {
     ].join(), 'manifest icons come from lib-asset, for every use', manifest.icons);
     ok(manifest.shortcuts.every((s) => s.icons[0].src === '/_/asset/fp/img/icon-192.png'), 'shortcuts have the icon too', manifest.shortcuts);
     ok(manifest.shortcuts.map((s) => s.url).join() === '/xphoot/player,/xphoot/remote', 'manifest shortcuts to join and host', manifest.shortcuts);
+    ok(manifest.launch_handler.client_mode.join() === 'focus-existing,auto', 'a link to the app goes to the window that is open', manifest);
+    ok(manifest.share_target.action === '/xphoot/player?share=photo' && manifest.share_target.method === 'POST'
+       && manifest.share_target.enctype === 'multipart/form-data' && manifest.share_target.params.files[0].name === 'photo',
+       'a photo shared to the app opens the join form', manifest.share_target);
 
     const sw = require('/cms/controllers/pwa/sw.js').GET({});
     ok(sw.contentType === 'text/javascript' && sw.headers['Cache-Control'] === 'private, no-cache', 'service worker is javascript, revalidated', sw.headers);
     ok(sw.headers['Service-Worker-Allowed'] === '/xphoot', 'service worker may cover the front page', sw.headers);
-    ok(/addEventListener\(["']fetch["']/.test(sw.body) && !sw.body.includes('caches.'), 'service worker source is served, without caching', sw.body.length);
+    ok(/addEventListener\(["']fetch["']/.test(sw.body), 'service worker source is served', sw.body.length);
+    // pages and files are never cached: the one store is for a photo shared to the app, on its way to the join form
+    ok((sw.body.match(/caches\./g) || []).length === 1 && sw.body.includes('xphoot-share') && !sw.body.includes('caches.match'),
+        'service worker caches nothing but a shared photo', sw.body.length);
     const pwa = render('/cms/controllers/player/player.js').model.pwa;
     ok(pwa.manifestUrl === '/xphoot/manifest.webmanifest' && pwa.swUrl === '/xphoot/sw.js' && pwa.swScope === '/xphoot'
        && pwa.touchIcon === '/_/asset/fp/img/apple-touch-icon.png', 'pages link manifest and worker', pwa);

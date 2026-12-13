@@ -2,7 +2,8 @@
 //
 // It deliberately caches nothing: pages and files always come from the network and the browser's
 // HTTP cache, whose rules keep every build's files apart. An installed app therefore never runs an
-// old version. All it adds is a friendly page instead of the browser's error when there is no network.
+// old version. All it adds is a friendly page instead of the browser's error when there is no network,
+// and it takes a photo shared to the app (share_target in the manifest) over to the join form.
 
 // A classic worker script, not a module, so `self` keeps the webworker library's type, that of any
 // worker. What a service worker has besides, as far as used here:
@@ -20,12 +21,38 @@ self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
+// The shared photo waits here for the player page, which takes it out (see xphoot-player)
+const SHARE_CACHE = 'xphoot-share';
+const SHARED_PHOTO = 'shared-photo';
+
 self.addEventListener('fetch', (event) => {
+    const url = new URL(event.request.url);
+    if (event.request.method === 'POST' && url.searchParams.get('share') === 'photo') {
+        event.respondWith(takeSharedPhoto(event.request, url));
+        return;
+    }
     if (event.request.mode !== 'navigate') {
         return; // everything else goes to the network as usual
     }
     event.respondWith(fetch(event.request).catch(() => offlinePage()));
 });
+
+/** Keeps the photo shared to the app, and opens the player page, which picks it up. */
+async function takeSharedPhoto(request: Request, url: URL): Promise<Response> {
+    url.searchParams.set('share', 'ready');
+    try {
+        const photo = (await request.formData()).get('photo');
+        if (photo instanceof Blob && photo.type.startsWith('image/')) {
+            const cache = await caches.open(SHARE_CACHE);
+            await cache.put(SHARED_PHOTO, new Response(photo, {headers: {'Content-Type': photo.type}}));
+        } else {
+            url.searchParams.delete('share');
+        }
+    } catch {
+        url.searchParams.delete('share'); // not a photo: just the join form
+    }
+    return Response.redirect(url.href, 303);
+}
 
 function offlinePage(): Response {
     return new Response(OFFLINE_HTML, {

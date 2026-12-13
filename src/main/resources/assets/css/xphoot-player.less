@@ -656,6 +656,18 @@ button {
     }
 }
 
+// one screen into the next (see showPanel): a quick fade, up from a little below
+@keyframes panel-in {
+    from {
+        opacity: 0;
+        transform: translateY(0.75rem);
+    }
+}
+
+.panel.entering {
+    animation: panel-in 0.25s ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
         animation-duration: 0.01ms !important;

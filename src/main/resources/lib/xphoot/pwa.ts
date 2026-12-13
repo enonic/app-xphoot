@@ -53,6 +53,9 @@ export const manifest = () => {
         start_url: scope(),
         scope: scope(),
         display: 'standalone',
+        // a link to the app, e.g. from the QR code, goes to the window that is open, not to another one;
+        // the page decides what to do with it (see xphoot-pwa)
+        launch_handler: {client_mode: ['focus-existing', 'auto']},
         background_color: THEME_COLOR,
         theme_color: THEME_COLOR,
         icons: [
@@ -64,6 +67,14 @@ export const manifest = () => {
             {src: monochrome, type: 'image/svg+xml', sizes: 'any', purpose: 'monochrome'},
             {src: touchIcon, type: 'image/png', sizes: '180x180', purpose: 'any'}
         ],
+        // a photo shared to the installed app (Android): the join form, with it as the player's photo; the
+        // service worker takes the upload (see assets/js/xphoot-sw.ts)
+        share_target: {
+            action: `${base}/player?share=photo`,
+            method: 'POST',
+            enctype: 'multipart/form-data',
+            params: {files: [{name: 'photo', accept: ['image/*']}]}
+        },
         shortcuts: [
             {name: 'Join a game', short_name: 'Join', url: `${base}/player`, icons: shortcutIcons},
             {name: 'Host a game', short_name: 'Host', url: `${base}/remote`, icons: shortcutIcons}

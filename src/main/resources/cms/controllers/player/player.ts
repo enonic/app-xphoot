@@ -43,3 +43,12 @@ export const GET = (req: Request): Response => {
         })
     };
 };
+
+/**
+ * A photo shared to the installed app goes to the service worker (share_target in the manifest). Without
+ * one, e.g. before it has started, the upload comes here: the join form opens, without the photo.
+ */
+export const POST = (req: Request): Response => ({
+    status: 303,
+    headers: {...PAGE, Location: req.path}
+});

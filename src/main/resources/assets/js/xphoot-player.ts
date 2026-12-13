@@ -184,6 +184,15 @@ if (urlPin) {
 // Mobile browsers often reload tabs that were in the background; rejoin as the same player
 restoreSession();
 
+// The installed app opened with a link while this window is open, e.g. by scanning the QR code again: a
+// player in the game the link is for stays in it; else the window goes to the link (see xphoot-pwa)
+addEventListener('applaunch', (event) => {
+    const url = (event as CustomEvent<URL>).detail;
+    if (playerNick && url.pathname === location.pathname && url.searchParams.get('pin') === String(gamePin)) {
+        event.preventDefault();
+    }
+});
+
 const socket = createSocket<PlayerMessages>(data.wsUrl, {
     onOpen() {
         if (wasDisconnected) {
@@ -275,6 +284,7 @@ avatarRemove.addEventListener('click', () => {
 if (!playerNick) {
     loadProfile(); // a new game: the nickname and photo of the last one
 }
+void takeSharedPhoto();
 
 keepScreenAwake();
 
@@ -517,7 +527,7 @@ function handlePlayerAnswered(color: Color) {
         currentAnswer = color;
         answerTime = Math.round(performance.now() - startTime);
         sendPlayerAnswer();
-        navigator.vibrate?.(30);
+        buzz(BUZZ.answer);
     }
     lockAnswers();
     setStatus(t.player.answerSent, format(t.player.youAnswered, describeAnswer(color)));
@@ -584,6 +594,7 @@ function handleQuestionEnded({correctAnswer, number = null, results, answer}: Qu
     const result = ownResult(results);
     $('.result-points', panel).textContent = !result ? '' : result.points > 0 ? format(t.player.points, result.points) : t.player.noPoints;
     showPanel(panel);
+    buzz(correct ? BUZZ.correct : BUZZ.wrong);
 }
 
 /**
@@ -759,6 +770,24 @@ function handleQuizEnd(scores: Record<string, number> = {}, result?: Result, que
     if (place >= 1 && place <= 3 && score > 0) {
         document.body.classList.add(`place${place}`);
     }
+    if (place === 1 && score > 0) {
+        buzz(BUZZ.won);
+    }
+}
+
+// Vibrations, felt without looking at the phone: a tap for an answer sent, two quick ones for right, one long
+// for wrong, and a little tune for the winner. Phones without vibration (iPhones) leave them out.
+const BUZZ = {
+    answer: 30,
+    correct: [40, 60, 40],
+    wrong: 300,
+    won: [60, 50, 60, 50, 60, 120, 250]
+};
+
+function buzz(pattern: number | number[]) {
+    if (document.visibilityState === 'visible') {
+        navigator.vibrate?.(pattern);
+    }
 }
 
 // SEND
@@ -781,6 +810,30 @@ function sendJoin(nick: string, pin?: string, reconnectId?: string, photo?: stri
 // PHOTO
 
 /** Makes a small square photo of a picture the player picked: the middle of it, as a JPEG. */
+/**
+ * A photo shared to the installed app from the phone's gallery (Android): the service worker kept it for
+ * the join form. Not while in a game, whose photo is set.
+ */
+async function takeSharedPhoto() {
+    const params = new URLSearchParams(location.search);
+    if (params.get('share') !== 'ready') {
+        return;
+    }
+    params.delete('share');
+    history.replaceState(history.state, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
+    try {
+        const cache = await caches.open('xphoot-share');
+        const shared = await cache.match('shared-photo');
+        await cache.delete('shared-photo');
+        if (shared && !playerNick) {
+            const blob = await shared.blob();
+            await pickPhoto(new File([blob], 'shared', {type: blob.type}));
+        }
+    } catch {
+        // no cache storage: no photo
+    }
+}
+
 async function pickPhoto(file: File) {
     readingPhoto = true;
     avatarPick.disabled = true;
@@ -876,10 +929,17 @@ function sendPlayerAnswer() {
 
 /** Shows a panel and moves focus to its heading so screen readers announce the change. */
 function showPanel(panel: HTMLElement) {
+    const previous = currentPanel;
     showOnly(panels, panel);
     currentPanel = panel;
     if (panel.id !== 'quizEndPanel') {
         document.body.classList.remove('game-over', 'place1', 'place2', 'place3');
+    }
+    if (previous && previous !== panel) {
+        // the next game screen fades in (see .entering); the screen changes at once, so taps never wait for it
+        panel.classList.remove('entering');
+        void panel.offsetWidth; // starts the fade again
+        panel.classList.add('entering');
     }
     const heading = $<HTMLHeadingElement | null>('h1', panel);
     if (panel.id !== 'joinPanel' && heading) {

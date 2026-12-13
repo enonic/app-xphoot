@@ -78,6 +78,13 @@ connectDetails.addEventListener('toggle', () => {
 let controlled: Controlled | null = loadControlled(); // after a reload, the game this page controlled
 let joined = !!controlled; // a reload or a reconnect joins again
 let wasConnected = false;
+
+// The installed app opened with a link while this window controls a game: it stays on the game (see xphoot-pwa)
+addEventListener('applaunch', (event) => {
+    if (controlled) {
+        event.preventDefault();
+    }
+});
 let pendingStart: {hostPin: string; gameId: string} | null = null; // a game this page asked to start
 const startButton = $<HTMLButtonElement>('#startForm button[type="submit"]');
 let tickTimer: ReturnType<typeof setTimeout> | undefined;
@@ -265,7 +272,13 @@ function handleJoinAck(msg: RemoteMessages['joinAck']) {
 
     // big screens show the game with its screen code: any number of them
     const screen = typeof msg.screen === 'string' && /^[a-z0-9]{8}$/.test(msg.screen) ? msg.screen : '';
-    $<HTMLAnchorElement>('#screenLink').href = `${data.hostUrl}/${screen}`;
+    const screenLink = $<HTMLAnchorElement>('#screenLink');
+    screenLink.href = `${data.hostUrl}/${screen}`;
+    const shared = {title: `xpHoot: ${$('#gameName').textContent}`, url: screenLink.href};
+    $('#shareScreen').hidden = !screen || !navigator.canShare?.(shared);
+    $('#shareScreen').onclick = () => {
+        navigator.share(shared).catch(() => {}); // the host may close the share sheet
+    };
     $('#screenCode').textContent = screen;
     $('#screen').hidden = !screen;
 }

@@ -60,6 +60,8 @@
 
         <div id="screen">
             <a id="screenLink" class="button primary" target="_blank" rel="noopener" data-th-text="${t.remote.openScreen}">Open the big screen</a>
+            <!-- where the browser can share: the link to the computer or TV at the projector, e.g. by AirDrop or a chat -->
+            <button type="button" id="shareScreen" hidden data-th-text="${t.remote.shareScreen}">Share the big screen link</button>
             <p class="hint" data-th-text="${t.remote.openScreenHelp}">Opens the lobby in a new tab: put it on the projector.</p>
             <p><span data-th-text="${t.remote.screenCode}">Screen code:</span> <strong id="screenCode" class="code"></strong></p>
             <p class="hint" data-th-text="${t.remote.screenCodeHelp}">To show the game on more screens, open the big screen page and enter the code.</p>
