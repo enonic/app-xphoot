@@ -368,15 +368,40 @@ button {
     gap: 0.75rem;
 }
 
-// Add or Change, with Remove under it
-.photo-buttons {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+.photo-picker .text-button {
+    padding-inline: 0.25rem;
 }
 
-.photo-buttons .text-button {
-    padding-inline: 0.25rem;
+// the circle is the button that adds or changes the photo
+button.avatar-preview {
+    padding: 0;
+    touch-action: manipulation;
+
+    &:disabled {
+        cursor: progress;
+    }
+
+    &:focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 2px;
+    }
+}
+
+// a small camera at the circle's edge says it can be tapped
+.photo-badge {
+    position: absolute;
+    right: -0.2rem;
+    bottom: -0.2rem;
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0.25rem;
+    border: 2px solid var(--paper);
+    border-radius: 50%;
+    background: var(--ink);
+    fill: none;
+    stroke: var(--paper);
+    stroke-width: 2;
+    stroke-linejoin: round;
 }
 
 .avatar {
@@ -390,15 +415,16 @@ button {
     position: relative;
     width: 4rem;
     height: 4rem;
-    overflow: hidden;
     border: 2px solid var(--ink);
 }
 
+// round itself: the circle does not clip, so the camera can sit on its edge
 .avatar-preview img {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
+    border-radius: 50%;
     object-fit: cover;
 }
 

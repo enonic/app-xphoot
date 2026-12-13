@@ -260,8 +260,11 @@ for (const color of COLORS) {
 changeButton.addEventListener('click', reopenAnswers);
 
 const avatarInput = $<HTMLInputElement>('#avatarInput');
+// the circle adds or changes the photo; Add a photo beside it does the same while there is none
+const avatarFace = $<HTMLButtonElement>('#avatarFace');
 const avatarPick = $<HTMLButtonElement>('#avatarPick');
 const avatarRemove = $<HTMLButtonElement>('#avatarRemove');
+avatarFace.addEventListener('click', () => avatarInput.click());
 avatarPick.addEventListener('click', () => avatarInput.click());
 avatarInput.addEventListener('change', () => {
     const file = avatarInput.files?.[0];
@@ -282,7 +285,7 @@ $('#forgetMe').addEventListener('click', () => {
 
 avatarRemove.addEventListener('click', () => {
     setAvatar(null);
-    avatarPick.focus();
+    avatarPick.focus(); // Remove gives way to Add a photo
 });
 
 // Colours: Auto follows the phone's light or dark mode. Light or Dark is kept in a cookie, so the page
@@ -861,8 +864,12 @@ async function takeSharedPhoto() {
 
 async function pickPhoto(file: File) {
     readingPhoto = true;
+    avatarFace.disabled = true;
     avatarPick.disabled = true;
     joinButton.disabled = true;
+    // the side button says what happens, also while a photo is changed
+    avatarRemove.hidden = true;
+    avatarPick.hidden = false;
     avatarPick.textContent = t.player.photoReading;
     try {
         setAvatar(await makeAvatar(file));
@@ -873,10 +880,11 @@ async function pickPhoto(file: File) {
         message.textContent = t.player.photoError;
     } finally {
         readingPhoto = false;
+        avatarFace.disabled = false;
         avatarPick.disabled = false;
         joinButton.disabled = false;
         updatePhotoButtons();
-        avatarPick.focus();
+        avatarFace.focus();
     }
 }
 
@@ -928,7 +936,9 @@ function showFace() {
 }
 
 function updatePhotoButtons() {
-    avatarPick.textContent = avatar ? t.player.changePhoto : t.player.addPhoto;
+    avatarFace.setAttribute('aria-label', avatar ? t.player.changePhoto : t.player.addPhoto);
+    avatarPick.textContent = t.player.addPhoto;
+    avatarPick.hidden = !!avatar;
     avatarRemove.hidden = !avatar;
 }
 
