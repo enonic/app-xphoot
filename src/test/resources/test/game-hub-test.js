@@ -231,7 +231,11 @@ exports.testPlaying = () => {
     screen = screens(out, pin)[0];
     ok(screen?.phase === 'points' && screen.points.alice > 500 && screen.points.bob === 0, 'then the points of the question', screen);
     ok(remoteStates(out, 'g-remote')[0]?.phase === 'scores', 'the remote control shows scores', out);
+    const standing = grouped(out, pin)[0];
+    ok(standing?.action === 'standing' && standing.number === 1 && standing.results.alice.place === 1 && standing.results.bob.ahead?.nick === 'alice',
+        'and the phones where their player stands', out);
     out = timeUp(pin, 'g-screen');
+    ok(grouped(out, pin).length === 0, 'the standings bring the phones nothing new', out);
     screen = screens(out, pin)[0];
     ok(screen?.phase === 'standings' && screen.totals.alice === screen.points.alice && screen.previous.alice === undefined,
         'then the standings, moving from the ones before', screen);
@@ -417,10 +421,15 @@ exports.testReconnecting = () => {
     const missed = sent(out, 'r-alice3')[1];
     ok(missed?.action === 'questEnd' && missed.number === 1 && missed.correctAnswer === 'red' && missed.results.alice.points > 0,
         'a player back after the question closed gets its result', sent(out, 'r-alice3'));
+    ok(sent(out, 'r-alice3').length === 2, 'only that while the big screens show the answers', sent(out, 'r-alice3'));
+    msg('r-remote', {action: 'remote', pin, command: 'next'});
+    out = msg('r-alice4', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'r-alice3'});
+    const back = sent(out, 'r-alice4');
+    ok(back[1]?.action === 'questEnd' && back[2]?.action === 'standing' && back[2].results.alice.points > 0,
+        'and its standing too once they show the scores', back);
     out = msg('r-dave', {action: 'join', role: 'player', nick: 'dave', pin});
     ok(sent(out, 'r-dave').length === 1, 'a new player gets no old result', out);
 
-    msg('r-remote', {action: 'remote', pin, command: 'next'});
     msg('r-remote', {action: 'remote', pin, command: 'next'});
     out = msg('r-remote', {action: 'remote', pin, command: 'next'});
     ok(grouped(out, pin)[0]?.number === 2, 'question 2', out);

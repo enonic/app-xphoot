@@ -30,9 +30,14 @@ test('player page in Norwegian', async ({browser}) => {
         results: {ola: {points: 900, total: 900, place: 1}, kari: {points: 0, total: 0, place: 2}}});
     await expect(player.locator('#wrongAnswerPanel h1')).toHaveText('Feil!');
     await expect(player.locator('#wrongAnswerPanel .result-detail')).toHaveText('Riktig svar var Sirkel: A.');
-    await expect(player.locator('#wrongAnswerPanel .result-place')).toHaveText('2. plass, 0 poeng');
     await noMissingText(player);
     await expectAccessible(player, 'Norwegian player result');
+    await server.receive({action: 'standing', number: 1,
+        results: {ola: {points: 900, total: 900, place: 1}, kari: {points: 0, total: 0, place: 2}}});
+    await expect(player.locator('#standingTitle')).toHaveText('2. plass av 2');
+    await expect(player.locator('#standingScore')).toHaveText('0 poeng');
+    await noMissingText(player);
+    await expectAccessible(player, 'Norwegian standing');
 
     await server.receive({action: 'quizEnd', scores: {ola: 900, kari: 1}});
     await expect(player.locator('#playerPos')).toHaveText('2. plass av 2');

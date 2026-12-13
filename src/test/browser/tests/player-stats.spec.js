@@ -21,22 +21,27 @@ test('after each question and at the end, the phone shows how its player is doin
         await server.receive({action: 'questBegin', number, question: QUESTION, time: 20000});
         await player.click(`#answer${pick}`);
         await server.receive({action: 'questEnd', number, correctAnswer, results});
+        // then the big screen shows the scoreboard
+        await server.receive({action: 'standing', number, results});
+        await expect(player.locator('#standingPanel')).toBeVisible();
     };
-    const stats = (panel) => player.locator(`#${panel} .result-stats li`);
+    const stats = () => player.locator('#standingStats li');
+    const title = player.locator('#standingTitle');
 
     // behind after the first question: how far
     await play(1, 'Red', 'red', result(
         {points: 600, total: 600, place: 2, previousPlace: null, right: 1, streak: 1, bestStreak: 1, ahead: {nick: 'bob', gap: 200}, behind: null},
         {points: 800, total: 800, place: 1, previousPlace: null, right: 1, streak: 1, bestStreak: 1, ahead: null, behind: {nick: 'alice', gap: 200}}));
-    await expect(player.locator('#correctAnswerPanel .result-place')).toHaveText('2nd place, 600 points');
-    await expect(stats('correctAnswerPanel')).toHaveText(['200 points behind bob']);
+    await expect(title).toHaveText('2nd place of 2');
+    await expect(player.locator('#standingScore')).toHaveText('600 points');
+    await expect(stats()).toHaveText(['200 points behind bob']);
 
     // into the lead, two right in a row
     await play(2, 'Red', 'red', result(
         {points: 950, total: 1550, place: 1, previousPlace: 2, right: 2, streak: 2, bestStreak: 2, ahead: null, behind: {nick: 'bob', gap: 150}},
         {points: 600, total: 1400, place: 2, previousPlace: 1, right: 2, streak: 2, bestStreak: 2, ahead: {nick: 'alice', gap: 150}, behind: null}));
-    await expect(player.locator('#correctAnswerPanel .result-place')).toHaveText('You took the lead!');
-    await expect(stats('correctAnswerPanel')).toHaveText(['150 points ahead of bob', '2 right in a row']);
+    await expect(title).toHaveText('You took the lead!');
+    await expect(stats()).toHaveText(['150 points ahead of bob', '2 right in a row']);
     await player.screenshot({path: test.info().outputPath('phone-took-lead.png')});
     await expectAccessible(player, 'a result with stats');
 
@@ -44,9 +49,9 @@ test('after each question and at the end, the phone shows how its player is doin
     await play(3, 'Blue', 'red', result(
         {points: 0, total: 1550, place: 2, previousPlace: 1, right: 2, streak: 0, bestStreak: 2, ahead: {nick: 'bob', gap: 50}, behind: null},
         {points: 200, total: 1600, place: 1, previousPlace: 2, right: 3, streak: 3, bestStreak: 3, ahead: null, behind: {nick: 'alice', gap: 50}}));
-    await expect(player.locator('#wrongAnswerPanel .result-place')).toHaveText('2nd place, 1550 points');
-    await expect(stats('wrongAnswerPanel')).toHaveText(['Down 1 place', '50 points behind bob', '2 of 3 right']);
-    await expect(stats('wrongAnswerPanel').first()).toHaveClass('down');
+    await expect(title).toHaveText('2nd place of 2');
+    await expect(stats()).toHaveText(['Down 1 place', '50 points behind bob', '2 of 3 right']);
+    await expect(stats().first()).toHaveClass('down');
 
     // the end: over the whole game
     await server.receive({action: 'quizEnd', pin: '12345', scores: {alice: 1550, bob: 1600}, questions: 3, results: result(
@@ -73,7 +78,11 @@ test('the winner sees the margin; odd stats from the server are left out', async
         alice: {points: 900, total: 900, place: 1, previousPlace: 'first', streak: -3, ahead: null, behind: {nick: '<b>x</b>', gap: 'lots'}}
     }});
     await expect(player.locator('#correctAnswerPanel .result-points')).toHaveText('+900 points');
-    await expect(player.locator('#correctAnswerPanel .result-stats li'), 'nothing made of bad values').toHaveCount(0);
+    await server.receive({action: 'standing', number: 1, results: {
+        alice: {points: 900, total: 900, place: 1, previousPlace: 'first', streak: -3, ahead: null, behind: {nick: '<b>x</b>', gap: 'lots'}}
+    }});
+    await expect(player.locator('#standingPanel')).toBeVisible();
+    await expect(player.locator('#standingStats li'), 'nothing made of bad values').toHaveCount(0);
 
     await server.receive({action: 'quizEnd', pin: '12345', scores: {alice: 900, bob: 400}, questions: 1, results: {
         alice: {points: 900, total: 900, place: 1, previousPlace: null, right: 1, streak: 1, bestStreak: 1, ahead: null, behind: {nick: 'bob', gap: 500}}
@@ -94,13 +103,16 @@ test('a player alone in the game hears how many they have right', async ({browse
     for (const [number, pick, right] of [[1, 'Blue', 0], [2, 'Red', 1]]) {
         await server.receive({action: 'questBegin', number, question: QUESTION, time: 20000});
         await player.click(`#answer${pick}`);
-        await server.receive({action: 'questEnd', number, correctAnswer: 'red', results: {
+        const results = {
             alice: {points: right * 900, total: right * 900, place: 1, previousPlace: number > 1 ? 1 : null, right, streak: right, bestStreak: right, ahead: null, behind: null}
-        }});
+        };
+        await server.receive({action: 'questEnd', number, correctAnswer: 'red', results});
+        await server.receive({action: 'standing', number, results});
     }
-    await expect(player.locator('#correctAnswerPanel .result-points')).toHaveText('+900 points');
-    await expect(player.locator('#correctAnswerPanel .result-stats li')).toHaveText(['1 of 2 right']);
-    await expect(player.locator('#correctAnswerPanel .mini-board li'), 'no board for one').toHaveCount(0);
+    await expect(player.locator('#standingTitle')).toHaveText('Standings');
+    await expect(player.locator('#standingScore')).toHaveText('900 points');
+    await expect(player.locator('#standingStats li')).toHaveText(['1 of 2 right']);
+    await expect(player.locator('#standingBoard li'), 'no board for one').toHaveCount(0);
     expect(player.errors).toEqual([]);
 });
 
@@ -125,20 +137,21 @@ test('the board on the phone: the leaders, a gap, and the player among the neare
         await server.receive({action: 'questBegin', number, question: QUESTION, time: 20000});
         await player.click('#answerRed');
         await server.receive({action: 'questEnd', number, correctAnswer: 'red', results: results(order)});
+        await server.receive({action: 'standing', number, results: results(order)});
     };
     await question(nicks);
-    expect(await rows('#correctAnswerPanel .mini-board')).toEqual(['1 p1 1000', '2 p2 900', '3 p3 800', '⋯', '6 p6 500', '*7 alice 400', '8 p8 300']);
-    await expect(player.locator('#correctAnswerPanel .mini-board .me')).toHaveAttribute('aria-current', 'true');
+    expect(await rows('#standingBoard')).toEqual(['1 p1 1000', '2 p2 900', '3 p3 800', '⋯', '6 p6 500', '*7 alice 400', '8 p8 300']);
+    await expect(player.locator('#standingBoard .me')).toHaveAttribute('aria-current', 'true');
     await player.screenshot({path: test.info().outputPath('phone-board.png')});
     await expectAccessible(player, 'a result with the board');
 
     // in the lead: the leaders are the rivals
     await question(['alice', ...nicks.filter((nick) => nick !== 'alice')]);
-    expect(await rows('#correctAnswerPanel .mini-board')).toEqual(['*1 alice 1000', '2 p1 900', '3 p2 800']);
+    expect(await rows('#standingBoard')).toEqual(['*1 alice 1000', '2 p1 900', '3 p2 800']);
 
     // 5th: one place between the leaders and the rivals is shown rather than a gap
     await question(['p1', 'p2', 'p3', 'p4', 'alice', 'p6', 'p8', 'p9', 'p10', 'p5']);
-    expect(await rows('#correctAnswerPanel .mini-board')).toEqual(['1 p1 1000', '2 p2 900', '3 p3 800', '4 p4 700', '*5 alice 600', '6 p6 500']);
+    expect(await rows('#standingBoard')).toEqual(['1 p1 1000', '2 p2 900', '3 p3 800', '4 p4 700', '*5 alice 600', '6 p6 500']);
 
     // the end: the same, from the final scores; equal scores share a place
     await server.receive({action: 'quizEnd', pin: '12345', questions: 3, scores: {p1: 900, p2: 900, p3: 700, p4: 650, p5: 600, p6: 500, alice: 450, p8: 400, p9: 0}});

@@ -145,7 +145,16 @@ test('player joins, answers and sees the result', async ({browser}) => {
     });
     await expect(player.locator('#correctAnswerPanel')).toBeVisible();
     await expect(player.locator('#correctAnswerPanel .result-points')).toHaveText('+600 points');
-    await expect(player.locator('#correctAnswerPanel .result-place')).toHaveText('2nd place, 600 points');
+    await expect(player.locator('#correctAnswerPanel .result-place'), 'the place comes with the scoreboard').toHaveCount(0);
+    // the big screen shows the scoreboard: the phone, where its player stands
+    await server.receive({
+        action: 'standing', number: 2,
+        results: {alice: {points: 600, total: 600, place: 2}, bob: {points: 900, total: 900, place: 1}}
+    });
+    await expect(player.locator('#standingPanel')).toBeVisible();
+    await expect(player.locator('#standingTitle')).toHaveText('2nd place of 2');
+    await expect(player.locator('#standingScore')).toHaveText('600 points');
+    await expect(player.locator('#standingBoard li')).toHaveCount(2);
 
     await server.receive({action: 'quizEnd', scores: {bob: 900, alice: 600}});
     await expect(player.locator('#playerPos')).toHaveText('2nd place of 2');

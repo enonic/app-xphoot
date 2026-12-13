@@ -119,7 +119,8 @@ test('a phone shows its points and place, waits while paused, and leaves when re
         results: {alice: {points: 900, total: 900, place: 1}, bob: {points: 0, total: 0, place: 2}}
     });
     await expect(player.locator('#wrongAnswerPanel .result-points')).toHaveText('No points this time');
-    await expect(player.locator('#wrongAnswerPanel .result-place')).toHaveText('2nd place, 0 points');
+    await server.receive({action: 'standing', number: 1, results: {alice: {points: 900, total: 900, place: 1}, bob: {points: 0, total: 0, place: 2}}});
+    await expect(player.locator('#standingTitle')).toHaveText('2nd place of 2');
 
     await server.receive({
         action: 'questEnd', number: 2, correctAnswer: 'red',

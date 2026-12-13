@@ -115,9 +115,6 @@
         <h1 id="correctTitle" tabindex="-1" data-th-text="${t.player.correct}">Correct!</h1>
         <p class="result-detail"></p>
         <p class="result-points"></p>
-        <p class="result-place"></p>
-        <ul class="result-stats"></ul>
-        <ul class="mini-board" aria-label="Standings" data-th-aria-label="${t.player.standings}"></ul>
     </section>
 
     <section id="wrongAnswerPanel" class="panel result wrong" aria-labelledby="wrongTitle" hidden>
@@ -125,9 +122,14 @@
         <h1 id="wrongTitle" tabindex="-1" data-th-text="${t.player.wrong}">Wrong!</h1>
         <p class="result-detail"></p>
         <p class="result-points"></p>
-        <p class="result-place"></p>
-        <ul class="result-stats"></ul>
-        <ul class="mini-board" aria-label="Standings" data-th-aria-label="${t.player.standings}"></ul>
+    </section>
+
+    <!-- While the big screen shows the scoreboard: where the player stands -->
+    <section id="standingPanel" class="panel status" aria-labelledby="standingTitle" hidden>
+        <h1 id="standingTitle" tabindex="-1" class="place"></h1>
+        <p id="standingScore"></p>
+        <ul id="standingStats" class="result-stats"></ul>
+        <ul id="standingBoard" class="mini-board" aria-label="Standings" data-th-aria-label="${t.player.standings}"></ul>
     </section>
 
     <section id="missedPanel" class="panel status" aria-labelledby="missedTitle" hidden>

@@ -267,6 +267,9 @@ const quizEnd = (game: Game, pin: string) => ({
     action: 'quizEnd', pin, scores: game.totals, results: game.results ?? undefined, questions: game.questions.length
 });
 
+/** How a player stands after the question, while the big screens show the scoreboard. */
+const standing = (game: Game, pin: string) => ({action: 'standing', pin, number: game.number, results: game.results ?? undefined});
+
 /** Whether there are questions after the current one. */
 export const moreQuestions = (game: Game) => game.number < game.questions.length;
 
@@ -395,7 +398,8 @@ export const remoteState = (game: Game, now: number) => {
 
 /**
  * What a player who (re)joins missed (phones drop the connection when the screen locks): the open
- * question, with the time gone and whether it is paused; the last result; or the final scores.
+ * question, with the time gone and whether it is paused; the last result, and the standing once the
+ * scoreboard is up; or the final scores.
  */
 export const catchUp = (game: Game, pin: string, reconnect: boolean, now: number): object[] => {
     const {step} = game;
@@ -409,7 +413,8 @@ export const catchUp = (game: Game, pin: string, reconnect: boolean, now: number
         return step.pausedAt ? [begin, {action: 'pause', pin, number: game.number}] : [begin];
     }
     if (game.number > 0 && reconnect) {
-        return [{action: 'questEnd', pin, number: game.number, correctAnswer: game.questions[game.number - 1]?.answer, results: game.results ?? undefined}];
+        const end = {action: 'questEnd', pin, number: game.number, correctAnswer: game.questions[game.number - 1]?.answer, results: game.results ?? undefined};
+        return step.phase === 'answers' ? [end] : [end, standing(game, pin)];
     }
     return [];
 };
@@ -436,6 +441,10 @@ export const playerNews = (before: Game, after: Game, pin: string): object[] => 
     }
     if (after.ended && !before.ended) {
         return [quizEnd(after, pin)];
+    }
+    if (step.phase === 'points') {
+        // the big screens show the scoreboard: the phones show where their player stands
+        return [standing(after, pin)];
     }
     return [];
 };

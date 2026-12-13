@@ -40,7 +40,6 @@ interface PlayerPhrases {
         points: string;
         noPoints: string;
         lead: string;
-        placeSoFar: string;
         tookLead: string;
         standings: string;
         up: PluralPhrases;
@@ -101,6 +100,10 @@ interface QuestEnd {
     number?: number | null;
     results?: Record<string, Result>;
 }
+interface StandingNews {
+    number?: number | null;
+    results?: Record<string, Result>;
+}
 interface PauseOrResume {
     number?: number | null;
 }
@@ -113,6 +116,7 @@ interface PlayerMessages {
     joinAck: JoinAck;
     questBegin: QuestBegin;
     questEnd: QuestEnd;
+    standing: StandingNews;
     pause: PauseOrResume;
     deadline: Deadline;
     resume: PauseOrResume;
@@ -153,7 +157,7 @@ const connection = $('#connection');
 let gamePin: string | undefined, playerNick: string | undefined, sessionId: string | undefined;
 let currentQuestion: Question | undefined, currentAnswer: Color | null | undefined, answerTime: number, startTime: number;
 // Numbers of the question on screen and of the last result shown (the host numbers them from 1)
-let questionNumber: number | null = null, resultNumber: number | null = null;
+let questionNumber: number | null = null, resultNumber: number | null = null, standingNumber: number | null = null;
 let acceptingAnswers = false;
 let paused = false, pausedAt = 0; // the host paused the open question
 let timeBar: Animation | null = null; // the time left to answer
@@ -197,6 +201,7 @@ const socket = createSocket<PlayerMessages>(data.wsUrl, {
         joinAck: handleJoined,
         questBegin: handleQuestionBegin,
         questEnd: handleQuestionEnded,
+        standing: handleStanding,
         pause: handlePause,
         deadline: handleDeadline,
         resume: handleResume,
@@ -536,29 +541,30 @@ function handleQuestionEnded({correctAnswer, number = null, results}: QuestEnd) 
             : format(t.player.timeUp, describeAnswer(correctAnswer));
     }
     $('.result-detail', panel).textContent = detail;
-    showStanding(panel, ownResult(results), results ? Object.keys(results).length : 0, results, count(number));
+    const result = ownResult(results);
+    $('.result-points', panel).textContent = !result ? '' : result.points > 0 ? format(t.player.points, result.points) : t.player.noPoints;
     showPanel(panel);
 }
 
-/** Points for the question and the place so far, as the host scored them. */
-function showStanding(panel: HTMLElement, result: Result | undefined, players: number, results?: Record<string, Result>, asked = 0) {
-    const points = $('.result-points', panel);
-    const place = $('.result-place', panel);
-    if (!result) {
-        points.textContent = '';
-        place.textContent = '';
-        showStats($('.result-stats', panel), []);
-        showBoard($('.mini-board', panel), []);
-        return;
+/**
+ * The big screen shows the scoreboard: where the player stands, how the place moved, the nearest rival,
+ * a streak, and a short board of the leaders and the rivals around the player.
+ */
+function handleStanding({number = null, results}: StandingNews) {
+    const result = ownResult(results);
+    if (!result || (currentPanel === $('#standingPanel') && number === standingNumber)) {
+        return; // a player who joined after the question, or the standing is on already
     }
-    points.textContent = result.points > 0 ? format(t.player.points, result.points) : t.player.noPoints;
+    standingNumber = number;
+    const players = Object.keys(results!).length;
     const before = count(result.previousPlace);
     const tookLead = result.place === 1 && before > 1;
-    place.textContent = result.place === 1
-        ? (players > 1 ? (tookLead ? t.player.tookLead : t.player.lead) : '')
-        : format(t.player.placeSoFar, placeOrdinal(result.place), result.total);
+    $('#standingTitle').textContent = players < 2
+        ? t.player.standings
+        : result.place === 1 ? (tookLead ? t.player.tookLead : t.player.lead) : format(t.player.placeOf, placeOrdinal(result.place), players);
+    $('#standingScore').textContent = plural(lang, t.player.score, result.total);
 
-    // about the player, not the leaders: how the place moved, the nearest rival, a streak
+    // about the player, not the leaders
     const stats: Stat[] = [];
     if (before > 0 && before !== result.place && !tookLead) {
         const up = result.place < before;
@@ -568,14 +574,16 @@ function showStanding(panel: HTMLElement, result: Result | undefined, players: n
     if (rival) {
         stats.push({text: format(result.place === 1 ? t.player.ahead : t.player.behind, plural(lang, t.player.score, rival.gap), rival.nick)});
     }
+    const asked = count(number);
     if (count(result.streak) >= 2) {
         stats.push({text: format(t.player.streak, count(result.streak))});
     } else if (asked > 1) {
         // also for a player alone in the game, who has no place or rival to hear about
         stats.push({text: format(t.player.rightOf, count(result.right), asked)});
     }
-    showStats($('.result-stats', panel), stats);
-    showBoard($('.mini-board', panel), standingsOf(results));
+    showStats($('#standingStats'), stats);
+    showBoard($('#standingBoard'), standingsOf(results));
+    showPanel($('#standingPanel'));
 }
 
 interface Stat {
