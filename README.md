@@ -25,6 +25,7 @@ After only two days of travel, the beast of css stood before them, the last obst
 * A site may ask for a **Start PIN** before a new game can be started
 * Results are stored and will be used for statistics in future versions
 * English and Norwegian
+* Light and dark colours on the phones: as the phone is set, or picked by the player
 * Installs as an app: a scanned QR code goes to the open window, and on Android a photo can be shared to it
 * Christmas theme
 

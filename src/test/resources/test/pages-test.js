@@ -24,6 +24,11 @@ exports.testPlayerAndFrontPage = () => {
     ok(res.headers['Cache-Control'] === 'private, no-cache', 'player page is revalidated', res.headers);
     const {model} = JSON.parse(res.body);
     ok(Object.keys(JSON.parse(model.config)).join() === 'wsUrl,lang,t', 'player config: the websocket url and the text', model);
+    ok(model.colours === null, 'the colours follow the phone, unless the player picked some', model.colours);
+    const colours = (cookies) => JSON.parse(require('/cms/controllers/player/player.js').GET({cookies}).body).model.colours;
+    ok(colours({'xphoot-colours': 'dark'}) === 'dark' && colours({'xphoot-colours': 'light'}) === 'light',
+       'the colours picked on the phone come with the page, without a flash of the others');
+    ok(colours({'xphoot-colours': '"><script>'}) === null, 'nothing else', colours({'xphoot-colours': '"><script>'}));
     const shared = require('/cms/controllers/player/player.js').POST({path: '/xphoot/player'});
     ok(shared.status === 303 && shared.headers.Location === '/xphoot/player', 'a share with no service worker to take it opens the join form', shared);
     const front = require('/cms/pages/default/default.js').GET({});

@@ -9,6 +9,7 @@ import {language, phrases} from '/lib/xphoot/i18n';
 import {page} from '/lib/xphoot/csp';
 
 const view = resolve('player.html');
+const COLOURS_COOKIE = 'xphoot-colours';
 
 /** The player screen, used on phones. */
 export const GET = (req: Request): Response => {
@@ -22,6 +23,9 @@ export const GET = (req: Request): Response => {
 
     page(req);
     const theme = christmas();
+    // Light or Dark, if the player picked one on this phone (see the Colours buttons); else it follows the phone
+    const picked = req.cookies?.[COLOURS_COOKIE];
+    const colours = picked === 'light' || picked === 'dark' ? picked : null;
 
     // never cached: a reload must get the asset URLs of the current build
     return {
@@ -33,6 +37,7 @@ export const GET = (req: Request): Response => {
             t,
             config: JSON.stringify(config),
             christmas: theme, // snow behind the game
+            colours,
             assets: assetUrls({
                 css: 'css/xphoot-player.css',
                 logo: logo(theme),

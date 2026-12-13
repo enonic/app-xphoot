@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-th-lang="${lang}">
+<html lang="en" data-th-lang="${lang}" data-th-data-colours="${colours}">
 <head>
     <meta charset="utf-8"/>
     <meta name="robots" content="noindex, nofollow"/>
@@ -74,6 +74,16 @@
             <p id="message" class="message" role="alert"></p>
             <button type="submit" id="sendJoin" class="primary" data-th-text="${t.player.join}">Join</button>
         </form>
+
+        <!-- Auto follows the phone's light or dark mode; Light and Dark are kept on the phone -->
+        <div id="colours" class="colours" role="group" aria-labelledby="coloursLabel">
+            <span id="coloursLabel" data-th-text="${t.player.colours}">Colours</span>
+            <span class="colour-options">
+                <button type="button" data-colours="auto" aria-pressed="true" data-th-text="${t.player.coloursAuto}">Auto</button>
+                <button type="button" data-colours="light" aria-pressed="false" data-th-text="${t.player.coloursLight}">Light</button>
+                <button type="button" data-colours="dark" aria-pressed="false" data-th-text="${t.player.coloursDark}">Dark</button>
+            </span>
+        </div>
     </section>
 
     <section id="readyPanel" class="panel status" aria-labelledby="readyTitle" hidden>

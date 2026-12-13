@@ -281,6 +281,26 @@ avatarRemove.addEventListener('click', () => {
     avatarPick.focus();
 });
 
+// Colours: Auto follows the phone's light or dark mode. Light or Dark is kept in a cookie, so the page
+// comes in those colours from the server, without a flash of the others.
+const COLOURS_COOKIE = 'xphoot-colours';
+const colourButtons = [...document.querySelectorAll<HTMLButtonElement>('#colours button')];
+const themeColours = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
+themeColours.forEach((meta) => (meta.dataset.auto = meta.content));
+const pickedColours = (): Colours => {
+    const picked = document.documentElement.dataset.colours
+        ?? /(?:^|;\s*)xphoot-colours=(light|dark)/.exec(document.cookie)?.[1];
+    return picked === 'light' || picked === 'dark' ? picked : 'auto';
+};
+showColours(pickedColours());
+colourButtons.forEach((button) => button.addEventListener('click', () => {
+    const colours = button.dataset.colours as Colours;
+    document.cookie = colours === 'auto'
+        ? `${COLOURS_COOKIE}=; path=/; max-age=0; samesite=lax`
+        : `${COLOURS_COOKIE}=${colours}; path=/; max-age=${400 * 24 * 3600}; samesite=lax`; // as long as browsers keep one
+    showColours(colours);
+}));
+
 if (!playerNick) {
     loadProfile(); // a new game: the nickname and photo of the last one
 }
@@ -1076,6 +1096,20 @@ function saveProfile() {
     } catch {
         // storage unavailable (private mode) or full: the next game starts blank
     }
+}
+
+type Colours = 'auto' | 'light' | 'dark';
+
+/** The page in the colours picked, and the browser bar with it: the light or dark one, or as the phone is. */
+function showColours(colours: Colours) {
+    if (colours === 'auto') {
+        delete document.documentElement.dataset.colours;
+    } else {
+        document.documentElement.dataset.colours = colours;
+    }
+    const forced = themeColours.find((meta) => meta.media.includes(colours))?.dataset.auto;
+    themeColours.forEach((meta) => (meta.content = forced ?? meta.dataset.auto ?? meta.content));
+    colourButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.colours === colours)));
 }
 
 function forgetProfile() {
