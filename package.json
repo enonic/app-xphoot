@@ -10,6 +10,7 @@
     "build:css": "node build-css.mjs",
     "build:assets": "node build-assets.mjs",
     "test:browser": "playwright test -c src/test/browser",
+    "test:browser:dark": "SCHEME=dark playwright test -c src/test/browser",
     "serve": "node src/test/browser/server.js"
   },
   "devDependencies": {

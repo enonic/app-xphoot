@@ -23,6 +23,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
 
       - run: pnpm test:browser
+      - run: pnpm test:browser:dark
 
       - uses: actions/upload-artifact@v4
         if: failure()

@@ -72,6 +72,10 @@ const fakeWebSocket = () => {
 /** Opens a page with the fake game server, collecting page errors. */
 const openPage = async (target, url, {clock = false} = {}) => {
     const page = await target.newPage();
+    // SCHEME=dark runs the tests with the phone in dark mode (pnpm test:browser:dark)
+    if (process.env.SCHEME) {
+        await page.emulateMedia({colorScheme: process.env.SCHEME});
+    }
     page.errors = [];
     page.on('pageerror', (e) => page.errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
@@ -98,8 +102,11 @@ const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'
 
 /** Checks a page with axe for WCAG 2.2 AA and best practice issues. */
 const expectAccessible = async (page, name) => {
-    // the screen as it is once a fade into it is over: half faded in, its text has less contrast
-    await page.evaluate(() => document.getAnimations().filter((a) => a.animationName === 'panel-in').forEach((a) => a.finish()));
+    // the screen as it is once a fade into it is over: half faded in, or half way to a new background
+    // colour (the end screen's gold), its text has less contrast
+    await page.evaluate(() => document.getAnimations()
+        .filter((a) => a.animationName === 'panel-in' || a.transitionProperty === 'background-color')
+        .forEach((a) => a.finish()));
     // evaluated rather than added as a script tag, which the pages' CSP refuses
     await page.evaluate(axeSource);
     const result = await page.evaluate(() => window.axe.run(document, {

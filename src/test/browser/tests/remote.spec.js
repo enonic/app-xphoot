@@ -190,7 +190,7 @@ test('a link to the remote control shows the forms; Leave lets the game go', asy
     let remote = game(phone);
     // the quiz picker draws its own arrow, not the browser's
     await expect(phone.locator('#quiz')).toHaveCSS('appearance', 'none');
-    await expect(phone.locator('#quiz')).toHaveCSS('background-image', /chevron-down\.svg/);
+    await expect(phone.locator('#quiz')).toHaveCSS('background-image', /chevron-down(-light)?\.svg/);
     await phone.click('#controlTitle');
     await phone.fill('#gamePin', '12345');
     await phone.fill('#hostPin', 'Quiz42');

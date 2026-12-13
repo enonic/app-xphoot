@@ -22,10 +22,37 @@
     --focus: @ink;
     --radius: 0.75rem;
 
+    color-scheme: light;
+
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-right: env(safe-area-inset-right, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
+}
+
+/* Dark mode, as the phone is set: dark blue with light text. The cards and buttons swap ink and paper,
+   the answer colours stay. */
+@media (prefers-color-scheme: dark) {
+    :root {
+        color-scheme: dark;
+        --brand: #14202e;
+        --ink: @paper;
+        --paper: #1f3247;
+        --error: #ffb3b3;
+        --focus: @paper;
+        --field: #0f1924;
+        --field-text: @paper;
+        --field-border: #6b7f94;
+    }
+
+    // the top three's screens keep their gold, silver and bronze, with dark text on them
+    body.playerview.game-over.place1,
+    body.playerview.game-over.place2,
+    body.playerview.game-over.place3 {
+        --ink: @ink;
+        --paper: @paper;
+        --focus: @ink;
+    }
 }
 
 *, *::before, *::after {
@@ -349,7 +376,7 @@ button {
 .avatar-red { background: var(--red); }
 .avatar-blue { background: var(--blue); }
 .avatar-green { background: var(--green); }
-.avatar-yellow { background: var(--yellow); color: var(--ink); }
+.avatar-yellow { background: var(--yellow); color: @ink; }
 
 .avatar-blank {
     width: 100%;
@@ -555,7 +582,7 @@ button {
 
 .answerYellow {
     background: var(--yellow);
-    color: var(--ink);
+    color: @ink;
 }
 
 /* After answering: dim the others, mark the chosen one */
