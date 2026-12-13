@@ -20,13 +20,13 @@ After only two days of travel, the beast of css stood before them, the last obst
 * Support for Images in questions
 * Support for Apple Music and Deezer songs and uploaded audio files in questions
 * Quiz background music
-* Players join by scanning the QR code on the shared screen, and may add a photo; the phone remembers both for the next game
+* Players join by scanning the QR code on the shared screen, and may add a profile picture; the phone remembers both for the next game
 * The host runs the game from a remote control on a phone or laptop (`<site>/host`), and any number of shared screens can show it (`<site>/screen`)
 * A site may ask for a **Start PIN** before a new game can be started
 * Results are stored and will be used for statistics in future versions
 * English and Norwegian
 * Light and dark colours on the phones: as the phone is set, or picked by the player
-* Installs as an app: a scanned QR code goes to the open window, and on Android a photo can be shared to it
+* Installs as an app: a scanned QR code goes to the open window, and on Android a picture can be shared to it as the profile picture
 * Christmas theme
 
 ## Music

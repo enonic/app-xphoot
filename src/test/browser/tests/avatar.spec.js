@@ -38,9 +38,9 @@ test('a player adds a photo, which goes with the join', async ({browser}) => {
     const context = await browser.newContext({viewport: {width: 390, height: 760}});
     const player = await openPage(context, '/player.html?pin=12345');
     const server = game(player);
-    // without a photo: the circle and Add a photo beside it both pick one
-    await expect(player.locator('#avatarFace')).toHaveAccessibleName('Add a photo');
-    await expect(player.locator('#avatarPick')).toHaveText('Add a photo');
+    // without a photo: the circle and Add a picture beside it both pick one
+    await expect(player.locator('#avatarFace')).toHaveAccessibleName('Add a picture');
+    await expect(player.locator('#avatarPick')).toHaveText('Add a picture');
     await expect(player.locator('#avatarRemove')).toBeHidden();
     await expectAccessible(player, 'join without a photo');
     for (const button of ['#avatarFace', '#avatarPick']) {
@@ -48,14 +48,14 @@ test('a player adds a photo, which goes with the join', async ({browser}) => {
         expect(chooser.isMultiple(), `${button} opens the picker for one picture`).toBe(false);
     }
 
-    // with a photo: the circle changes it, Remove photo is beside it
+    // with a photo: the circle changes it, Remove picture is beside it
     await player.locator('#avatarInput').setInputFiles(await picture(player));
     await expect(player.locator('#avatarPreview')).toBeVisible();
-    await expect(player.locator('#avatarFace')).toHaveAccessibleName('Change photo');
+    await expect(player.locator('#avatarFace')).toHaveAccessibleName('Change picture');
     await expect(player.locator('#avatarFace')).toBeFocused();
     await expect(player.locator('#avatarPick')).toBeHidden();
     await expect(player.locator('#avatarRemove')).toBeVisible();
-    await expect(player.locator('#avatarRemove')).toHaveText('Remove photo');
+    await expect(player.locator('#avatarRemove')).toHaveText('Remove picture');
     const [chooser] = await Promise.all([player.waitForEvent('filechooser'), player.click('#avatarFace')]);
     expect(chooser).toBeTruthy();
     await expectAccessible(player, 'join with a photo');
@@ -102,8 +102,8 @@ test('the photo is up to the player', async ({browser}) => {
     await expect(player.locator('#message'), 'a picture that works clears the error').toBeEmpty();
     await player.click('#avatarRemove');
     await expect(player.locator('#avatarPreview')).toBeHidden();
-    await expect(player.locator('#avatarPick'), 'Remove photo gives way to Add a photo').toBeFocused();
-    await expect(player.locator('#avatarFace')).toHaveAccessibleName('Add a photo');
+    await expect(player.locator('#avatarPick'), 'Remove picture gives way to Add a picture').toBeFocused();
+    await expect(player.locator('#avatarFace')).toHaveAccessibleName('Add a picture');
 
     // no photo: the circle shows the first letter of the nick as it is typed, in the colour the big screen gives it
     const face = player.locator('#avatarFace');

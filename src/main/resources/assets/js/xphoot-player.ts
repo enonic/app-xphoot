@@ -260,7 +260,7 @@ for (const color of COLORS) {
 changeButton.addEventListener('click', reopenAnswers);
 
 const avatarInput = $<HTMLInputElement>('#avatarInput');
-// the circle adds or changes the photo; Add a photo beside it does the same while there is none
+// the circle adds or changes the photo; Add a picture beside it does the same while there is none
 const avatarFace = $<HTMLButtonElement>('#avatarFace');
 const avatarPick = $<HTMLButtonElement>('#avatarPick');
 const avatarRemove = $<HTMLButtonElement>('#avatarRemove');
@@ -285,7 +285,7 @@ $('#forgetMe').addEventListener('click', () => {
 
 avatarRemove.addEventListener('click', () => {
     setAvatar(null);
-    avatarPick.focus(); // Remove gives way to Add a photo
+    avatarPick.focus(); // Remove gives way to Add a picture
 });
 
 // Colours: Auto follows the phone's light or dark mode. Light or Dark is kept in a cookie, so the page

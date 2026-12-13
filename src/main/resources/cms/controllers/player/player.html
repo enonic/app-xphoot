@@ -57,20 +57,20 @@
             </div>
             <!-- an optional photo for the big screen: the phone makes it a small square JPEG -->
             <div class="field photo-field">
-                <span id="photoLabel" class="label" data-th-text="${t.player.photo}">Photo (optional)</span>
-                <!-- the circle adds or changes the photo; beside it, Add a photo without one, Remove photo with one -->
+                <span id="photoLabel" class="label" data-th-text="${t.player.photo}">Profile picture (optional)</span>
+                <!-- the circle adds or changes the photo; beside it, Add a picture without one, Remove picture with one -->
                 <div class="photo-picker">
                     <button type="button" id="avatarFace" class="avatar avatar-preview" aria-describedby="photoLabel"
-                            aria-label="Add a photo" data-th-aria-label="${t.player.addPhoto}">
+                            aria-label="Add a picture" data-th-aria-label="${t.player.addPhoto}">
                         <img id="avatarPreview" alt="" width="192" height="192" hidden/>
                         <svg class="avatar-blank" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="9" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
                         <!-- a camera: the circle takes a photo -->
                         <svg class="photo-badge" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
                     </button>
                     <button type="button" id="avatarPick" class="secondary" aria-describedby="photoLabel"
-                            data-th-text="${t.player.addPhoto}">Add a photo</button>
+                            data-th-text="${t.player.addPhoto}">Add a picture</button>
                     <button type="button" id="avatarRemove" class="text-button" hidden
-                            data-th-text="${t.player.removePhoto}">Remove photo</button>
+                            data-th-text="${t.player.removePhoto}">Remove picture</button>
                     <input id="avatarInput" type="file" accept="image/*" tabindex="-1" aria-hidden="true" hidden/>
                 </div>
             </div>
