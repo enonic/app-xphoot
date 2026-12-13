@@ -26,13 +26,6 @@ After only two days of travel, the beast of css stood before them, the last obst
 * English and Norwegian
 * Christmas theme
 
-## Upcoming features
-
-* ~~Client keep-alive handling~~
-* ~~End question-timer when all connected players have answered~~
-* Quiz statistics
-* ~~Show score stats/changes on client on answer~~
-
 ## Music
 
 Songs in questions are picked from Apple Music or Deezer in Content Studio, and their 30 second preview is played.
