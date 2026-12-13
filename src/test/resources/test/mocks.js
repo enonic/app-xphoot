@@ -12,7 +12,7 @@ const drain = () => calls.splice(0, calls.length);
 
 const fixtures = {
     site: {_id: 's1', _path: '/xphoot', type: 'portal:site', displayName: 'xpHoot'},
-    siteConfig: {playerUrl: 'https://quiz.example.com/site'},
+    siteConfig: {},
     content: {
         i1: {_id: 'i1', type: 'media:image'},
         a1: {_id: 'a1', type: 'media:audio'},
@@ -41,6 +41,8 @@ const state = {
     portalSite: fixtures.site,
     portalSiteConfig: null,
     portalContent: null,
+    // the site's Base URL (the site's form in Content Studio); null when none is set
+    siteBaseUrl: 'https://quiz.example.com/site',
     projectExists: false,
     http: () => ({status: 500, body: ''})
 };
@@ -146,7 +148,12 @@ t.mock('/lib/xp/portal.js', {
         return url;
     },
     baseUrl: () => 'https://quiz.example.com/site/xphoot/',
-    pageUrl: ({path}) => path,
+    // a page by id: the site's address on the request (a virtual host would change it)
+    pageUrl: ({id, path, type}) => (id ? `${type === 'absolute' ? 'http://xp.local:8080' : ''}/site/xphoot/master/xphoot/` : path),
+    portalScope: (params) => {
+        record({portal: 'portalScope', params});
+        return {baseUrl: state.siteBaseUrl};
+    },
     attachmentUrl: ({id}) => `/att/${id}`,
     imageUrl: ({id, scale}) => `/img/${id}/${scale}`
 });

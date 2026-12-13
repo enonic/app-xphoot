@@ -39,7 +39,9 @@ To choose the Apple Music store the songs come from:
 - Click the pencil icon to edit the xpHoot App settings.
 - Enter the two-letter **Music country**, e.g. NO. Click Apply and then Save.
 
-The US store is used when it is empty. The same settings have the **Theme** (Standard or Christmas) the **Base public URL** used in the QR code, and the **Start PIN**: when it is set, the remote control asks for it to start a game. Ten wrong ones in a row stop new games for ten minutes.
+The US store is used when it is empty. The same settings have the **Theme** (Standard or Christmas) and the **Start PIN**: when it is set, the remote control asks for it to start a game. Ten wrong ones in a row stop new games for ten minutes.
+
+The QR codes and the links between the pages use the site's own **Base URL** (the site's form in Content Studio) when it is set, e.g. `https://quiz.example.com`. Without one they use the address the page was opened on, which follows virtual hosts.
 
 ## Building
 

@@ -1,8 +1,8 @@
 import type {Content, Request, Response} from '@enonic-types/core';
 import {get as getContent, getSite} from '/lib/xp/content';
+import {portalScope} from '/lib/xp/portal';
 import {run} from '/lib/xp/context';
 import {NO_CACHE} from '/lib/xphoot/http';
-import {getSiteConfigForContent} from '/lib/xphoot/site';
 import {language, phrases, type Phrases} from '/lib/xphoot/i18n';
 
 /** What Content Studio sends with the selected content. */
@@ -39,7 +39,7 @@ export const GET = (req: Request): Response => {
     }
     const published = !!inBranch('master', () => getContent({key: contentId}));
 
-    const url = `${siteUrl(contentId, repository, site._path)}/host?game=${encodeURIComponent(quiz._id)}`;
+    const url = `${siteUrl(repository, site)}/host?game=${encodeURIComponent(quiz._id)}`;
     return html([
         `<p>${escape(t.intro)}</p>`,
         `<p><a href="${escape(url)}" target="_blank" rel="noopener" style="font-weight: bold">${escape(t.open)}</a></p>`,
@@ -49,16 +49,16 @@ export const GET = (req: Request): Response => {
 };
 
 /**
- * The published site's address: the site's "Base public URL", or its address on this server, which
- * works where the admin is reached.
+ * The published site's address: its Base URL (the site's form in Content Studio), or else its address
+ * on this server, which works where the admin is reached.
  */
-const siteUrl = (contentId: string, repository: string, sitePath: string) => {
-    const configured = getSiteConfigForContent(contentId, repository, 'master')?.playerUrl;
+const siteUrl = (repository: string, site: Content) => {
+    const project = repository.substring(PROJECT_REPOSITORY.length);
+    const configured = portalScope({key: site._id, project, branch: 'master'}).baseUrl;
     if (configured) {
         return configured.replace(/\/+$/, '');
     }
-    const project = repository.substring(PROJECT_REPOSITORY.length);
-    return `/site/${encodeURIComponent(project)}/master${sitePath.split('/').map(encodeURIComponent).join('/')}`;
+    return `/site/${encodeURIComponent(project)}/master${site._path.split('/').map(encodeURIComponent).join('/')}`;
 };
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

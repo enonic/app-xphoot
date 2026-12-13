@@ -95,7 +95,7 @@ exports.testSongPreview = () => {
 
 exports.testSongSelector = () => {
     state.http = apple;
-    fixtures.siteConfig = {playerUrl: 'https://quiz.example.com/site', musicCountry: 'GB'};
+    fixtures.siteConfig = {musicCountry: 'GB'};
     const selector = require('/admin/extensions/music/music.js');
     const params = {contentId: 'g1', repository: 'com.enonic.cms.xphoot', branch: 'draft'};
     drain();
@@ -127,7 +127,7 @@ exports.testSongSelector = () => {
     res = selector.GET({params: {...params, query: 'x'}});
     ok(res.body.count === 0, 'store down: no search results', res.body);
     state.http = apple;
-    fixtures.siteConfig = {playerUrl: 'https://quiz.example.com/site'};
+    fixtures.siteConfig = {};
     drain();
 };
 

@@ -14,12 +14,6 @@ form:
         label: "Christmas"
     default: "standard"
   - type: "TextLine"
-    name: "playerUrl"
-    label: "Base public URL"
-    occurrences:
-      min: 0
-      max: 1
-  - type: "TextLine"
     name: "musicCountry"
     label: "Music country"
     helpText: "Two-letter country code of the Apple Music store that songs in questions come from, e.g. NO. US when empty."

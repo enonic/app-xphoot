@@ -14,7 +14,20 @@ exports.testHostPage = () => {
     ok(config.screen === '' && !('games' in config), 'and asks for the screen code of the game to show', config);
     ok(model.joinUrl === 'quiz.example.com/site', 'host join url without protocol', model.joinUrl);
     ok(model.assets.js === '/_/asset/fp/js/xphoot-host.js', 'host assets via lib-asset', model.assets);
-    ok(model.remoteUrl === 'https://quiz.example.com/site/host', 'the host page links to the remote control', model.remoteUrl);
+    ok(model.remoteUrl === 'https://quiz.example.com/site/host', 'the host page links to the remote control, on the site\'s Base URL', model.remoteUrl);
+    ok(drain().some((c) => c.portal === 'portalScope' && c.params.key === 's1'), 'the Base URL of this site');
+
+    // without a Base URL: the site's address on the request, with the site's own path
+    state.siteBaseUrl = null;
+    try {
+        const local = JSON.parse(require('/cms/controllers/host/host.js').GET({}).body).model;
+        ok(local.remoteUrl === 'http://xp.local:8080/site/xphoot/master/xphoot/host' && local.joinUrl === 'xp.local:8080/site/xphoot/master/xphoot',
+            'without a Base URL, links are on the address of the request', local);
+        const qr = require('/apis/qrcode/qrcode.js').GET({params: {pin: '12345'}});
+        ok(qr.body.startsWith('QR[http://xp.local:8080/site/xphoot/master/xphoot/player?pin=12345'), 'and so is the QR code', qr.body);
+    } finally {
+        state.siteBaseUrl = 'https://quiz.example.com/site';
+    }
     drain();
 };
 
@@ -242,15 +255,16 @@ exports.testHostLinkPanel = () => {
     ok(res.contentType === 'text/html' && res.body.includes('href="https://quiz.example.com/site/host?game=g1"')
         && res.body.includes('Host this quiz'), 'a quiz gets the link that hosts it, on the public site address', res.body);
     ok(!res.body.includes('Publish the quiz first'), 'a published quiz needs nothing more', res.body);
+    ok(drain().some((c) => c.portal === 'portalScope' && c.params.key === 's1' && c.params.project === 'xphoot' && c.params.branch === 'master'),
+        'the Base URL of the published site');
 
-    const saved = fixtures.siteConfig;
-    fixtures.siteConfig = {};
+    state.siteBaseUrl = null;
     try {
         const local = panel({contentId: 'g1', repository: 'com.enonic.cms.xphoot'}, {'Accept-Language': 'nb'});
         ok(local.body.includes('href="/site/xphoot/master/xphoot/host?game=g1"') && local.body.includes('Start denne quizen'),
-            'without a public address, the link is on this server; in Norwegian', local.body);
+            'without a Base URL, the link is on this server; in Norwegian', local.body);
     } finally {
-        fixtures.siteConfig = saved;
+        state.siteBaseUrl = 'https://quiz.example.com/site';
     }
 
     for (const params of [{contentId: 'notagame', repository: 'com.enonic.cms.xphoot'}, {}, {contentId: 'g1', repository: 'system-repo'}]) {

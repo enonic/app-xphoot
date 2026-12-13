@@ -1,12 +1,14 @@
-import {apiUrl as portalApiUrl, baseUrl, type ApiUrlParams} from '/lib/xp/portal';
-import {getSiteConfig} from '/lib/xphoot/site';
+import {apiUrl as portalApiUrl, getSite, pageUrl, portalScope, type ApiUrlParams} from '/lib/xp/portal';
 
 /**
- * Absolute URL of the site's public front page. Uses the "Base public URL" from the
- * site config when set, so links work behind proxies and on other hostnames.
+ * Absolute URL of the site's front page, without a trailing slash: the pages the site maps (/player,
+ * /host, /screen) are below it. It is the site's Base URL (the site's form in Content Studio) when one
+ * is set, so the QR codes and links point at the public address whatever address a page was opened
+ * on. Else it is the address of the request, which follows virtual hosts.
  */
 const getSiteUrl = () => {
-    const url = getSiteConfig()?.playerUrl || baseUrl({type: 'absolute'});
+    const site = getSite()!;
+    const url = portalScope({key: site._id}).baseUrl || pageUrl({id: site._id, type: 'absolute'});
     return url.replace(/\/+$/, '');
 };
 
