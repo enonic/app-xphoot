@@ -1,7 +1,12 @@
-// The remote control, on the host's phone: big buttons, readable from arm's length
+// The remote control, on the host's phone: big buttons, readable from arm's length.
+// Dark, like a control desk, so the host never mistakes it for a player's phone.
 
 @import "_palette";
 @import "_fields";
+
+@desk: #14202e;        // the background: a dark xpHoot blue
+@desk-card: #1f3247;   // the cards and the list on it
+@desk-line: rgba(255, 255, 255, 0.18);
 
 *, *::before, *::after {
     box-sizing: border-box;
@@ -20,8 +25,8 @@ body.remoteview {
     margin: 0;
     min-height: 100vh;
     min-height: 100dvh;
-    background: @brand;
-    color: @ink;
+    background: @desk;
+    color: @paper;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, Geneva, Verdana, sans-serif;
     font-size: 1.125rem;
     line-height: 1.4;
@@ -76,8 +81,9 @@ header {
 
 .status {
     padding: 0.75rem 1rem;
+    border-left: 0.4rem solid @brand;
     border-radius: 0.75rem;
-    background: @paper;
+    background: @desk-card; // a card, not a button
     font-size: 1.25rem;
     font-weight: 600;
 }
@@ -101,7 +107,8 @@ form .field[hidden] {
 .card {
     padding: 1rem;
     border-radius: 0.75rem;
-    background: rgba(255, 255, 255, 0.35);
+    background: @desk-card;
+    box-shadow: inset 0 0 0 1px @desk-line;
 }
 
 .hint {
@@ -179,6 +186,12 @@ input {
     .text-field();
 }
 
+// the fields' dark focus ring would not show on the desk
+input:focus-visible,
+select:focus-visible {
+    outline-color: @white;
+}
+
 .message:empty,
 .connection:empty {
     display: none;
@@ -195,8 +208,9 @@ input {
 .connection {
     margin: 0;
     padding: 0.5rem 1rem;
-    background: @ink;
-    color: @white;
+    background: @brand;
+    color: @ink;
+    font-weight: 600;
     text-align: center;
 }
 
@@ -205,8 +219,8 @@ button {
     padding: 0.5rem 1rem;
     border: 0;
     border-radius: 0.75rem;
-    background: @ink;
-    color: @white;
+    background: @brand;
+    color: @ink;
     font: inherit;
     font-weight: 600;
     cursor: pointer;
@@ -231,13 +245,12 @@ button {
 .primary {
     background: @paper;
     color: @ink;
-    box-shadow: inset 0 0 0 3px @ink;
 }
 
 // not a game control: below them, and quieter until the game is over
 .leave:not(.primary) {
     background: transparent;
-    color: @ink;
+    color: @paper;
     text-decoration: underline;
 }
 
@@ -266,7 +279,7 @@ button {
         align-items: center;
         gap: 0.5rem;
         padding: 0.25rem 0;
-        border-bottom: 1px solid rgba(0, 0, 0, 0.15);
+        border-bottom: 1px solid @desk-line;
 
         span {
             flex: 1;
@@ -295,8 +308,8 @@ button {
     min-height: 2.75rem;
     padding: 0;
     border-radius: 50%;
-    background: rgba(0, 0, 0, 0.15);
-    color: @ink;
+    background: @desk-line;
+    color: @paper;
     font-size: 1.25rem;
 }
 
