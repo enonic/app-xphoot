@@ -36,13 +36,19 @@ test('a big screen shows a game from the lobby to the final scoreboard', async (
         .map((digit) => [...digit.children].filter((s) => s.classList.contains('lit')).length + '/' + digit.children.length));
     expect(await segments('.answerCountValue')).toEqual(['0/7', '5/7']);
     expect(await screen.locator('.answerCountValue .segments')).toHaveAttribute('aria-hidden', 'true');
+    // the seconds run down the grace period, in the same digits, and do not drop to a plain 0
+    await expect(screen.locator('#countdown .countdownValue')).toHaveText('2');
+    expect(await segments('#countdown .countdownValue')).toEqual(['0/7', '5/7']);
 
     // everyone answered: a 2 s grace period to change answers, then the screen tells the server the time is up
     const ticks = async () => (await server.sent()).filter((m) => m.action === 'tick');
     await screen.clock.runFor(1900);
     expect(await ticks()).toEqual([]);
+    await expect(screen.locator('#countdown .countdownValue')).toHaveText('1');
     await screen.clock.runFor(200);
     expect(await ticks()).toEqual([{action: 'tick', pin: PIN, step: 2}]);
+    await expect(screen.locator('#countdown .countdownValue')).toHaveText('0');
+    expect(await segments('#countdown .countdownValue'), 'zero in the clock digits').toEqual(['0/7', '6/7']);
     quiz.wait(2000);
     await quiz.next();
     const bars = screen.locator('#answerChart li');

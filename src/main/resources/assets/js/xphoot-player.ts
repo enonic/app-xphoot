@@ -536,12 +536,12 @@ function handleQuestionEnded({correctAnswer, number = null, results}: QuestEnd) 
             : format(t.player.timeUp, describeAnswer(correctAnswer));
     }
     $('.result-detail', panel).textContent = detail;
-    showStanding(panel, ownResult(results), results ? Object.keys(results).length : 0, results);
+    showStanding(panel, ownResult(results), results ? Object.keys(results).length : 0, results, count(number));
     showPanel(panel);
 }
 
 /** Points for the question and the place so far, as the host scored them. */
-function showStanding(panel: HTMLElement, result: Result | undefined, players: number, results?: Record<string, Result>) {
+function showStanding(panel: HTMLElement, result: Result | undefined, players: number, results?: Record<string, Result>, asked = 0) {
     const points = $('.result-points', panel);
     const place = $('.result-place', panel);
     if (!result) {
@@ -570,6 +570,9 @@ function showStanding(panel: HTMLElement, result: Result | undefined, players: n
     }
     if (count(result.streak) >= 2) {
         stats.push({text: format(t.player.streak, count(result.streak))});
+    } else if (asked > 1) {
+        // also for a player alone in the game, who has no place or rival to hear about
+        stats.push({text: format(t.player.rightOf, count(result.right), asked)});
     }
     showStats($('.result-stats', panel), stats);
     showBoard($('.mini-board', panel), standingsOf(results));

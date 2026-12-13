@@ -279,10 +279,10 @@ function showNews(state: ScreenState, before: ScreenState | null) {
     } else if (state.phase === 'question') {
         showAnswerCount(state.answered);
         if (state.closing && !before?.closing) {
-            // everyone has answered: a short grace period, so the last one can still change it
-            progressBar.complete();
-            countdown.stop();
-        } else if (!state.closing && state.paused !== before?.paused) {
+            // everyone has answered: a short grace period, so the last one can still change it; the bar and
+            // the seconds run down to its end, as on the phones
+            showClock(state);
+        } else if (state.paused !== before?.paused) {
             countdown.start(state.remaining ?? 0, state.paused);
         }
     }
@@ -473,14 +473,18 @@ function displayQuestion(state: ScreenState) {
 
     displayAnswerGrid(question);
     showAnswerCount(state.answered);
-    const duration = state.questionTime || state.duration || 0;
+    showClock(state);
+}
+
+/** The bar and the seconds left of the question: to the question's deadline, the shorter one once everyone has answered. */
+function showClock(state: ScreenState) {
+    const duration = state.duration || state.questionTime || 0;
     const remaining = state.remaining ?? 0;
-    progressBar.start(duration, state.closing ? duration : duration - remaining);
-    if (state.closing) {
-        countdown.stop();
-    } else {
-        countdown.start(remaining, state.paused);
+    progressBar.start(duration, duration - remaining);
+    if (state.paused) {
+        progressBar.pause();
     }
+    countdown.start(remaining, state.paused);
 }
 
 function displayAnswerGrid(question: Question) {
@@ -1067,7 +1071,7 @@ function createCountdown(element: HTMLElement) {
         /** Everyone answered or time is up: stops at zero. */
         stop() {
             clearInterval(intervalId);
-            value.textContent = '0';
+            showDigits(value, 0);
             element.classList.remove('ending');
         }
     };
@@ -1092,9 +1096,6 @@ function createProgressBar(container: HTMLElement, ring: Element) {
                 ring.animate([{strokeDashoffset: 0}, {strokeDashoffset: 100}], {duration, easing: 'linear', fill: 'forwards'})
             ];
             animations.forEach((a) => a.currentTime = Math.max(0, elapsed));
-        },
-        complete() {
-            animations.forEach((a) => a.finish());
         },
         pause() {
             animations.forEach((a) => a.pause());

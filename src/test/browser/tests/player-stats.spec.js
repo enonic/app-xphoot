@@ -45,7 +45,7 @@ test('after each question and at the end, the phone shows how its player is doin
         {points: 0, total: 1550, place: 2, previousPlace: 1, right: 2, streak: 0, bestStreak: 2, ahead: {nick: 'bob', gap: 50}, behind: null},
         {points: 200, total: 1600, place: 1, previousPlace: 2, right: 3, streak: 3, bestStreak: 3, ahead: null, behind: {nick: 'alice', gap: 50}}));
     await expect(player.locator('#wrongAnswerPanel .result-place')).toHaveText('2nd place, 1550 points');
-    await expect(stats('wrongAnswerPanel')).toHaveText(['Down 1 place', '50 points behind bob']);
+    await expect(stats('wrongAnswerPanel')).toHaveText(['Down 1 place', '50 points behind bob', '2 of 3 right']);
     await expect(stats('wrongAnswerPanel').first()).toHaveClass('down');
 
     // the end: over the whole game
@@ -80,6 +80,27 @@ test('the winner sees the margin; odd stats from the server are left out', async
     }});
     await expect(player.locator('#playerPos')).toHaveText('You won!');
     await expect(player.locator('#finalStats li')).toHaveText(['1 of 1 right', 'Won by 500 points']);
+    expect(player.errors).toEqual([]);
+});
+
+test('a player alone in the game hears how many they have right', async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 390, height: 760}});
+    const player = await openPage(context, '/player.html');
+    const server = game(player);
+    await player.fill('#pin', '12345');
+    await player.fill('#nick', 'alice');
+    await player.press('#nick', 'Enter');
+    await server.receive({action: 'joinAck', pin: '12345', nick: 'alice', sessionId: 's1'});
+    for (const [number, pick, right] of [[1, 'Blue', 0], [2, 'Red', 1]]) {
+        await server.receive({action: 'questBegin', number, question: QUESTION, time: 20000});
+        await player.click(`#answer${pick}`);
+        await server.receive({action: 'questEnd', number, correctAnswer: 'red', results: {
+            alice: {points: right * 900, total: right * 900, place: 1, previousPlace: number > 1 ? 1 : null, right, streak: right, bestStreak: right, ahead: null, behind: null}
+        }});
+    }
+    await expect(player.locator('#correctAnswerPanel .result-points')).toHaveText('+900 points');
+    await expect(player.locator('#correctAnswerPanel .result-stats li')).toHaveText(['1 of 2 right']);
+    await expect(player.locator('#correctAnswerPanel .mini-board li'), 'no board for one').toHaveCount(0);
     expect(player.errors).toEqual([]);
 });
 
