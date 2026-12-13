@@ -215,6 +215,10 @@ exports.testPlaying = () => {
     ok(end?.action === 'questEnd' && end.number === 1 && end.correctAnswer === 'red', 'time up: the players learn the answer', out);
     ok(end.results.alice.points > 500 && end.results.alice.place === 1 && end.results.bob.points === 0 && end.results.bob.place === 2,
         'and how they did', end.results);
+    ok(end.results.alice.right === 1 && end.results.alice.streak === 1 && end.results.alice.bestStreak === 1 && end.results.bob.right === 0
+        && end.results.alice.previousPlace === null, 'their right answers and streaks; no place before the first question', end.results);
+    ok(end.results.alice.ahead === null && end.results.alice.behind?.nick === 'bob' && end.results.alice.behind.gap === end.results.alice.total
+        && end.results.bob.ahead?.nick === 'alice' && end.results.bob.behind === null, 'and the nearest player on either side, with the points between', end.results);
     screen = screens(out, pin)[0];
     ok(screen?.phase === 'answers' && screen.question.answer === 'red' && screen.counts.red === 1 && screen.counts.blue === 1,
         'the big screens show the right answer and how many picked each', screen);
@@ -242,6 +246,8 @@ exports.testPlaying = () => {
     out = msg('g-remote', {action: 'remote', pin, command: 'next'});
     const quizEnd = grouped(out, pin)[0];
     ok(quizEnd?.action === 'quizEnd' && quizEnd.scores.alice > 1000 && quizEnd.scores.bob === 0, 'after the last question, the players get the final scores', out);
+    ok(quizEnd.questions === 2 && quizEnd.results.alice.right === 2 && quizEnd.results.alice.bestStreak === 2 && quizEnd.results.alice.previousPlace === 1,
+        'and how they did over the game', quizEnd);
     ok(screens(out, pin)[0]?.phase === 'points', 'while the big screens show its points', out);
     const create = out.find((e) => e.content === 'create');
     ok(create?.params.parentPath === '/xphoot/results' && create.params.contentType === 'com.enonic.app.xphoot:gameResult',

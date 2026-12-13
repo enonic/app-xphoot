@@ -25,7 +25,10 @@ After only two days of travel, the beast of css stood before them, the last obst
   as they type it, in the same colour. The lobby shows every
   nickname whole, bigger the fewer players there are.
 * Players can change their answer while the question is open; a bar on their phone shows the time left. After
-  each question their phone shows the points they got and their place so far.
+  each question their phone shows how it goes for them, while the big screen shows the leaders: the points
+  they got, their place and how it moved, how far they are behind the next player (or ahead, when leading),
+  and how many right in a row. At the end: their place and score, how many they got right, their best streak,
+  and the margin of their win or to the next place up.
 * A question's image gets most of the big screen: the answers take a third of it instead of half, and a
   wide image the whole width, under the countdown and the answer count.
 * The big screen shows how many picked each answer, then the scoreboard: first the points each player gained

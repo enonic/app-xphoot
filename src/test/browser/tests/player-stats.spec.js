@@ -1,0 +1,84 @@
+// The phone shows how the game goes for its player, not for the leaders: how the place moved, the nearest
+// rival, a streak, and at the end the right answers, the best streak and the margin.
+const {test, expect} = require('@playwright/test');
+const {openPage, game, expectAccessible} = require('../helpers');
+
+const QUESTION = {question: 'Q', red: 'A', blue: 'B'};
+
+/** One player's result as the server sends it, with the other's to make up the standings. */
+const result = (alice, bob) => ({alice, bob});
+
+test('after each question and at the end, the phone shows how its player is doing', async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 390, height: 760}});
+    const player = await openPage(context, '/player.html');
+    const server = game(player);
+    await player.fill('#pin', '12345');
+    await player.fill('#nick', 'alice');
+    await player.press('#nick', 'Enter');
+    await server.receive({action: 'joinAck', pin: '12345', nick: 'alice', sessionId: 's1'});
+
+    const play = async (number, pick, correctAnswer, results) => {
+        await server.receive({action: 'questBegin', number, question: QUESTION, time: 20000});
+        await player.click(`#answer${pick}`);
+        await server.receive({action: 'questEnd', number, correctAnswer, results});
+    };
+    const stats = (panel) => player.locator(`#${panel} .result-stats li`);
+
+    // behind after the first question: how far
+    await play(1, 'Red', 'red', result(
+        {points: 600, total: 600, place: 2, previousPlace: null, right: 1, streak: 1, bestStreak: 1, ahead: {nick: 'bob', gap: 200}, behind: null},
+        {points: 800, total: 800, place: 1, previousPlace: null, right: 1, streak: 1, bestStreak: 1, ahead: null, behind: {nick: 'alice', gap: 200}}));
+    await expect(player.locator('#correctAnswerPanel .result-place')).toHaveText('2nd place, 600 points');
+    await expect(stats('correctAnswerPanel')).toHaveText(['200 points behind bob']);
+
+    // into the lead, two right in a row
+    await play(2, 'Red', 'red', result(
+        {points: 950, total: 1550, place: 1, previousPlace: 2, right: 2, streak: 2, bestStreak: 2, ahead: null, behind: {nick: 'bob', gap: 150}},
+        {points: 600, total: 1400, place: 2, previousPlace: 1, right: 2, streak: 2, bestStreak: 2, ahead: {nick: 'alice', gap: 150}, behind: null}));
+    await expect(player.locator('#correctAnswerPanel .result-place')).toHaveText('You took the lead!');
+    await expect(stats('correctAnswerPanel')).toHaveText(['150 points ahead of bob', '2 right in a row']);
+    await player.screenshot({path: test.info().outputPath('phone-took-lead.png')});
+    await expectAccessible(player, 'a result with stats');
+
+    // wrong: down again, the streak gone
+    await play(3, 'Blue', 'red', result(
+        {points: 0, total: 1550, place: 2, previousPlace: 1, right: 2, streak: 0, bestStreak: 2, ahead: {nick: 'bob', gap: 50}, behind: null},
+        {points: 200, total: 1600, place: 1, previousPlace: 2, right: 3, streak: 3, bestStreak: 3, ahead: null, behind: {nick: 'alice', gap: 50}}));
+    await expect(player.locator('#wrongAnswerPanel .result-place')).toHaveText('2nd place, 1550 points');
+    await expect(stats('wrongAnswerPanel')).toHaveText(['Down 1 place', '50 points behind bob']);
+    await expect(stats('wrongAnswerPanel').first()).toHaveClass('down');
+
+    // the end: over the whole game
+    await server.receive({action: 'quizEnd', pin: '12345', scores: {alice: 1550, bob: 1600}, questions: 3, results: result(
+        {points: 0, total: 1550, place: 2, previousPlace: 1, right: 2, streak: 0, bestStreak: 2, ahead: {nick: 'bob', gap: 50}, behind: null},
+        {points: 200, total: 1600, place: 1, previousPlace: 2, right: 3, streak: 3, bestStreak: 3, ahead: null, behind: {nick: 'alice', gap: 50}})});
+    await expect(player.locator('#playerPos')).toHaveText('2nd place of 2');
+    await expect(player.locator('#finalStats li')).toHaveText(['2 of 3 right', 'Best streak: 2 in a row', '50 points from 1st place']);
+    await player.screenshot({path: test.info().outputPath('phone-final.png')});
+    await expectAccessible(player, 'the end with stats');
+    expect(player.errors).toEqual([]);
+});
+
+test('the winner sees the margin; odd stats from the server are left out', async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 390, height: 760}});
+    const player = await openPage(context, '/player.html');
+    const server = game(player);
+    await player.fill('#pin', '12345');
+    await player.fill('#nick', 'alice');
+    await player.press('#nick', 'Enter');
+    await server.receive({action: 'joinAck', pin: '12345', nick: 'alice', sessionId: 's1'});
+    await server.receive({action: 'questBegin', number: 1, question: QUESTION, time: 20000});
+    await player.click('#answerRed');
+    await server.receive({action: 'questEnd', number: 1, correctAnswer: 'red', results: {
+        alice: {points: 900, total: 900, place: 1, previousPlace: 'first', streak: -3, ahead: null, behind: {nick: '<b>x</b>', gap: 'lots'}}
+    }});
+    await expect(player.locator('#correctAnswerPanel .result-points')).toHaveText('+900 points');
+    await expect(player.locator('#correctAnswerPanel .result-stats li'), 'nothing made of bad values').toHaveCount(0);
+
+    await server.receive({action: 'quizEnd', pin: '12345', scores: {alice: 900, bob: 400}, questions: 1, results: {
+        alice: {points: 900, total: 900, place: 1, previousPlace: null, right: 1, streak: 1, bestStreak: 1, ahead: null, behind: {nick: 'bob', gap: 500}}
+    }});
+    await expect(player.locator('#playerPos')).toHaveText('You won!');
+    await expect(player.locator('#finalStats li')).toHaveText(['1 of 1 right', 'Won by 500 points']);
+    expect(player.errors).toEqual([]);
+});

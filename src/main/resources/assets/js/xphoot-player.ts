@@ -41,6 +41,16 @@ interface PlayerPhrases {
         noPoints: string;
         lead: string;
         placeSoFar: string;
+        tookLead: string;
+        up: PluralPhrases;
+        down: PluralPhrases;
+        behind: string;
+        ahead: string;
+        streak: string;
+        rightOf: string;
+        bestStreak: string;
+        wonBy: string;
+        fromPlace: string;
         won: string;
         placeOf: string;
         score: PluralPhrases;
@@ -54,6 +64,19 @@ interface Result {
     points: number;
     total: number;
     place: number;
+    /** The place before the question; null after the first. */
+    previousPlace?: number | null;
+    /** Right answers so far, in a row now, and most in a row. */
+    right?: number;
+    streak?: number;
+    bestStreak?: number;
+    /** The nearest players with more and with fewer points. */
+    ahead?: Neighbour | null;
+    behind?: Neighbour | null;
+}
+interface Neighbour {
+    nick: string;
+    gap: number;
 }
 
 // Messages from the game server, most of them passed on from the host. They are untrusted: typed as
@@ -93,7 +116,7 @@ interface PlayerMessages {
     deadline: Deadline;
     resume: PauseOrResume;
     removed: unknown;
-    quizEnd: {scores?: Record<string, number>};
+    quizEnd: {scores?: Record<string, number>; results?: Record<string, Result>; questions?: number};
 }
 
 /** What the player keeps in the session storage, to rejoin after the page reloads. */
@@ -177,7 +200,7 @@ const socket = createSocket<PlayerMessages>(data.wsUrl, {
         deadline: handleDeadline,
         resume: handleResume,
         removed: handleRemoved,
-        quizEnd: (msg) => handleQuizEnd(msg.scores)
+        quizEnd: (msg) => handleQuizEnd(msg.scores, ownResult(msg.results), msg.questions)
     }
 });
 
@@ -512,7 +535,7 @@ function handleQuestionEnded({correctAnswer, number = null, results}: QuestEnd) 
             : format(t.player.timeUp, describeAnswer(correctAnswer));
     }
     $('.result-detail', panel).textContent = detail;
-    showStanding(panel, results && Object.hasOwn(results, playerNick!) ? results[playerNick!] : undefined, results ? Object.keys(results).length : 0);
+    showStanding(panel, ownResult(results), results ? Object.keys(results).length : 0);
     showPanel(panel);
 }
 
@@ -526,12 +549,61 @@ function showStanding(panel: HTMLElement, result: Result | undefined, players: n
         return;
     }
     points.textContent = result.points > 0 ? format(t.player.points, result.points) : t.player.noPoints;
+    const before = count(result.previousPlace);
+    const tookLead = result.place === 1 && before > 1;
     place.textContent = result.place === 1
-        ? (players > 1 ? t.player.lead : '')
+        ? (players > 1 ? (tookLead ? t.player.tookLead : t.player.lead) : '')
         : format(t.player.placeSoFar, placeOrdinal(result.place), result.total);
+
+    // about the player, not the leaders: how the place moved, the nearest rival, a streak
+    const stats: Stat[] = [];
+    if (before > 0 && before !== result.place && !tookLead) {
+        const up = result.place < before;
+        stats.push({text: plural(lang, up ? t.player.up : t.player.down, Math.abs(before - result.place)), className: up ? 'up' : 'down'});
+    }
+    const rival = result.place === 1 ? neighbour(result.behind) : neighbour(result.ahead);
+    if (rival) {
+        stats.push({text: format(result.place === 1 ? t.player.ahead : t.player.behind, plural(lang, t.player.score, rival.gap), rival.nick)});
+    }
+    if (count(result.streak) >= 2) {
+        stats.push({text: format(t.player.streak, count(result.streak))});
+    }
+    showStats($('.result-stats', panel), stats);
 }
 
-function handleQuizEnd(scores: Record<string, number> = {}) {
+interface Stat {
+    text: string;
+    className?: string;
+}
+
+function showStats(list: HTMLElement, stats: Stat[]) {
+    list.replaceChildren(...stats.map(({text, className}) => {
+        const item = document.createElement('li');
+        item.textContent = text;
+        if (className) {
+            item.className = className;
+        }
+        return item;
+    }));
+}
+
+/** This player's result, from the results the server sent: untrusted, as all messages. */
+function ownResult(results: Record<string, Result> | undefined): Result | undefined {
+    const result = results && playerNick && Object.hasOwn(results, playerNick) ? results[playerNick] : undefined;
+    return result && typeof result === 'object' && Number.isFinite(result.points) && Number.isFinite(result.total) && Number.isFinite(result.place)
+        ? result : undefined;
+}
+
+/** A count from a message: a whole number of at least 0, else 0. */
+function count(value: unknown) {
+    return Number.isInteger(value) && (value as number) > 0 ? value as number : 0;
+}
+
+function neighbour(value: Neighbour | null | undefined) {
+    return value && typeof value.nick === 'string' && value.nick && count(value.gap) > 0 ? value : null;
+}
+
+function handleQuizEnd(scores: Record<string, number> = {}, result?: Result, questions?: number) {
     socket.keepAlive(false);
     const ranking = Object.entries(scores).sort(([, a], [, b]) => b - a);
     const index = ranking.findIndex(([nick]) => nick === playerNick);
@@ -541,6 +613,7 @@ function handleQuizEnd(scores: Record<string, number> = {}) {
 
     $('#playerPos').textContent = placeText(place, ranking.length);
     $('#playerScore').textContent = plural(lang, t.player.score, score);
+    showStats($('#finalStats'), finalStats(place, scores, result, questions));
     showOwnAvatar(); // while the nick is still known: the initial, if no photo
     clearSession();
     showPanel($('#quizEndPanel'));
@@ -704,6 +777,30 @@ function setStatus(text: string, detail = '') {
 function describeAnswer(color: Color) {
     const text = currentQuestion?.[color];
     return text ? `${t.shape[color]}: ${text}` : t.shape[color];
+}
+
+/** How the game went for the player: right answers, the best streak, and the margin to the nearest rival. */
+function finalStats(place: number, scores: Record<string, number>, result: Result | undefined, questions: unknown): Stat[] {
+    if (!result || place === 0) {
+        return [];
+    }
+    const stats: Stat[] = [];
+    if (count(questions) > 0) {
+        stats.push({text: format(t.player.rightOf, Math.min(count(result.right), count(questions)), count(questions))});
+    }
+    if (count(result.bestStreak) >= 2) {
+        stats.push({text: format(t.player.bestStreak, count(result.bestStreak))});
+    }
+    const behind = neighbour(result.behind);
+    const ahead = neighbour(result.ahead);
+    if (place === 1 && behind) {
+        stats.push({text: format(t.player.wonBy, plural(lang, t.player.score, behind.gap))});
+    } else if (place > 1 && ahead) {
+        // the place of the one just ahead: equal scores share a place
+        const theirs = Object.values(scores).filter((score) => score > scores[ahead.nick]).length + 1;
+        stats.push({text: format(t.player.fromPlace, plural(lang, t.player.score, ahead.gap), placeOrdinal(theirs))});
+    }
+    return stats;
 }
 
 function placeText(place: number, players: number) {

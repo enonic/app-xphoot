@@ -673,6 +673,44 @@ button {
     display: none;
 }
 
+/* the player's own stats: how the place moved, the nearest rival, a streak */
+.result-stats {
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: clamp(1rem, 4.4vw, 1.25rem);
+    line-height: 1.3;
+}
+
+.result-stats:empty {
+    display: none;
+}
+
+.result-stats li {
+    padding: 0.2em 0.75em;
+    border-radius: 999px;
+    // an outline in the text's own colour: white on the answer colours, dark on the end screen; no fill to read through
+    box-shadow: inset 0 0 0 1.5px ~"color-mix(in srgb, currentColor 55%, transparent)";
+}
+
+// the place moved: an arrow, which the text says in words
+.result-stats .up::before,
+.result-stats .down::before {
+    margin-right: 0.35em;
+}
+
+.result-stats .up::before {
+    content: "▲" / "";
+}
+
+.result-stats .down::before {
+    content: "▼" / "";
+}
+
 /* the host paused the question */
 .answer-grid.paused .answer {
     opacity: 0.5;

@@ -41,11 +41,33 @@ export interface Answer {
     timeUsed: number;
 }
 
-/** How a player did on a question, for their phone. */
+/** The nearest player above or below in the standings, and the points between them. */
+export interface Neighbour {
+    nick: string;
+    gap: number;
+}
+
+/** How a player did on a question, and in the game so far, for their phone. */
 export interface QuestionResult {
     points: number;
     total: number;
     place: number;
+    // before the question; null after the first
+    previousPlace: number | null;
+    // right answers so far, in a row now, and most in a row
+    right: number;
+    streak: number;
+    bestStreak: number;
+    // the nearest players with more and with fewer points; null when there is none
+    ahead: Neighbour | null;
+    behind: Neighbour | null;
+}
+
+/** A player's right answers so far. */
+export interface PlayerRecord {
+    right: number;
+    streak: number;
+    bestStreak: number;
 }
 
 /** Scores, by nick. */
@@ -84,6 +106,8 @@ export interface Game {
     // for the last question
     points: Scores;
     results: Record<string, QuestionResult> | null;
+    // right answers by nick; missing in games from before it was kept
+    records?: Record<string, PlayerRecord>;
     // the last question is over: the results are saved, and the game stays only a while for players who reconnect
     ended: boolean;
     // the host turned the big screens' sound off
@@ -122,6 +146,7 @@ export const newGame = (fields: Pick<Game, 'gameId' | 'name' | 'questions' | 'ho
     previous: {},
     points: {},
     results: null,
+    records: {},
     ended: false,
     muted: false
 });
@@ -200,14 +225,47 @@ const closeQuestion = (game: Game, now: number): Game => {
         return [nick, given && given.answer === correct ? score(given.timeUsed, game.questionTime) : 0];
     }));
     const totals = Object.fromEntries(game.nicks.map((nick) => [nick, own(game.totals, nick) + points[nick]]));
-    // equal totals share a place
-    const results = Object.fromEntries(game.nicks.map((nick) => [nick, {
+    const before = Object.fromEntries(game.nicks.map((nick) => [nick, own(game.totals, nick)]));
+    const records = Object.fromEntries(game.nicks.map((nick) => {
+        const record = game.records && Object.hasOwn(game.records, nick) ? game.records[nick] : {right: 0, streak: 0, bestStreak: 0};
+        const given = Object.hasOwn(game.answers, nick) ? game.answers[nick] : null;
+        const right = !!given && given.answer === correct;
+        const streak = right ? record.streak + 1 : 0;
+        return [nick, {right: record.right + (right ? 1 : 0), streak, bestStreak: Math.max(record.bestStreak, streak)}];
+    }));
+    const results: Record<string, QuestionResult> = Object.fromEntries(game.nicks.map((nick) => [nick, {
         points: points[nick],
         total: totals[nick],
-        place: game.nicks.filter((other) => totals[other] > totals[nick]).length + 1
+        place: placeIn(totals, nick),
+        previousPlace: game.number > 1 ? placeIn(before, nick) : null,
+        ...records[nick],
+        ...neighbours(totals, nick)
     }]));
-    return {...moveTo(game, 'answers', ANSWERS_TIME, now), closing: false, previous: game.totals, totals, points, results};
+    return {...moveTo(game, 'answers', ANSWERS_TIME, now), closing: false, previous: game.totals, totals, points, results, records};
 };
+
+/** A player's place by the scores: equal scores share a place. */
+const placeIn = (scores: Scores, nick: string) => Object.values(scores).filter((other) => other > scores[nick]).length + 1;
+
+/** The nearest players with more and with fewer points than a player, and how many. */
+const neighbours = (scores: Scores, nick: string) => {
+    const mine = scores[nick];
+    let ahead: Neighbour | null = null;
+    let behind: Neighbour | null = null;
+    for (const [other, score] of Object.entries(scores)) {
+        if (score > mine && (!ahead || score - mine < ahead.gap)) {
+            ahead = {nick: other, gap: score - mine};
+        } else if (score < mine && (!behind || mine - score < behind.gap)) {
+            behind = {nick: other, gap: mine - score};
+        }
+    }
+    return {ahead, behind};
+};
+
+/** The final scores, and how each player did over the game, for their phone. */
+const quizEnd = (game: Game, pin: string) => ({
+    action: 'quizEnd', pin, scores: game.totals, results: game.results ?? undefined, questions: game.questions.length
+});
 
 /** Whether there are questions after the current one. */
 export const moreQuestions = (game: Game) => game.number < game.questions.length;
@@ -342,7 +400,7 @@ export const remoteState = (game: Game, now: number) => {
 export const catchUp = (game: Game, pin: string, reconnect: boolean, now: number): object[] => {
     const {step} = game;
     if (game.ended) {
-        return [{action: 'quizEnd', pin, scores: game.totals}];
+        return [quizEnd(game, pin)];
     }
     if (step.phase === 'question') {
         // the question's time as it is now: shorter once everyone has answered
@@ -377,7 +435,7 @@ export const playerNews = (before: Game, after: Game, pin: string): object[] => 
         return [{action: 'questEnd', pin, number: after.number, correctAnswer: after.questions[after.number - 1]?.answer, results: after.results}];
     }
     if (after.ended && !before.ended) {
-        return [{action: 'quizEnd', pin, scores: after.totals}];
+        return [quizEnd(after, pin)];
     }
     return [];
 };
