@@ -228,6 +228,13 @@ select {
     gap: 0.5rem;
 }
 
+// a quick second tap, e.g. on Next, is a tap, not a zoom; pinch zoom still works
+a.button,
+button,
+#connectDetails > summary {
+    touch-action: manipulation;
+}
+
 a.button {
     display: flex;
     align-items: center;
