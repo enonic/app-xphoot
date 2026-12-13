@@ -67,7 +67,7 @@ export const GET = (req?: Request): Response => {
             joinQr,
             christmas: theme, // snow behind the game
             joinUrl: getSiteUrl().replace(/^[a-z]+:\/\//i, ''),
-            remoteUrl: `${getSiteUrl()}/remote`,
+            remoteUrl: `${getSiteUrl()}/host`,
             assets: assetUrls({
                 css: 'css/xphoot-host.css',
                 logo: logo(theme),
@@ -80,7 +80,7 @@ export const GET = (req?: Request): Response => {
 };
 
 /** The code of a big screen link in the request's path, in lower case; undefined without one. */
-const screenCode = (req?: Request) => /\/host\/([A-Za-z0-9]{8})$/.exec(req?.path ?? '')?.[1]?.toLowerCase();
+const screenCode = (req?: Request) => /\/screen\/([A-Za-z0-9]{8})$/.exec(req?.path ?? '')?.[1]?.toLowerCase();
 
 export {getGames};
 

@@ -125,17 +125,17 @@ exports.testBigScreens = () => {
 
     // the big screen page at the link
     const hostPage = (path) => JSON.parse(JSON.parse(require('/cms/controllers/host/host.js').GET({path}).body).model.config);
-    ok(hostPage(`/site/host/${code.toUpperCase()}`).screen === code, 'the big screen link has the code', hostPage(`/site/host/${code}`));
-    ok(hostPage('/site/host').screen === '', 'without one, the page asks for it');
+    ok(hostPage(`/site/screen/${code.toUpperCase()}`).screen === code, 'the big screen link has the code', hostPage(`/site/screen/${code}`));
+    ok(hostPage('/site/screen').screen === '', 'without one, the page asks for it');
 
     // the game is in its lobby: its QR code comes with the page, which shows it sooner
     const hostModel = (path) => JSON.parse(require('/cms/controllers/host/host.js').GET({path}).body).model;
-    const joinQr = hostModel(`/site/host/${code}`).joinQr;
+    const joinQr = hostModel(`/site/screen/${code}`).joinQr;
     ok(joinQr && joinQr.includes('qrcode') && joinQr.includes(`pin=${pin}`) && joinQr.includes('size=600'), 'the lobby\'s QR code is in the page', joinQr);
-    ok(hostPage(`/site/host/${code}`).qrCodeSize === 600, 'the script asks for the same size', hostPage(`/site/host/${code}`));
-    ok(hostModel('/site/host').joinQr === null && hostModel('/site/host/zzzzzzzz').joinQr === null, 'not without a game', hostModel('/site/host'));
+    ok(hostPage(`/site/screen/${code}`).qrCodeSize === 600, 'the script asks for the same size', hostPage(`/site/screen/${code}`));
+    ok(hostModel('/site/screen').joinQr === null && hostModel('/site/screen/zzzzzzzz').joinQr === null, 'not without a game', hostModel('/site/screen'));
     msg('b-remote', {action: 'remote', pin, command: 'go'});
-    ok(hostModel(`/site/host/${code}`).joinQr === null, 'nor once the game has begun');
+    ok(hostModel(`/site/screen/${code}`).joinQr === null, 'nor once the game has begun');
 };
 
 exports.testPlaying = () => {

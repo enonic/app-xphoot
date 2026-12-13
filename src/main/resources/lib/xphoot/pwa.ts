@@ -77,7 +77,7 @@ export const manifest = () => {
         },
         shortcuts: [
             {name: 'Join a game', short_name: 'Join', url: `${base}/player`, icons: shortcutIcons},
-            {name: 'Host a game', short_name: 'Host', url: `${base}/remote`, icons: shortcutIcons}
+            {name: 'Host a game', short_name: 'Host', url: `${base}/host`, icons: shortcutIcons}
         ]
     };
 };

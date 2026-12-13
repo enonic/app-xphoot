@@ -9,7 +9,7 @@ exports.testQrCode = () => {
     ok(res.body === 'QR[https://quiz.example.com/site/player?pin=12345@300]', 'QR code for the player URL with the pin', res.body);
     ok(qrcode.GET({params: {pin: '12a45'}}).status === 400, 'invalid pin: 400');
     res = qrcode.GET({params: {pin: '12345', remote: 'true'}});
-    ok(res.body.startsWith('QR[https://quiz.example.com/site/remote#pin=12345@'), 'a remote control code, with only the game PIN', res.body);
+    ok(res.body.startsWith('QR[https://quiz.example.com/site/host#pin=12345@'), 'a remote control code, with only the game PIN', res.body);
     res = qrcode.GET({params: {pin: '12345', size: 'huge'}});
     ok(/@400\]$/.test(res.body), 'bad size falls back to 400 px', res.body);
     ok(res.headers['Cache-Control'] === 'private, no-cache', 'QR code is revalidated', res.headers);

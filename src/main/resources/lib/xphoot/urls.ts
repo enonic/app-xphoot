@@ -19,7 +19,7 @@ const getPlayerUrl = (pin?: string) => `${getSiteUrl()}/player${pin ? `?pin=${en
  * Absolute URL of the remote control, optionally for a game: its pin goes in the fragment, which the
  * page reads. The remote control asks for the game's host PIN.
  */
-const getRemoteUrl = (pin?: string) => `${getSiteUrl()}/remote${pin ? `#pin=${encodeURIComponent(pin)}` : ''}`;
+const getRemoteUrl = (pin?: string) => `${getSiteUrl()}/host${pin ? `#pin=${encodeURIComponent(pin)}` : ''}`;
 
 /**
  * URL of one of this app's APIs, mounted on the site (see apis in cms/site.yaml).

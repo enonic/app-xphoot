@@ -129,7 +129,7 @@ const PAGES = {
         {css: 'css/xphoot-remote.css', js: 'js/xphoot-remote.js'},
         (url) => ({
             wsUrl: 'ws://localhost/ws',
-            hostUrl: `http://localhost:${PORT}/host.html`,
+            screenUrl: `http://localhost:${PORT}/host.html`,
             games: [{id: 'g1', name: 'Nerd quiz'}, {id: 'g2', name: 'Music quiz'}],
             selectedGame: ['g1', 'g2'].includes(url.searchParams.get('game')) ? url.searchParams.get('game') : ''
         })),

@@ -39,7 +39,7 @@ export const GET = (req: Request): Response => {
     }
     const published = !!inBranch('master', () => getContent({key: contentId}));
 
-    const url = `${siteUrl(contentId, repository, site._path)}/remote?game=${encodeURIComponent(quiz._id)}`;
+    const url = `${siteUrl(contentId, repository, site._path)}/host?game=${encodeURIComponent(quiz._id)}`;
     return html([
         `<p>${escape(t.intro)}</p>`,
         `<p><a href="${escape(url)}" target="_blank" rel="noopener" style="font-weight: bold">${escape(t.open)}</a></p>`,

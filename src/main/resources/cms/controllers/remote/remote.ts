@@ -24,7 +24,7 @@ export const render = (gameId: string | string[] | undefined, req: Request): Res
     const games = getGames().map(({id, name}) => ({id, name}));
     const config = {
         wsUrl: apiUrl('game-hub', {type: 'websocket'}),
-        hostUrl: `${getSiteUrl()}/host`,
+        screenUrl: `${getSiteUrl()}/screen`,
         games,
         selectedGame: games.some((g) => g.id === gameId) ? gameId : '',
         lang,

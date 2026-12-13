@@ -29,10 +29,10 @@ export const GET = (req: Request): Response => {
             // snow falls on the front page
             christmas: theme,
             // hosts start on the remote control, which opens the big screen
-            hostUrl: pageUrl({path: `${sitePath}/remote`}),
+            hostUrl: pageUrl({path: `${sitePath}/host`}),
             playerUrl: pageUrl({path: `${sitePath}/player`}),
             // a big screen, e.g. one more for a running game: it asks for the screen code
-            screenUrl: pageUrl({path: `${sitePath}/host`}),
+            screenUrl: pageUrl({path: `${sitePath}/screen`}),
             assets: assetUrls({
                 css: 'css/main.css',
                 logo: logo(theme),

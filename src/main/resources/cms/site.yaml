@@ -1,18 +1,19 @@
 kind: "Site"
 mappings:
+  # the big screen (controllers/host): asks for a screen code, or shows the game of the code in the link
   - controller: "/cms/controllers/host/host.js"
     order: 50
-    pattern: "/host"
-  # a big screen link: the host page for a game started on a remote control
+    pattern: "/screen"
   - controller: "/cms/controllers/host/host.js"
     order: 50
-    pattern: "/host/[A-Za-z0-9]{8}"
+    pattern: "/screen/[A-Za-z0-9]{8}"
   - controller: "/cms/controllers/player/player.js"
     order: 50
     pattern: "/player"
+  # the remote control, where a game is hosted: started and run
   - controller: "/cms/controllers/remote/remote.js"
     order: 50
-    pattern: "/remote"
+    pattern: "/host"
   - controller: "/cms/controllers/pwa/manifest.js"
     order: 50
     pattern: "/manifest.webmanifest"

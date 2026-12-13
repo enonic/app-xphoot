@@ -5,8 +5,8 @@ import './xphoot-pwa.js';
 /** The page config, from the remote controller. */
 interface RemoteConfig {
     wsUrl: string;
-    /** The big screen page: it shows a game at hostUrl/<screen code>. */
-    hostUrl: string;
+    /** The big screen page: it shows a game at screenUrl/<screen code>. */
+    screenUrl: string;
     games: {id: string; name: string}[];
     /** The quiz picked by the link, ?game=<id>, or ''. */
     selectedGame: string;
@@ -273,7 +273,7 @@ function handleJoinAck(msg: RemoteMessages['joinAck']) {
     // big screens show the game with its screen code: any number of them
     const screen = typeof msg.screen === 'string' && /^[a-z0-9]{8}$/.test(msg.screen) ? msg.screen : '';
     const screenLink = $<HTMLAnchorElement>('#screenLink');
-    screenLink.href = `${data.hostUrl}/${screen}`;
+    screenLink.href = `${data.screenUrl}/${screen}`;
     const shared = {title: `xpHoot: ${$('#gameName').textContent}`, url: screenLink.href};
     $('#shareScreen').hidden = !screen || !navigator.canShare?.(shared);
     $('#shareScreen').onclick = () => {
