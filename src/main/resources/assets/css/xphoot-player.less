@@ -711,6 +711,63 @@ button {
     content: "▼" / "";
 }
 
+/* The standings around the player: the leaders, a gap, and the player among the nearest rivals */
+.mini-board {
+    width: min(100%, 20rem);
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: clamp(1rem, 4.2vw, 1.15rem);
+    line-height: 1.25;
+    text-align: left;
+}
+
+.mini-board:empty {
+    display: none;
+}
+
+.mini-board li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6em;
+    padding: 0.3em 0.75em;
+    border-radius: 0.5em;
+}
+
+.mini-board .board-place {
+    flex: none;
+    min-width: 1.6em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.mini-board .board-nick {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mini-board .board-score {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}
+
+// the player: outlined in the text's own colour, as the stats are
+.mini-board .me {
+    font-weight: 700;
+    box-shadow: inset 0 0 0 2px currentColor;
+}
+
+// places left out between the leaders and the player
+.mini-board .board-gap {
+    justify-content: center;
+    padding-block: 0;
+    line-height: 1;
+    letter-spacing: 0.2em;
+}
+
 /* the host paused the question */
 .answer-grid.paused .answer {
     opacity: 0.5;

@@ -82,3 +82,46 @@ test('the winner sees the margin; odd stats from the server are left out', async
     await expect(player.locator('#finalStats li')).toHaveText(['1 of 1 right', 'Won by 500 points']);
     expect(player.errors).toEqual([]);
 });
+
+test('the board on the phone: the leaders, a gap, and the player among the nearest rivals', async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 390, height: 760}});
+    const player = await openPage(context, '/player.html');
+    const server = game(player);
+    await player.fill('#pin', '12345');
+    await player.fill('#nick', 'alice');
+    await player.press('#nick', 'Enter');
+    await server.receive({action: 'joinAck', pin: '12345', nick: 'alice', sessionId: 's1'});
+
+    // ten players; alice comes 7th
+    const nicks = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'alice', 'p8', 'p9', 'p10'];
+    const results = (order) => Object.fromEntries(order.map((nick, i) => [nick, {points: 0, total: 1000 - i * 100, place: i + 1}]));
+    const rows = (list) => player.locator(`${list} li`).evaluateAll((items) => items.map((li) =>
+        li.classList.contains('board-gap') ? '⋯' : `${li.className === 'me' ? '*' : ''}${[...li.children].map((span) => span.textContent).join(' ')}`));
+
+    let number = 0;
+    const question = async (order) => {
+        number++;
+        await server.receive({action: 'questBegin', number, question: QUESTION, time: 20000});
+        await player.click('#answerRed');
+        await server.receive({action: 'questEnd', number, correctAnswer: 'red', results: results(order)});
+    };
+    await question(nicks);
+    expect(await rows('#correctAnswerPanel .mini-board')).toEqual(['1 p1 1000', '2 p2 900', '3 p3 800', '⋯', '6 p6 500', '*7 alice 400', '8 p8 300']);
+    await expect(player.locator('#correctAnswerPanel .mini-board .me')).toHaveAttribute('aria-current', 'true');
+    await player.screenshot({path: test.info().outputPath('phone-board.png')});
+    await expectAccessible(player, 'a result with the board');
+
+    // in the lead: the leaders are the rivals
+    await question(['alice', ...nicks.filter((nick) => nick !== 'alice')]);
+    expect(await rows('#correctAnswerPanel .mini-board')).toEqual(['*1 alice 1000', '2 p1 900', '3 p2 800']);
+
+    // 5th: one place between the leaders and the rivals is shown rather than a gap
+    await question(['p1', 'p2', 'p3', 'p4', 'alice', 'p6', 'p8', 'p9', 'p10', 'p5']);
+    expect(await rows('#correctAnswerPanel .mini-board')).toEqual(['1 p1 1000', '2 p2 900', '3 p3 800', '4 p4 700', '*5 alice 600', '6 p6 500']);
+
+    // the end: the same, from the final scores; equal scores share a place
+    await server.receive({action: 'quizEnd', pin: '12345', questions: 3, scores: {p1: 900, p2: 900, p3: 700, p4: 650, p5: 600, p6: 500, alice: 450, p8: 400, p9: 0}});
+    expect(await rows('#finalBoard')).toEqual(['1 p1 900', '1 p2 900', '3 p3 700', '⋯', '6 p6 500', '*7 alice 450', '8 p8 400']);
+    await player.screenshot({path: test.info().outputPath('phone-final-board.png')});
+    expect(player.errors).toEqual([]);
+});

@@ -42,6 +42,7 @@ interface PlayerPhrases {
         lead: string;
         placeSoFar: string;
         tookLead: string;
+        standings: string;
         up: PluralPhrases;
         down: PluralPhrases;
         behind: string;
@@ -535,17 +536,19 @@ function handleQuestionEnded({correctAnswer, number = null, results}: QuestEnd) 
             : format(t.player.timeUp, describeAnswer(correctAnswer));
     }
     $('.result-detail', panel).textContent = detail;
-    showStanding(panel, ownResult(results), results ? Object.keys(results).length : 0);
+    showStanding(panel, ownResult(results), results ? Object.keys(results).length : 0, results);
     showPanel(panel);
 }
 
 /** Points for the question and the place so far, as the host scored them. */
-function showStanding(panel: HTMLElement, result: Result | undefined, players: number) {
+function showStanding(panel: HTMLElement, result: Result | undefined, players: number, results?: Record<string, Result>) {
     const points = $('.result-points', panel);
     const place = $('.result-place', panel);
     if (!result) {
         points.textContent = '';
         place.textContent = '';
+        showStats($('.result-stats', panel), []);
+        showBoard($('.mini-board', panel), []);
         return;
     }
     points.textContent = result.points > 0 ? format(t.player.points, result.points) : t.player.noPoints;
@@ -569,6 +572,7 @@ function showStanding(panel: HTMLElement, result: Result | undefined, players: n
         stats.push({text: format(t.player.streak, count(result.streak))});
     }
     showStats($('.result-stats', panel), stats);
+    showBoard($('.mini-board', panel), standingsOf(results));
 }
 
 interface Stat {
@@ -582,6 +586,86 @@ function showStats(list: HTMLElement, stats: Stat[]) {
         item.textContent = text;
         if (className) {
             item.className = className;
+        }
+        return item;
+    }));
+}
+
+interface Standing {
+    nick: string;
+    total: number;
+    place: number;
+}
+
+// How many leaders the board shows, and how many rivals on either side of the player
+const BOARD_LEADERS = 3;
+const BOARD_RIVALS = 1;
+
+/** The standings by the results of a question, highest first; equal totals share a place. */
+function standingsOf(results: Record<string, Result> | undefined): Standing[] {
+    return standingsFrom(Object.entries(results && typeof results === 'object' ? results : {})
+        .map(([nick, result]) => [nick, result && typeof result === 'object' ? result.total : NaN]));
+}
+
+/** The standings by scores, highest first; equal totals share a place. Values that are no numbers are left out. */
+function standingsFrom(entries: [string, unknown][]): Standing[] {
+    const valid = entries.filter((entry): entry is [string, number] => Number.isFinite(entry[1]));
+    const totals = valid.map(([, total]) => total);
+    // equal totals keep the order they came in, as on the big screen
+    return valid
+        .map(([nick, total]) => ({nick, total, place: totals.filter((other) => other > total).length + 1}))
+        .sort((a, b) => b.total - a.total);
+}
+
+/**
+ * The rows of the board: the leaders on top, then, if places are left out, a gap, and the player with the
+ * nearest rivals. Everyone, when that is only a few more.
+ */
+function boardRows(standings: Standing[], nick: string | undefined): (Standing | null)[] {
+    const mine = standings.findIndex((standing) => standing.nick === nick);
+    const shown = new Set<number>();
+    for (let i = 0; i < Math.min(BOARD_LEADERS, standings.length); i++) {
+        shown.add(i);
+    }
+    if (mine >= 0) {
+        for (let i = Math.max(0, mine - BOARD_RIVALS); i <= Math.min(standings.length - 1, mine + BOARD_RIVALS); i++) {
+            shown.add(i);
+        }
+    }
+    const rows: (Standing | null)[] = [];
+    let last = -1;
+    for (const i of [...shown].sort((a, b) => a - b)) {
+        if (i - last === 2) {
+            rows.push(standings[i - 1]); // one place left out: show it rather than a gap
+        } else if (i - last > 2) {
+            rows.push(null);
+        }
+        rows.push(standings[i]);
+        last = i;
+    }
+    return rows;
+}
+
+function showBoard(list: HTMLElement, standings: Standing[]) {
+    // only with someone to compare with
+    const rows = standings.length > 1 ? boardRows(standings, playerNick) : [];
+    list.replaceChildren(...rows.map((standing) => {
+        const item = document.createElement('li');
+        if (!standing) {
+            item.className = 'board-gap';
+            item.setAttribute('aria-hidden', 'true');
+            item.textContent = '⋯';
+            return item;
+        }
+        if (standing.nick === playerNick) {
+            item.className = 'me';
+            item.setAttribute('aria-current', 'true');
+        }
+        for (const [className, text] of [['board-place', String(standing.place)], ['board-nick', standing.nick], ['board-score', String(standing.total)]]) {
+            const span = document.createElement('span');
+            span.className = className;
+            span.textContent = text;
+            item.append(span);
         }
         return item;
     }));
@@ -614,6 +698,7 @@ function handleQuizEnd(scores: Record<string, number> = {}, result?: Result, que
     $('#playerPos').textContent = placeText(place, ranking.length);
     $('#playerScore').textContent = plural(lang, t.player.score, score);
     showStats($('#finalStats'), finalStats(place, scores, result, questions));
+    showBoard($('#finalBoard'), standingsFrom(Object.entries(scores && typeof scores === 'object' ? scores : {})));
     showOwnAvatar(); // while the nick is still known: the initial, if no photo
     clearSession();
     showPanel($('#quizEndPanel'));

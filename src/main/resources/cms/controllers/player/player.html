@@ -117,6 +117,7 @@
         <p class="result-points"></p>
         <p class="result-place"></p>
         <ul class="result-stats"></ul>
+        <ul class="mini-board" aria-label="Standings" data-th-aria-label="${t.player.standings}"></ul>
     </section>
 
     <section id="wrongAnswerPanel" class="panel result wrong" aria-labelledby="wrongTitle" hidden>
@@ -126,6 +127,7 @@
         <p class="result-points"></p>
         <p class="result-place"></p>
         <ul class="result-stats"></ul>
+        <ul class="mini-board" aria-label="Standings" data-th-aria-label="${t.player.standings}"></ul>
     </section>
 
     <section id="missedPanel" class="panel status" aria-labelledby="missedTitle" hidden>
@@ -139,6 +141,7 @@
         <p id="playerPos" class="place"></p>
         <p id="playerScore"></p>
         <ul id="finalStats" class="result-stats"></ul>
+        <ul id="finalBoard" class="mini-board" aria-label="Standings" data-th-aria-label="${t.player.standings}"></ul>
     </section>
 </main>
 
