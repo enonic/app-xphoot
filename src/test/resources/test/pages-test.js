@@ -151,7 +151,7 @@ exports.testGamePreview = () => {
     const [q1, q2, silent, q3] = model.questions;
     ok(q1.number === '1' && q1.text === 'Which computer?' && q1.time === '30 seconds' && q1.sound === '', 'question details', q1);
     ok(q1.answers.map((a) => `${a.colour}:${a.shape}:${a.text}:${a.correct}`).join() ===
-       'red:Circle:Amiga:false,blue:Square:Atari:false,green:Triangle:C64:true,yellow:Cross:Spectrum:false', 'answers with the right one', q1.answers);
+       'red:Circle:Amiga:false,blue:Square:Atari:false,green:Triangle:C64:true,yellow:Star:Spectrum:false', 'answers with the right one', q1.answers);
     ok(q1.image.url === '/img/img1/width(1280)' && q1.image.width === '1280' && q1.image.height === '720', 'a large image is scaled to the page', q1.image);
     ok(q2.image.url === '/img/svg1/full' && q2.image.width === null && q2.time === '20 seconds', 'a vector image as it is; the default time', q2);
     ok(q2.sound === 'Song from Deezer' && q2.answers.length === 2, 'a song and two answers', q2);
