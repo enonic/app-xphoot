@@ -136,7 +136,6 @@ exports.testGamePreview = () => {
     }
     const {model} = JSON.parse(game.GET({mode: 'preview'}).body);
     const [q1, q2, silent, q3] = model.questions;
-    ok(model.hostUrl === 'https://quiz.example.com/site/host?game=g3', 'a link to host it', model.hostUrl);
     ok(q1.number === '1' && q1.text === 'Which computer?' && q1.time === '30 seconds' && q1.sound === '', 'question details', q1);
     ok(q1.answers.map((a) => `${a.colour}:${a.shape}:${a.text}:${a.correct}`).join() ===
        'red:Circle:Amiga:false,blue:Square:Atari:false,green:Triangle:C64:true,yellow:Cross:Spectrum:false', 'answers with the right one', q1.answers);

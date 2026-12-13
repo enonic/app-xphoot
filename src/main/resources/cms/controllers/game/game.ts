@@ -3,7 +3,6 @@ import {getContent, imageUrl} from '/lib/xp/portal';
 import {get as getContentByKey} from '/lib/xp/content';
 import {render as renderTemplate} from '/lib/thymeleaf';
 import {render as renderRemote} from '/cms/controllers/remote/remote';
-import {getSiteUrl} from '/lib/xphoot/urls';
 import {assetUrls, logo} from '/lib/xphoot/assets';
 import {christmas} from '/lib/xphoot/site';
 import {PAGE} from '/lib/xphoot/http';
@@ -46,7 +45,7 @@ const IMAGE_WIDTH = 1280;
 /**
  * A game's page. On the live site: the remote control with this game picked, ready to start.
  * In Content Studio (preview and the editor): the quiz itself, its questions with their answers,
- * images and sounds, and a link to host it. A preview never starts or takes over a game.
+ * images and sounds. A preview never starts or takes over a game.
  */
 export const GET = (req: Request): Response => {
     const game = getContent<Content<GameData>>();
@@ -58,7 +57,7 @@ export const GET = (req: Request): Response => {
 
 const overview = (game: Content<GameData>, req: Request): Response => {
     const lang = language(req);
-    const t = phrases(lang, ['game', 'shape', 'remote']) as GamePhrases & {shape: Record<string, string>};
+    const t = phrases(lang, ['game', 'shape']) as GamePhrases & {shape: Record<string, string>};
     const questions = ([] as QuestionData[]).concat(game.data.questions ?? []).map((question, i) => ({
         number: String(i + 1),
         text: String(question.question ?? ''),
@@ -92,8 +91,6 @@ const overview = (game: Content<GameData>, req: Request): Response => {
             music: music ? format(t.game.music, music) : '',
             hasMusic: !!music, // an empty string counts as true in a template
             questions,
-            // opens in a tab of its own: Content Studio shows this page in a frame
-            hostUrl: `${getSiteUrl()}/host?game=${encodeURIComponent(game._id)}`,
             assets: assetUrls({
                 css: 'css/xphoot-game.css',
                 logo: logo(christmas())
