@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-th-lang="${lang}">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title data-th-text="|${title} – xpHoot|">Nerd quiz – xpHoot</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+    <meta name="theme-color" data-th-content="${pwa.themeColor}" content="#51a8fa"/>
+    <link rel="icon" type="image/svg+xml" data-th-href="${pwa.icon}" href="../../../assets/img/icon.svg"/>
+    <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/xphoot-game.css" type="text/css"/>
+</head>
+<body>
+<main class="quiz">
+    <header>
+        <img class="logo" alt="xpHoot" data-th-src="${assets.logo}" width="487" height="235"/>
+        <h1 data-th-text="${title}">Nerd quiz</h1>
+        <p class="meta">
+            <span data-th-text="${count}">2 questions</span>
+            <span data-th-if="${hasMusic}" aria-hidden="true"> · </span>
+            <span data-th-if="${hasMusic}" data-th-text="${music}">Game music: bensound-thelounge.mp3 (Music: http://www.bensound.com)</span>
+        </p>
+        <a class="button" target="_blank" rel="noopener" href="#" data-th-href="${hostUrl}" data-th-text="${t.remote.title}">Host a game</a>
+    </header>
+
+    <ol class="questions">
+        <li data-th-each="question : ${questions}">
+            <h2>
+                <span class="number" data-th-text="${question.number}">1</span>
+                <span data-th-text="${question.text}">Which home computer is this?</span>
+            </h2>
+            <img data-th-if="${question.image}" data-th-src="${question.image.url}" data-th-alt="${question.image.alt}"
+                 data-th-width="${question.image.width}" data-th-height="${question.image.height}"
+                 src="../../../assets/img/icon-512.png" alt="a500.jpg" width="512" height="512" loading="lazy"/>
+            <p class="details">
+                <span data-th-text="${question.time}">20 seconds</span>
+                <span data-th-if="${question.hasSound}" aria-hidden="true"> · </span>
+                <span data-th-if="${question.hasSound}" data-th-text="${question.sound}">Song from Apple Music</span>
+            </p>
+            <ul class="answers">
+                <li class="red correct" data-th-each="answer : ${question.answers}" data-th-class="|${answer.colour}${answer.correct ? ' correct' : ''}|">
+                    <span class="shape" data-th-text="${answer.shape}">Circle</span>
+                    <span class="text" data-th-text="${answer.text}">Amiga 500</span>
+                    <strong class="right" data-th-if="${answer.correct}" data-th-text="${t.game.correct}">Right answer</strong>
+                </li>
+                <li class="blue" data-th-remove="all">
+                    <span class="shape">Square</span>
+                    <span class="text">Atari ST</span>
+                </li>
+            </ul>
+        </li>
+    </ol>
+</main>
+</body>
+</html>

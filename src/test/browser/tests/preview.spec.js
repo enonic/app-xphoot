@@ -1,4 +1,5 @@
-// Content Studio: a quiz's preview is the remote control with that quiz picked; results have a page.
+// Content Studio shows a quiz's questions and answers, with a link to the remote control with that quiz
+// picked; results have a page.
 const {test, expect} = require('@playwright/test');
 const {openPage, game, expectAccessible} = require('../helpers');
 
@@ -22,5 +23,16 @@ test('results page', async ({browser}) => {
     const page = await openPage(await browser.newContext({viewport: {width: 390, height: 760}}), '/result.html');
     await expect(page.locator('h1')).toBeVisible();
     await expectAccessible(page, 'results page');
+    expect(page.errors).toEqual([]);
+});
+
+test('a quiz in Content Studio', async ({browser}) => {
+    const page = await openPage(await browser.newContext({viewport: {width: 900, height: 760}}), '/game.html');
+    await expect(page.locator('h1')).toBeVisible();
+    const host = page.getByRole('link', {name: 'Host a game'});
+    await expect(host, 'hosting opens a tab of its own, out of the editor').toHaveAttribute('target', '_blank');
+    await expect(page.locator('.answers .correct')).toContainText('Right answer');
+    expect(await page.evaluate(() => document.activeElement === document.body), 'the page takes no focus from the editor').toBe(true);
+    await expectAccessible(page, 'quiz overview');
     expect(page.errors).toEqual([]);
 });

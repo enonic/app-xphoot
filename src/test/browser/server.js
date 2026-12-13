@@ -137,7 +137,9 @@ const PAGES = {
         })),
     '/index.html': page('cms/pages/default/default.html', ['front'], {css: 'css/main.css'}),
     // with the sample content of the template
-    '/result.html': page('cms/controllers/result/result.html', ['result'], {css: 'css/xphoot-result.css'})
+    '/result.html': page('cms/controllers/result/result.html', ['result'], {css: 'css/xphoot-result.css'}),
+    // a quiz as Content Studio shows it, with the sample content of the template
+    '/game.html': page('cms/controllers/game/game.html', ['game', 'shape', 'remote'], {css: 'css/xphoot-game.css'})
 };
 
 /**

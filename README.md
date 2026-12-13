@@ -16,7 +16,7 @@ After only two days of travel, the beast of css stood before them, the last obst
 
 ## Features
 
-* Easily create and manage quizzes in the Content Studio
+* Easily create and manage quizzes in the Content Studio, where a quiz shows its questions, answers and pictures
 * Support for Images in questions
 * Support for Apple Music and Deezer songs and uploaded audio files in questions
 * Quiz background music

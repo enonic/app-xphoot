@@ -108,10 +108,50 @@ exports.testGamePreview = () => {
     ok(config(remote.GET({params: {game: 'nope'}})).selectedGame === '', 'an unknown quiz is not picked');
     ok(config(remote.GET({params: {}})).selectedGame === '', 'no quiz picked by default');
 
-    // the page of a game, e.g. its preview in Content Studio
+    // the page of a game on the live site
     state.portalContent = fixtures.content.g1;
-    const res = require('/cms/controllers/game/game.js').GET({});
-    ok(config(res).selectedGame === 'g1' && JSON.parse(res.body).view.includes('remote.html'), 'a game shows the remote control with it picked', res);
+    const game = require('/cms/controllers/game/game.js');
+    for (const mode of [undefined, 'live']) {
+        const res = game.GET({mode});
+        ok(config(res).selectedGame === 'g1' && JSON.parse(res.body).view.includes('remote.html'), 'a live game shows the remote control with it picked', res);
+    }
+
+    // in Content Studio: the quiz itself, never the remote control, which would start or take over games
+    fixtures.content.a2 = {_id: 'a2', type: 'media:audio', displayName: 'beep.mp3'};
+    state.portalContent = {
+        _id: 'g3', type: 'com.enonic.app.xphoot:game', displayName: 'Mixed quiz',
+        data: {
+            soundtrack: 'a1', soundtrackAuthor: 'bensound.com',
+            questions: [
+                {question: 'Which computer?', image: 'img1', red: 'Amiga', blue: 'Atari', green: 'C64', yellow: 'Spectrum', answer: 'green', time: 30},
+                {question: 'Which song?', image: 'svg1', audio: {deezerId: '3135556'}, red: 'A', blue: 'B', answer: 'red'},
+                {question: 'Which silence?', audio: {audioId: 'a1'}, red: 'A', blue: 'B', answer: 'red'},
+                {question: 'Which sound?', image: 'nope', audio: {audioId: 'a2'}, red: 'A', blue: 'B', answer: 'blue'}
+            ]
+        }
+    };
+    for (const mode of ['preview', 'inline', 'edit']) {
+        const {view, model} = JSON.parse(game.GET({mode}).body);
+        ok(view.includes('game.html') && model.title === 'Mixed quiz' && model.count === '4 questions', `${mode}: the quiz`, model);
+    }
+    const {model} = JSON.parse(game.GET({mode: 'preview'}).body);
+    const [q1, q2, silent, q3] = model.questions;
+    ok(model.hostUrl === 'https://quiz.example.com/site/host?game=g3', 'a link to host it', model.hostUrl);
+    ok(q1.number === '1' && q1.text === 'Which computer?' && q1.time === '30 seconds' && q1.sound === '', 'question details', q1);
+    ok(q1.answers.map((a) => `${a.colour}:${a.shape}:${a.text}:${a.correct}`).join() ===
+       'red:Circle:Amiga:false,blue:Square:Atari:false,green:Triangle:C64:true,yellow:Cross:Spectrum:false', 'answers with the right one', q1.answers);
+    ok(q1.image.url === '/img/img1/width(1280)' && q1.image.width === '1280' && q1.image.height === '720', 'a large image is scaled to the page', q1.image);
+    ok(q2.image.url === '/img/svg1/full' && q2.image.width === null && q2.time === '20 seconds', 'a vector image as it is; the default time', q2);
+    ok(q2.sound === 'Song from Deezer' && q2.answers.length === 2, 'a song and two answers', q2);
+    ok(q3.image === null && q3.sound === 'Sound: beep.mp3', 'a missing image is left out; an audio file', q3);
+    ok(silent.image === null && silent.sound === '', 'an audio file without a name is not told', silent);
+    ok(model.hasMusic && model.music === 'Game music: bensound.com', 'the game music: its author when the file has no name', model.music);
+    ok(q1.hasSound === false && q2.hasSound === true, 'whether a question plays something', q1);
+
+    const no = JSON.parse(game.GET({mode: 'preview', headers: {'Accept-Language': 'nb'}}).body).model;
+    ok(no.count === '4 spørsmål' && no.questions[0].time === '30 sekunder' && no.lang === 'no', 'in Norwegian', no);
+
+    delete fixtures.content.a2;
     state.portalContent = null;
     drain();
 };
