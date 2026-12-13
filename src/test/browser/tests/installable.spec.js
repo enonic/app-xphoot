@@ -46,12 +46,13 @@ test('installable app', async ({browser}) => {
   p.on('console', (m) => /Content Security Policy/i.test(m.text()) && violations.push(m.text()));
   await p.evaluate(() => (window.__before = true));
   await p.click('button');
-  await p.waitForLoadState('load');
-  await expect.poll(() => p.evaluate(() => window.__before === undefined).catch(() => false), {message: 'Try again reloads'}).toBe(true);
+  // the new page, loaded: its script listens for the connection to come back only once it has run
+  await expect.poll(() => p.evaluate(() => window.__before === undefined && document.readyState === 'complete').catch(() => false),
+    {message: 'Try again reloads'}).toBe(true);
   ok('Try again keeps to the page policy', violations.length === 0, violations);
   await ctx.setOffline(false);
   // the page reloads itself: its title, once the new page is there
-  await expect.poll(() => p.title().catch(() => ''), {message: 'back online: the player page comes back', timeout: 10000})
+  await expect.poll(() => p.title().catch(() => ''), {message: 'back online: the player page comes back', timeout: 15000})
     .toBe('Join game – xpHoot');
 
   // Nothing is cached by the app itself

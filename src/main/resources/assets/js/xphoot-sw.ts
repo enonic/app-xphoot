@@ -33,8 +33,9 @@ function offlinePage(): Response {
         headers: {
             'Content-Type': 'text/html; charset=utf-8',
             // its style and its one script are inline, the script allowed by its hash (no inline event handlers);
-            // nothing else may load
-            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-AFDaFcpdZbORxYIvi9gTmlx/3x7hmqM1d8FYcm0O3VI='; base-uri 'none'",
+            // nothing else may load. The script reloads when the connection comes back, and every 5 s while the
+            // browser says it is online: it may be before the network works, or the server may be down
+            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-f8USuQIF1/AXzInv8jJRfIL0Tvebsa5Zwh+Yjkq4psA='; base-uri 'none'",
             'Cache-Control': 'no-store'
         }
     });
@@ -71,6 +72,6 @@ const OFFLINE_HTML = `<!doctype html>
     <p>xpHoot needs a connection to play. Check your Wi-Fi or mobile data – the game comes back by itself.</p>
     <button type="button">Try again</button>
 </main>
-<script>document.querySelector('button').addEventListener('click', () => location.reload()); addEventListener('online', () => location.reload());</script>
+<script>const retry = () => location.reload(); document.querySelector('button').addEventListener('click', retry); addEventListener('online', retry); if (navigator.onLine) setTimeout(retry, 5000);</script>
 </body>
 </html>`;
