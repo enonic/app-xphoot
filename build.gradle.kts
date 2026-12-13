@@ -25,7 +25,17 @@ dependencies {
     include(libs.lib.asset)
     include(libs.lib.qrcode)
 
+    // Java: SongArtworkPolicy lets Content Studio show the song covers (XP provides these at run time)
+    compileOnly(xplibs.api.admin)
+    compileOnly(xplibs.api.portal)
+    compileOnly(xplibs.api.web)
+    compileOnly("org.osgi:org.osgi.service.component.annotations:1.5.1")
+
     testImplementation("com.enonic.xp:testing:$xpVersion")
+    testImplementation(xplibs.api.admin)
+    testImplementation(xplibs.api.portal)
+    testImplementation(xplibs.api.web)
+    testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.3")
 }
