@@ -48,7 +48,7 @@ export const manifest = () => {
         id: scope(),
         name: 'xpHoot',
         short_name: 'xpHoot',
-        description: 'A live quiz game: join with your phone, or host a game on the big screen.',
+        description: 'A live quiz game: join with your phone, or host a game on a shared screen.',
         lang: 'en',
         start_url: scope(),
         scope: scope(),

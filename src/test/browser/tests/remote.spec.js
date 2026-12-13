@@ -38,7 +38,7 @@ test('a game starts on the remote control, which drives it to the end', async ({
     await expect(phone.locator('#pin')).toHaveText(PIN);
     await expect(phone.locator('#screenLink')).toHaveAttribute('href', `${BASE}/host.html/${SCREEN}`);
     await expect(phone.locator('#screenCode')).toHaveText(SCREEN);
-    await expect(phone.locator('#screens')).toHaveText('0 big screens show the game');
+    await expect(phone.locator('#screens')).toHaveText('0 shared screens show the game');
     await expect(phone.locator('#status')).toHaveText('Waiting for players');
     await expect(phone.locator('#goButton'), 'Go! once someone has joined').toBeDisabled();
     await expect(phone.locator('#pauseButton'), 'Pause and Next only during the questions').toBeHidden();
@@ -46,7 +46,7 @@ test('a game starts on the remote control, which drives it to the end', async ({
     const update = (screens = 1) => remote.receive({action: 'remoteState', pin: PIN, state: {...quiz.remoteState(), screens}});
     await quiz.join('alice', 'troll');
     await update(2);
-    await expect(phone.locator('#screens')).toHaveText('2 big screens show the game');
+    await expect(phone.locator('#screens')).toHaveText('2 shared screens show the game');
     await expect(phone.locator('#players li span')).toHaveText(['alice', 'troll']);
     await expectAccessible(phone, 'the remote control in the lobby');
     await expect(phone.locator('#muteButton'), 'the lobby music can be muted too').toBeVisible();

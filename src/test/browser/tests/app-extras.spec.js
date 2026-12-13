@@ -115,7 +115,7 @@ test('the remote control shares the big screen link, where the browser can share
     await remote.receive({action: 'remoteState', pin: PIN, state: quiz.remoteState()});
 
     await expect(phone.locator('#shareScreen')).toBeVisible();
-    await expect(phone.locator('#shareScreen')).toHaveText('Share the big screen link');
+    await expect(phone.locator('#shareScreen')).toHaveText('Share the screen link');
     await phone.click('#shareScreen');
     expect(await phone.evaluate(() => window.__shared)).toEqual({title: 'xpHoot: Nerd quiz', url: `${BASE}/host.html/${SCREEN}`});
     expect(phone.errors).toEqual([]);

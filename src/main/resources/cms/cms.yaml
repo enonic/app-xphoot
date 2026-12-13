@@ -3,7 +3,7 @@ form:
   - type: "RadioButton"
     name: "theme"
     label: "Theme"
-    helpText: "Christmas: the logo with a Santa hat, snow on the front page, the big screen and the phones, and sleigh bells for the remote control's Play sound (cheers otherwise)."
+    helpText: "Christmas: the logo with a Santa hat, snow on the front page, the shared screen and the phones, and sleigh bells for the remote control's Play sound (cheers otherwise)."
     occurrences:
       min: 0
       max: 1
