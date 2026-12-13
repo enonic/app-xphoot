@@ -1,6 +1,7 @@
 // The remote control, on the host's phone: big buttons, readable from arm's length
 
 @import "_palette";
+@import "_fields";
 
 *, *::before, *::after {
     box-sizing: border-box;
@@ -136,21 +137,12 @@ form .field[hidden] {
 
 // our own arrow instead of the browser's
 select {
+    .text-field();
     appearance: none;
-    min-height: 3rem;
-    padding: 0.5rem 2.75rem 0.5rem 0.75rem;
-    border: 2px solid @ink;
-    border-radius: 0.75rem;
-    background: @white url("../img/chevron-down.svg") no-repeat right 0.85rem center / 1.25rem;
-    color: @ink;
-    font: inherit;
+    padding-right: 2.75rem;
+    background: @paper url("../img/chevron-down.svg") no-repeat right 0.85rem center / 1.25rem;
     cursor: pointer;
     text-overflow: ellipsis;
-
-    &:focus-visible {
-        outline: 3px solid @white;
-        outline-offset: 2px;
-    }
 }
 
 // forced colours hide background images: the browser's arrow comes back
@@ -184,16 +176,7 @@ a.button {
 }
 
 input {
-    min-height: 3rem;
-    padding: 0.5rem 0.75rem;
-    border: 2px solid @ink;
-    border-radius: 0.75rem;
-    font: inherit;
-
-    &[aria-invalid="true"] {
-        border-color: #7a0f0f;
-        border-width: 3px;
-    }
+    .text-field();
 }
 
 .message:empty,

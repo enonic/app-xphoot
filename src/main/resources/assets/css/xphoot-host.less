@@ -1,4 +1,5 @@
 @import "_palette";
+@import "_fields";
 
 // The host page is made for a big screen, so its sizes follow the screen width. On a phone that makes
 // them tiny: these keep a readable minimum.
@@ -110,19 +111,8 @@ body.hostview {
 }
 
 #screenCode {
-    width: 100%;
-    box-sizing: border-box;
-    height: 50px;
-    padding: 5px 10px;
-    font-size: 25px;
-    border: 1px solid #333;
-    background: lightgoldenrodyellow;
-    color: @ink;
-}
-
-#screenCode:focus-visible {
-    outline: 3px solid @ink;
-    outline-offset: 2px;
+    .text-field();
+    font-weight: normal;
 }
 
 #screenForm {

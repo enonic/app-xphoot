@@ -5,6 +5,7 @@
  */
 
 @import "_palette";
+@import "_fields";
 
 :root {
     --brand: @brand;
@@ -207,26 +208,12 @@ label {
 }
 
 input {
-    width: 100%;
-    min-height: 3rem;
-    padding: 0.5rem 0.75rem;
-    border: 2px solid var(--ink);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--ink);
-    font: inherit;
-    font-size: 1.25rem; /* >= 16px keeps iOS from zooming in on focus */
+    .text-field();
 }
 
 #pin {
     letter-spacing: 0.3em;
     font-variant-numeric: tabular-nums;
-}
-
-input[aria-invalid="true"] {
-    border-color: var(--error);
-    box-shadow: 0 0 0 2px var(--error);
-    animation: shake 0.6s both;
 }
 
 .remembered {
@@ -643,18 +630,6 @@ button {
 }
 
 /* Motion */
-
-@keyframes shake {
-    0%, 100% {
-        transform: translateX(0);
-    }
-    20%, 60% {
-        transform: translateX(-8px);
-    }
-    40%, 80% {
-        transform: translateX(8px);
-    }
-}
 
 // one screen into the next (see showPanel): a quick fade, up from a little below
 @keyframes panel-in {
