@@ -20,7 +20,7 @@ After only two days of travel, the beast of css stood before them, the last obst
 * Support for Images in questions
 * Support for Apple Music and Deezer songs and uploaded audio files in questions
 * Quiz background music
-* Players join by scanning the QR code on the big screen, and may add a photo
+* Players join by scanning the QR code on the big screen, and may add a photo; the phone remembers both for the next game
 * The host runs the game from a remote control on a phone or laptop, and any number of big screens can show it
 * Results are stored and will be used for statistics in future versions
 * English and Norwegian

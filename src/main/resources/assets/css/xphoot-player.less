@@ -229,6 +229,24 @@ input[aria-invalid="true"] {
     animation: shake 0.6s both;
 }
 
+.remembered {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.25rem;
+    font-size: 0.95rem;
+}
+
+.remembered[hidden] {
+    display: none;
+}
+
+.remembered .text-button {
+    padding-inline: 0.25rem;
+    text-decoration: underline;
+}
+
 .message {
     padding: 0.6rem 0.8rem;
     border-left: 0.4rem solid var(--error);

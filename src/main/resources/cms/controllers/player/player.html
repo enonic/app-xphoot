@@ -64,6 +64,12 @@
                     <input id="avatarInput" type="file" accept="image/*" tabindex="-1" aria-hidden="true" hidden/>
                 </div>
             </div>
+            <!-- the nickname and photo of the last game, kept on the phone until the player forgets them -->
+            <p id="remembered" class="remembered" hidden>
+                <span id="rememberedText" data-th-text="${t.player.remembered}">Remembered on this phone.</span>
+                <button type="button" id="forgetMe" class="text-button" aria-describedby="rememberedText"
+                        data-th-text="${t.player.forgetMe}">Forget me</button>
+            </p>
             <p id="message" class="message" role="alert"></p>
             <button type="submit" id="sendJoin" class="primary" data-th-text="${t.player.join}">Join</button>
         </form>

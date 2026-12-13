@@ -138,6 +138,8 @@ const {lang, t} = data;
 
 const COLORS: Color[] = ['red', 'blue', 'green', 'yellow'];
 const STORAGE_KEY = 'xphoot-player';
+// The nickname and photo of the last game, kept until the player forgets them or the browser clears them
+const PROFILE_KEY = 'xphoot-profile';
 // The photo: a square JPEG this many pixels wide, at most this long as a data URL (the server's limit is 32 kB)
 const MAX_AVATAR_LENGTH = 30000;
 
@@ -252,10 +254,22 @@ avatarInput.addEventListener('change', () => {
 });
 // without a photo, the circle shows the nick's first letter as it is typed, as the big screen will
 nickInput.addEventListener('input', () => showFace());
+const remembered = $('#remembered');
+$('#forgetMe').addEventListener('click', () => {
+    forgetProfile();
+    nickInput.value = '';
+    setAvatar(null);
+    nickInput.focus();
+});
+
 avatarRemove.addEventListener('click', () => {
     setAvatar(null);
     avatarPick.focus();
 });
+
+if (!playerNick) {
+    loadProfile(); // a new game: the nickname and photo of the last one
+}
 
 keepScreenAwake();
 
@@ -331,6 +345,7 @@ function handleJoined(msg: JoinAck) {
     sessionId = msg.sessionId;
     playerNick = msg.nick;
     saveSession();
+    saveProfile();
 
     if (isReconnect && currentPanel && currentPanel !== $('#joinPanel')) {
         if (answerUnsent && questionNumber !== resultNumber) {
@@ -348,6 +363,7 @@ function handleJoined(msg: JoinAck) {
 function handleRemoved() {
     socket.keepAlive(false);
     clearSession();
+    forgetProfile(); // the host may have removed the player for the nickname or the photo
     nickInput.value = '';
     setAvatar(null); // the host may have removed the player for the photo
     showJoinPanel();
@@ -953,6 +969,45 @@ function restoreSession() {
         }
     } catch {
         // ignore unreadable storage
+    }
+}
+
+/** Fills in the join form with the nickname and photo the phone remembers. */
+function loadProfile() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null') as {nick?: unknown; avatar?: unknown} | null;
+        if (typeof saved?.nick !== 'string' || !saved.nick.trim()) {
+            return;
+        }
+        if (!nickInput.value) {
+            nickInput.value = saved.nick.slice(0, nickInput.maxLength);
+        }
+        if (typeof saved.avatar === 'string' && saved.avatar.startsWith('data:image/jpeg;base64,') && saved.avatar.length <= MAX_AVATAR_LENGTH) {
+            setAvatar(saved.avatar);
+        } else {
+            showFace();
+        }
+        remembered.hidden = false;
+    } catch {
+        // storage unavailable or unreadable: nothing remembered
+    }
+}
+
+/** Remembers the nickname the game gave the player, and the photo, for the next game on this phone. */
+function saveProfile() {
+    try {
+        localStorage.setItem(PROFILE_KEY, JSON.stringify({nick: playerNick, avatar}));
+    } catch {
+        // storage unavailable (private mode) or full: the next game starts blank
+    }
+}
+
+function forgetProfile() {
+    remembered.hidden = true;
+    try {
+        localStorage.removeItem(PROFILE_KEY);
+    } catch {
+        // ignore
     }
 }
 
