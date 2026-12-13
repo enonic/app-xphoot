@@ -94,9 +94,13 @@ interface QuestBegin {
     /** Milliseconds to answer. */
     time?: number;
     elapsed?: number;
+    /** After a reconnect: the answer the server has from this player. */
+    answer?: unknown;
 }
 interface QuestEnd {
     correctAnswer?: Color | null;
+    /** After a reconnect: the answer the server has from this player. */
+    answer?: unknown;
     number?: number | null;
     results?: Record<string, Result>;
 }
@@ -137,6 +141,7 @@ const role = 'player';
 const {lang, t} = data;
 
 const COLORS: Color[] = ['red', 'blue', 'green', 'yellow'];
+const isColor = (value: unknown): value is Color => COLORS.includes(value as Color);
 const STORAGE_KEY = 'xphoot-player';
 // The nickname and photo of the last game, kept until the player forgets them or the browser clears them
 const PROFILE_KEY = 'xphoot-profile';
@@ -377,7 +382,7 @@ function showRemoved() {
 }
 
 /** A new question, or the open one sent again after reconnecting (with the time already gone). */
-function handleQuestionBegin({question, number = null, time = 0, elapsed = 0}: QuestBegin) {
+function handleQuestionBegin({question, number = null, time = 0, elapsed = 0, answer}: QuestBegin) {
     if (number !== null && number === questionNumber) {
         // still on screen, maybe already answered: only the clock and the pause come from the server
         if (currentPanel === $('#questStartPanel')) {
@@ -408,6 +413,13 @@ function handleQuestionBegin({question, number = null, time = 0, elapsed = 0}: Q
     acceptingAnswers = true;
     startTime = performance.now() - elapsed;
     startTimeBar(time, elapsed);
+    if (isColor(answer) && question[answer]) {
+        // back after a reload: the answer given stays picked, and can still be changed
+        acceptingAnswers = false;
+        currentAnswer = answer;
+        lockAnswers();
+        setStatus(t.player.answerSent, format(t.player.youAnswered, describeAnswer(answer)));
+    }
 }
 
 /**
@@ -541,7 +553,7 @@ function reopenAnswers() {
     answerEls[currentAnswer].focus();
 }
 
-function handleQuestionEnded({correctAnswer, number = null, results}: QuestEnd) {
+function handleQuestionEnded({correctAnswer, number = null, results, answer}: QuestEnd) {
     if (number !== null && number === resultNumber) {
         return; // result already shown
     }
@@ -551,17 +563,20 @@ function handleQuestionEnded({correctAnswer, number = null, results}: QuestEnd) 
     answerGrid.classList.remove('paused');
     changeButton.hidden = true;
 
-    if ((number !== null && number !== questionNumber) || answerUnsent) {
+    // back after a reload or a lost connection: the answer the server has is the one that counts
+    const given = isColor(answer) ? answer : currentAnswer;
+    if (!isColor(answer) && ((number !== null && number !== questionNumber) || answerUnsent)) {
         // the question went by while the phone was disconnected, or the answer never got through
         showPanel($('#missedPanel'));
         return;
     }
-    const correct = currentAnswer === correctAnswer;
+    answerUnsent = false;
+    const correct = given === correctAnswer;
     const panel = correct ? $('#correctAnswerPanel') : $('#wrongAnswerPanel');
 
     let detail = '';
     if (!correct && currentQuestion && correctAnswer) {
-        detail = currentAnswer
+        detail = given
             ? format(t.player.rightAnswer, describeAnswer(correctAnswer))
             : format(t.player.timeUp, describeAnswer(correctAnswer));
     }

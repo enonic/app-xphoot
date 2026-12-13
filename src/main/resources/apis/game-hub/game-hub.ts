@@ -262,7 +262,7 @@ const joinPlayer = (event: GameEvent, message: ClientMessage) => {
         }
         publish(pin, player.game);
     }
-    catchUp(player.game, pin, player.reconnect, Date.now()).forEach((msg) => reply(sessionId, msg));
+    catchUp(player.game, pin, player.reconnect, Date.now(), player.nick).forEach((msg) => reply(sessionId, msg));
 };
 
 /** A player's answer to the open question. Who answered comes from the server, so a player can only answer for itself. */

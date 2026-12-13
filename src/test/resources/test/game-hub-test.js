@@ -193,7 +193,9 @@ exports.testPlaying = () => {
     ok(deadline?.number === 1 && deadline.time === gamesMap().get(pin).step.duration && deadline.time > 10000 && deadline.time <= 12100,
         'and the phones are told the new time: what is gone and 2 s', grouped(out, pin));
     out = msg('g-bob2', {action: 'join', role: 'player', nick: 'bob', pin, reconnectId: 'g-bob'});
-    ok(sent(out, 'g-bob2').find((m) => m.action === 'questBegin')?.time === deadline.time, 'a phone back gets the new time too', out);
+    const back = sent(out, 'g-bob2').find((m) => m.action === 'questBegin');
+    ok(back?.time === deadline.time, 'a phone back gets the new time too', out);
+    ok(back.answer === 'blue', 'and its own answer, still picked', back);
     // just past the new time, well within the question's full time
     const lateBy = deadline.time + 100 - (Date.now() - gamesMap().get(pin).step.startedAt);
     stepStartedAgo(pin, lateBy);
@@ -405,6 +407,7 @@ exports.testReconnecting = () => {
     let out = msg('r-alice2', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'r-alice'});
     ok(sent(out, 'r-alice2')[0].sessionId === 'r-alice2', 'a player reconnects with its old session', out);
     ok(sent(out, 'r-alice2')[1]?.action === 'questBegin' && sent(out, 'r-alice2')[1].number === 1, 'and gets the open question again', out);
+    ok(!('answer' in sent(out, 'r-alice2')[1]), 'with no answer before it has given one', sent(out, 'r-alice2'));
     ok(grouped(out).length === 0 && remoteStates(out, 'r-remote').length === 0, 'nobody is told twice', out);
     out = msg('r-bob2', {action: 'join', role: 'player', nick: 'imposter', pin, reconnectId: 'r-bob'});
     ok(sent(out, 'r-bob2')[0].nick === 'bob', 'a rejoining player keeps its nick', out);
@@ -421,6 +424,7 @@ exports.testReconnecting = () => {
     const missed = sent(out, 'r-alice3')[1];
     ok(missed?.action === 'questEnd' && missed.number === 1 && missed.correctAnswer === 'red' && missed.results.alice.points > 0,
         'a player back after the question closed gets its result', sent(out, 'r-alice3'));
+    ok(missed.answer === 'red', 'judged by the answer it gave, which a reloaded phone does not know', missed);
     ok(sent(out, 'r-alice3').length === 2, 'only that while the big screens show the answers', sent(out, 'r-alice3'));
     msg('r-remote', {action: 'remote', pin, command: 'next'});
     out = msg('r-alice4', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'r-alice3'});

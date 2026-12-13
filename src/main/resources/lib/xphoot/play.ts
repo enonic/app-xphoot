@@ -401,19 +401,21 @@ export const remoteState = (game: Game, now: number) => {
  * question, with the time gone and whether it is paused; the last result, and the standing once the
  * scoreboard is up; or the final scores.
  */
-export const catchUp = (game: Game, pin: string, reconnect: boolean, now: number): object[] => {
+export const catchUp = (game: Game, pin: string, reconnect: boolean, now: number, nick?: string): object[] => {
     const {step} = game;
+    // the player's own answer to the question, so a reloaded phone shows it again and is judged by it
+    const answer = nick && Object.hasOwn(game.answers, nick) ? game.answers[nick].answer : undefined;
     if (game.ended) {
         return [quizEnd(game, pin)];
     }
     if (step.phase === 'question') {
         // the question's time as it is now: shorter once everyone has answered
         const time = step.duration ?? game.questionTime;
-        const begin = {action: 'questBegin', pin, number: game.number, question: playerQuestion(game.questions[game.number - 1]), time, elapsed: elapsed(step, now)};
+        const begin = {action: 'questBegin', pin, number: game.number, question: playerQuestion(game.questions[game.number - 1]), time, elapsed: elapsed(step, now), answer};
         return step.pausedAt ? [begin, {action: 'pause', pin, number: game.number}] : [begin];
     }
     if (game.number > 0 && reconnect) {
-        const end = {action: 'questEnd', pin, number: game.number, correctAnswer: game.questions[game.number - 1]?.answer, results: game.results ?? undefined};
+        const end = {action: 'questEnd', pin, number: game.number, correctAnswer: game.questions[game.number - 1]?.answer, results: game.results ?? undefined, answer};
         return step.phase === 'answers' ? [end] : [end, standing(game, pin)];
     }
     return [];
