@@ -363,7 +363,8 @@ function handleJoined(msg: JoinAck) {
 function handleRemoved() {
     socket.keepAlive(false);
     clearSession();
-    forgetProfile(); // the host may have removed the player for the nickname or the photo
+    // removed from this game only, e.g. someone who had to leave: the next game still starts with them
+    remembered.hidden = true;
     nickInput.value = '';
     setAvatar(null); // the host may have removed the player for the photo
     showJoinPanel();

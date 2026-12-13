@@ -30,6 +30,7 @@ const joinAs = async (page, nick) => {
 test('the next game starts with the nickname and photo of the last one; Forget me clears them', async ({browser}) => {
     const context = await browser.newContext({viewport: {width: 390, height: 760}});
     const first = await openPage(context, '/player.html?pin=12345');
+    await expect(first.locator('#joinPanel'), 'the script has run').toBeVisible();
     await expect(first.locator('#remembered'), 'nothing to remember yet').toBeHidden();
     await first.locator('#avatarInput').setInputFiles(await picture(first));
     await expect(first.locator('#avatarPreview')).toBeVisible();
@@ -59,22 +60,24 @@ test('the next game starts with the nickname and photo of the last one; Forget m
     await again.close();
 
     const blank = await openPage(context, '/player.html?pin=12345');
+    await expect(blank.locator('#joinPanel'), 'the script has run').toBeVisible();
     await expect(blank.locator('#nick')).toHaveValue('');
     await expect(blank.locator('#avatarPreview')).toBeHidden();
     await expect(blank.locator('#remembered')).toBeHidden();
     expect(blank.errors).toEqual([]);
 });
 
-test('a player the host removed is not remembered', async ({browser}) => {
+test('a player the host removed is still remembered for the next game', async ({browser}) => {
     const context = await browser.newContext({viewport: {width: 390, height: 760}});
     const first = await openPage(context, '/player.html?pin=12345');
-    const {server} = await joinAs(first, 'rude');
+    const {server} = await joinAs(first, 'carol');
     await server.receive({action: 'removed'});
     await expect(first.locator('#nick')).toHaveValue('');
     await expect(first.locator('#remembered')).toBeHidden();
     await first.close();
 
     const next = await openPage(context, '/player.html?pin=12345');
-    await expect(next.locator('#nick')).toHaveValue('');
+    await expect(next.locator('#nick')).toHaveValue('carol');
+    await expect(next.locator('#remembered')).toBeVisible();
     expect(next.errors).toEqual([]);
 });
