@@ -32,6 +32,13 @@
 
 <main>
     <section id="joinPanel" class="panel join" aria-labelledby="joinTitle" hidden>
+        <!-- the colours, tap by tap: Auto (as the phone is), Light, Dark; Light and Dark are kept on the phone -->
+        <button type="button" id="colours" class="colours-button" data-colours="auto"
+                aria-label="Colours: Auto" data-th-aria-label="|${t.player.colours}: ${t.player.coloursAuto}|">
+            <svg class="colours-auto" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="filled"/></svg>
+            <svg class="colours-light" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+            <svg class="colours-dark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" class="filled"/></svg>
+        </button>
         <img class="logo" alt="" data-th-src="${assets.logo}" width="487" height="235"/>
         <h1 id="joinTitle" class="visually-hidden" tabindex="-1" data-th-text="${t.player.joinTitle}">Join an xpHoot game</h1>
 
@@ -75,15 +82,6 @@
             <button type="submit" id="sendJoin" class="primary" data-th-text="${t.player.join}">Join</button>
         </form>
 
-        <!-- Auto follows the phone's light or dark mode; Light and Dark are kept on the phone -->
-        <div id="colours" class="colours" role="group" aria-labelledby="coloursLabel">
-            <span id="coloursLabel" data-th-text="${t.player.colours}">Colours</span>
-            <span class="colour-options">
-                <button type="button" data-colours="auto" aria-pressed="true" data-th-text="${t.player.coloursAuto}">Auto</button>
-                <button type="button" data-colours="light" aria-pressed="false" data-th-text="${t.player.coloursLight}">Light</button>
-                <button type="button" data-colours="dark" aria-pressed="false" data-th-text="${t.player.coloursDark}">Dark</button>
-            </span>
-        </div>
     </section>
 
     <section id="readyPanel" class="panel status" aria-labelledby="readyTitle" hidden>

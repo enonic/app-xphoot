@@ -53,6 +53,10 @@ interface PlayerPhrases {
         fromPlace: string;
         won: string;
         placeOf: string;
+        colours: string;
+        coloursAuto: string;
+        coloursLight: string;
+        coloursDark: string;
         score: PluralPhrases;
         ordinal: PluralPhrases;
     };
@@ -284,7 +288,8 @@ avatarRemove.addEventListener('click', () => {
 // Colours: Auto follows the phone's light or dark mode. Light or Dark is kept in a cookie, so the page
 // comes in those colours from the server, without a flash of the others.
 const COLOURS_COOKIE = 'xphoot-colours';
-const colourButtons = [...document.querySelectorAll<HTMLButtonElement>('#colours button')];
+const coloursButton = $<HTMLButtonElement>('#colours');
+const NEXT_COLOURS: Record<Colours, Colours> = {auto: 'light', light: 'dark', dark: 'auto'};
 const themeColours = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
 themeColours.forEach((meta) => (meta.dataset.auto = meta.content));
 const pickedColours = (): Colours => {
@@ -293,13 +298,13 @@ const pickedColours = (): Colours => {
     return picked === 'light' || picked === 'dark' ? picked : 'auto';
 };
 showColours(pickedColours());
-colourButtons.forEach((button) => button.addEventListener('click', () => {
-    const colours = button.dataset.colours as Colours;
+coloursButton.addEventListener('click', () => {
+    const colours = NEXT_COLOURS[pickedColours()];
     document.cookie = colours === 'auto'
         ? `${COLOURS_COOKIE}=; path=/; max-age=0; samesite=lax`
         : `${COLOURS_COOKIE}=${colours}; path=/; max-age=${400 * 24 * 3600}; samesite=lax`; // as long as browsers keep one
     showColours(colours);
-}));
+});
 
 if (!playerNick) {
     loadProfile(); // a new game: the nickname and photo of the last one
@@ -1109,7 +1114,10 @@ function showColours(colours: Colours) {
     }
     const forced = themeColours.find((meta) => meta.media.includes(colours))?.dataset.auto;
     themeColours.forEach((meta) => (meta.content = forced ?? meta.dataset.auto ?? meta.content));
-    colourButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.colours === colours)));
+    coloursButton.dataset.colours = colours;
+    const names = {auto: t.player.coloursAuto, light: t.player.coloursLight, dark: t.player.coloursDark};
+    coloursButton.setAttribute('aria-label', `${t.player.colours}: ${names[colours]}`);
+    coloursButton.title = names[colours];
 }
 
 function forgetProfile() {

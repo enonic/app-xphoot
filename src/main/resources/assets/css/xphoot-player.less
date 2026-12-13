@@ -264,47 +264,49 @@ input {
     display: none;
 }
 
-/* Colours: Auto, Light or Dark, under the join form */
-.colours {
+/* Colours: one round button in the corner of the join screen, its icon the colours now */
+.colours-button {
+    position: absolute;
+    top: calc(var(--safe-top) + 0.75rem);
+    right: calc(var(--safe-right) + 0.75rem);
+    z-index: 5;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 0.25rem 0.5rem;
-    margin: 0;
-    font-size: 0.95rem;
-}
-
-.colour-options {
-    display: inline-flex;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
     border: 2px solid var(--ink);
-    border-radius: 999px;
-    overflow: hidden;
-}
-
-.colour-options button {
-    min-width: 3.5rem;
-    min-height: 2.75rem;
-    padding: 0.25rem 0.75rem;
-    border: 0;
-    background: transparent;
+    border-radius: 50%;
+    background: var(--paper);
     color: var(--ink);
-    font-weight: 600;
     touch-action: manipulation;
-}
 
-.colour-options button + button {
-    border-left: 2px solid var(--ink);
-}
+    svg {
+        display: none;
+        width: 1.5rem;
+        height: 1.5rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
 
-.colour-options button[aria-pressed="true"] {
-    background: var(--ink);
-    color: var(--brand);
-}
+    .filled {
+        fill: currentColor;
+    }
 
-.colour-options button:focus-visible {
-    outline: 3px solid var(--focus);
-    outline-offset: -5px;
+    &[data-colours="auto"] .colours-auto,
+    &[data-colours="light"] .colours-light,
+    &[data-colours="dark"] .colours-dark {
+        display: block;
+    }
+
+    &:focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
+    }
 }
 
 .remembered .text-button {
