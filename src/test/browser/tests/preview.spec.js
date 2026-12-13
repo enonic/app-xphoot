@@ -32,6 +32,8 @@ test('a quiz in Content Studio', async ({browser}) => {
     const host = page.getByRole('link', {name: 'Host a game'});
     await expect(host, 'hosting opens a tab of its own, out of the editor').toHaveAttribute('target', '_blank');
     await expect(page.locator('.answers .correct')).toContainText('Right answer');
+    await expect(page.locator('.answers li').first().locator('svg.shape use'), 'answers show their shapes, as in the game').toHaveAttribute('href', '#shape-red');
+    await expect(page.locator('.answers li').first().getByText('Circle:'), 'which screen readers read').toHaveClass('visually-hidden');
     expect(await page.evaluate(() => document.activeElement === document.body), 'the page takes no focus from the editor').toBe(true);
     await expectAccessible(page, 'quiz overview');
     expect(page.errors).toEqual([]);

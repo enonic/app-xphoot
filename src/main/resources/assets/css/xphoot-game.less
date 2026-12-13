@@ -122,7 +122,7 @@ h1 {
     li {
         display: flex;
         flex-wrap: wrap;
-        align-items: baseline;
+        align-items: center;
         gap: 0.25rem 0.6rem;
         padding: 0.6rem 0.8rem;
         border: 3px solid transparent;
@@ -142,16 +142,35 @@ h1 {
     }
 }
 
+.shape-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
 .shape {
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    flex: none;
+    align-self: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    fill: currentColor;
 }
 
 .text {
     flex: 1 1 8rem;
     font-weight: bold;
     overflow-wrap: anywhere;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 .right {

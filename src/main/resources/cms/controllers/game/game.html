@@ -10,6 +10,13 @@
     <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/xphoot-game.css" type="text/css"/>
 </head>
 <body>
+<!-- Same shapes as on the shared screen and the players' phones -->
+<svg xmlns="http://www.w3.org/2000/svg" class="shape-defs" aria-hidden="true">
+    <symbol id="shape-red" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42"/></symbol>
+    <symbol id="shape-blue" viewBox="0 0 100 100"><rect x="12" y="12" width="76" height="76"/></symbol>
+    <symbol id="shape-green" viewBox="0 0 100 100"><polygon points="50,8 94,88 6,88"/></symbol>
+    <symbol id="shape-yellow" viewBox="0 0 100 100"><polygon points="22,8 50,36 78,8 92,22 64,50 92,78 78,92 50,64 22,92 8,78 36,50 8,22"/></symbol>
+</svg>
 <main class="quiz">
     <header>
         <img class="logo" alt="xpHoot" data-th-src="${assets.logo}" width="487" height="235"/>
@@ -38,12 +45,14 @@
             </p>
             <ul class="answers">
                 <li class="red correct" data-th-each="answer : ${question.answers}" data-th-class="|${answer.colour}${answer.correct ? ' correct' : ''}|">
-                    <span class="shape" data-th-text="${answer.shape}">Circle</span>
+                    <svg class="shape" aria-hidden="true" focusable="false"><use href="#shape-red" data-th-href="|#shape-${answer.colour}|"/></svg>
+                    <span class="visually-hidden" data-th-text="|${answer.shape}:|">Circle:</span>
                     <span class="text" data-th-text="${answer.text}">Amiga 500</span>
                     <strong class="right" data-th-if="${answer.correct}" data-th-text="${t.game.correct}">Right answer</strong>
                 </li>
                 <li class="blue" data-th-remove="all">
-                    <span class="shape">Square</span>
+                    <svg class="shape" aria-hidden="true" focusable="false"><use href="#shape-blue"/></svg>
+                    <span class="visually-hidden">Square:</span>
                     <span class="text">Atari ST</span>
                 </li>
             </ul>
