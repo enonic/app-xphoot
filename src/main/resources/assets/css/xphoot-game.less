@@ -119,11 +119,14 @@ h1 {
     padding: 0;
     list-style: none;
 
+    // the shape in a column of its own: the answer and "Right answer" line up beside it, and every
+    // card's content is centred in its row
     li {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-content: center;
         align-items: center;
-        gap: 0.25rem 0.6rem;
+        gap: 0.15rem 0.6rem;
         padding: 0.6rem 0.8rem;
         border: 3px solid transparent;
         border-radius: 0.4rem;
@@ -150,15 +153,12 @@ h1 {
 }
 
 .shape {
-    flex: none;
-    align-self: center;
     width: 1.4rem;
     height: 1.4rem;
     fill: currentColor;
 }
 
 .text {
-    flex: 1 1 8rem;
     font-weight: bold;
     overflow-wrap: anywhere;
 }
@@ -174,9 +174,10 @@ h1 {
 }
 
 .right {
+    grid-column: 2;
     font-size: 0.85rem;
 
     &::before {
-        content: "✓ ";
+        content: "\2713\00a0";
     }
 }
