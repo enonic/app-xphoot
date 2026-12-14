@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-th-lang="${lang}">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title data-th-text="|${pageTitle} – xpHoot|">Results – xpHoot</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+    <meta name="theme-color" data-th-content="${pwa.themeColor}" content="#51a8fa"/>
+    <link rel="icon" type="image/svg+xml" data-th-href="${pwa.icon}" href="../../../assets/img/icon.svg"/>
+    <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/xphoot-result.css" type="text/css"/>
+</head>
+<body>
+<main class="results">
+    <img class="logo" alt="xpHoot" data-th-src="${assets.logo}" width="487" height="242"/>
+    <h1 data-th-text="${title}">Nerd quiz</h1>
+    <p class="meta">
+        <time data-th-if="${hasPlayed}" data-th-datetime="${playedIso}" data-th-text="${played}">12 Dec 2026 18:30</time>
+        <span data-th-if="${hasPlayed}" aria-hidden="true"> · </span>
+        <span data-th-text="${count}">3 players</span>
+    </p>
+
+    <table data-th-if="${hasPlayers}">
+        <caption class="visually-hidden" data-th-text="${t.result.caption}">Players by score</caption>
+        <thead>
+        <tr>
+            <th scope="col" data-th-text="${t.result.place}">Place</th>
+            <th scope="col" data-th-text="${t.result.player}">Player</th>
+            <th scope="col" data-th-text="${t.result.score}">Score</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr data-th-each="player : ${players}" data-th-class="${player.className}">
+            <td class="place" data-th-text="${player.place}">1</td>
+            <th class="nick" scope="row" data-th-text="${player.nick}">alice</th>
+            <td class="score" data-th-text="${player.score}">1850</td>
+        </tr>
+        </tbody>
+    </table>
+    <p data-th-unless="${hasPlayers}" data-th-text="${t.result.nobody}">Nobody played this game.</p>
+</main>
+</body>
+</html>

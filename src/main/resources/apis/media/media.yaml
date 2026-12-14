@@ -1,0 +1,5 @@
+kind: "API"
+title: "xpHoot media"
+description: "Image and audio URLs for question media"
+allow:
+  - "role:system.everyone"

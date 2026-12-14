@@ -1,0 +1,169 @@
+/* A quiz, as Content Studio shows it: its questions and answers */
+
+@import "_palette";
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: @brand;
+    color: @ink;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Geneva, Verdana, sans-serif;
+    font-size: 1.0625rem;
+    line-height: 1.4;
+}
+
+.quiz {
+    padding: 1.5rem clamp(1rem, 3vw, 2.5rem) 3rem;
+}
+
+header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.logo {
+    width: min(40vw, 9rem);
+    height: auto;
+}
+
+h1 {
+    margin: 1rem 0 0.25rem;
+    font-size: clamp(1.6rem, 6vw, 2.4rem);
+    overflow-wrap: anywhere;
+}
+
+.meta {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.questions {
+    margin: 2rem 0 0;
+    padding: 0;
+    list-style: none;
+
+    > li {
+        margin: 0 0 1rem;
+        padding: 1rem;
+        border-radius: 0.5rem;
+        background: @paper;
+    }
+
+    h2 {
+        display: flex;
+        gap: 0.6rem;
+        margin: 0 0 0.75rem;
+        font-size: 1.15rem;
+        overflow-wrap: anywhere;
+    }
+
+    img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        max-height: 20rem;
+        margin: 0 auto 0.75rem;
+        object-fit: contain;
+    }
+}
+
+.number {
+    flex: none;
+    min-width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 50%;
+    background: @ink;
+    color: @paper;
+    font-size: 0.95rem;
+    line-height: 1.8rem;
+    text-align: center;
+}
+
+.details {
+    margin: 0 0 0.75rem;
+    font-size: 0.95rem;
+}
+
+.answers {
+    display: grid;
+    // two by two, as on the shared screen; one column on narrow screens
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    // the shape in a column of its own: the answer and "Right answer" line up beside it, and every
+    // card's content is centred in its row
+    li {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-content: center;
+        align-items: center;
+        gap: 0.15rem 0.6rem;
+        padding: 0.6rem 0.8rem;
+        border: 3px solid transparent;
+        border-radius: 0.4rem;
+        color: @white;
+    }
+
+    // all meet 4.5:1 with their text colour
+    .red { background: @red; }
+    .blue { background: @blue; }
+    .green { background: @green; }
+    .yellow { background: @yellow; color: @ink; }
+
+    .correct {
+        border-color: @ink;
+        box-shadow: inset 0 0 0 2px @paper;
+    }
+}
+
+.shape-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+.shape {
+    width: 1.4rem;
+    height: 1.4rem;
+    fill: currentColor;
+}
+
+.text {
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.right {
+    grid-column: 2;
+    font-size: 0.85rem;
+
+    &::before {
+        content: "\2713\00a0";
+    }
+}
+
+@media (max-width: 40rem) {
+    .answers {
+        grid-template-columns: 1fr;
+    }
+}

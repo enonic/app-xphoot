@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en" data-th-lang="${lang}">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title data-th-text="|${t.host.title} – xpHoot|">Host a game – xpHoot</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <meta name="theme-color" data-th-content="${pwa.themeColor}" content="#51a8fa"/>
+    <link rel="manifest" data-th-href="${pwa.manifestUrl}" href="/manifest.webmanifest"/>
+    <link rel="icon" type="image/svg+xml" data-th-href="${pwa.icon}" href="../../../assets/img/icon.svg"/>
+    <link rel="apple-touch-icon" data-th-href="${pwa.touchIcon}" href="../../../assets/img/apple-touch-icon.png"/>
+    <meta name="apple-mobile-web-app-title" content="xpHoot"/>
+    <!-- fetch the script's imports right away instead of after the script -->
+    <link rel="modulepreload" data-th-href="${assets.js}" href="../../../assets/js/xphoot-host.js"/>
+    <link rel="modulepreload" data-th-href="${assets.common}" href="../../../assets/js/xphoot-common.js"/>
+    <link rel="modulepreload" data-th-href="${assets.pwa}" href="../../../assets/js/xphoot-pwa.js"/>
+    <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/xphoot-host.css"
+          type="text/css"/>
+</head>
+<body class="hostview" data-th-classappend="${christmas} ? 'christmas'" data-th-data-config="${config}" data-th-data-sw-url="${pwa.swUrl}" data-th-data-sw-scope="${pwa.swScope}">
+
+<!-- Same shapes as on the players' phones, so colour is never the only cue -->
+<svg xmlns="http://www.w3.org/2000/svg" class="shape-defs" aria-hidden="true">
+    <symbol id="shape-red" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42"/></symbol>
+    <symbol id="shape-blue" viewBox="0 0 100 100"><rect x="12" y="12" width="76" height="76"/></symbol>
+    <symbol id="shape-green" viewBox="0 0 100 100"><polygon points="50,8 94,88 6,88"/></symbol>
+    <symbol id="shape-yellow" viewBox="0 0 100 100"><polygon points="50,6 62,38 96,39 69,60 78,93 50,74 22,93 31,60 4,39 38,38"/></symbol>
+</svg>
+
+<main id="panels">
+
+<!-- hidden from the start for a big screen link, which has the code: the game comes instead -->
+<div id="selectPanel" data-th-hidden="${showing}">
+    <h1 id="selectPanelLogo">
+        <img alt="xpHoot (click for full screen)" data-th-alt="${t.host.logo}" data-th-src="${assets.logo}" width="487" height="242"/>
+    </h1>
+    <form id="screenForm" novalidate>
+        <div>
+            <p id="screenCodeField">
+                <label for="screenCode" data-th-text="${t.host.screenCode}">Screen code</label>
+                <input type="text" id="screenCode" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off"
+                       minlength="8" maxlength="8" pattern="[A-Za-z0-9]{8}" aria-describedby="screenCodeHint"/>
+                <span id="screenCodeHint" data-th-text="${t.host.screenCodeHint}">Shown on the remote control.</span>
+            </p>
+            <button id="showScreen" data-th-text="${t.host.show}">Show the game</button>
+            <p id="codeError" role="alert" hidden></p>
+            <p id="hostGame"><a href="/host" data-th-href="${remoteUrl}" data-th-text="${t.host.hostGame}">Host a game</a></p>
+        </div>
+    </form>
+
+</div>
+
+<div id="joinPanel" hidden>
+    <div id="joinPin">
+        <div id="joinText">
+            <div id="joinPinUrl"><span data-th-text="${t.host.joinAt}">Join at</span> <span data-th-text="${joinUrl}">&lt; xpHoot URL&gt;</span></div>
+            <h1 id="joinPinPin"><span data-th-text="${t.host.gamePin}">Game PIN:</span> <span id="pin">12345</span></h1>
+        </div>
+        <figure id="joinQr" data-th-classappend="${joinQr == null} ? 'loading'">
+            <img alt="QR code linking to the game" data-th-alt="${t.host.qrCode}" data-th-src="${joinQr}"
+                 width="600" height="600" loading="eager" fetchpriority="high"/>
+            <figcaption data-th-text="${t.host.scanToJoin}">Scan to join</figcaption>
+        </figure>
+    </div>
+    <div id="joinPlayers">
+        <div id="joinStartContainer">
+            <p id="joinStart" role="status"><span data-th-text="${t.host.waiting}">Waiting for Players</span><span class="one">.</span><span class="two">.</span><span class="three">.</span></p>
+        </div>
+
+        <div id="joinPlayersHeader" hidden>
+            <h2 id="joinPlayersTitle"></h2>
+        </div>
+
+        <ul id="players"></ul>
+    </div>
+</div>
+
+<div id="questionPanel" hidden>
+    <div id="progressbar"></div>
+
+    <div id="questionHeader">
+        <h1 id="questionText"></h1>
+        <img id="questionImage" alt="" hidden/>
+        <figure id="answerChart" hidden>
+            <ul></ul>
+            <figcaption></figcaption>
+        </figure>
+
+        <!-- On solid discs at the sides, so they read the same over any image -->
+        <div id="countdown" role="timer" aria-label="Time left" data-th-aria-label="${t.host.timeLeft}" hidden>
+            <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+                <circle class="ringTrack" cx="50" cy="50" r="44"/>
+                <circle class="ring" cx="50" cy="50" r="44" pathLength="100"/>
+            </svg>
+            <span class="countdownValue">20</span>
+        </div>
+        <div class="answerCount" hidden>
+            <span class="answerCountValue">0</span>
+            <span class="answerCountLabel" data-th-text="${t.host.answers.other}">answers</span>
+        </div>
+
+        <audio id="questionAudio"></audio>
+        <audio id="gameAudio" loop="loop"></audio>
+        <audio id="soundAudio"></audio>
+    </div>
+    <div class="answer-grid-wrapper">
+        <div id="answer-grid" class="answer-grid-4">
+            <div id="answerRed" class="answerRed"><svg class="answerImage" aria-hidden="true" focusable="false"><use href="#shape-red"/></svg>
+                <span class="answerText"></span>
+            </div>
+            <div id="answerBlue" class="answerBlue"><svg class="answerImage" aria-hidden="true" focusable="false"><use href="#shape-blue"/></svg>
+                <span class="answerText"></span>
+            </div>
+            <div id="answerGreen" class="answerGreen"><svg class="answerImage" aria-hidden="true" focusable="false"><use href="#shape-green"/></svg>
+                <span class="answerText"></span>
+            </div>
+            <div id="answerYellow" class="answerYellow"><svg class="answerImage" aria-hidden="true" focusable="false"><use href="#shape-yellow"/></svg>
+                <span class="answerText"></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="scoresPanel" hidden>
+    <div id="scoresHeader">
+        <h1 class="scoresHeaderText" data-th-text="${t.host.scoreboard}">Scoreboard</h1>
+    </div>
+    <div id="scoresPlayers">
+        <ul></ul>
+    </div>
+</div>
+
+<p id="pausedBanner" role="status" hidden data-th-text="${t.host.paused}">Paused</p>
+
+
+</main>
+
+
+<script type="module" data-th-src="${assets.js}" src="../../../assets/js/xphoot-host.js"></script>
+</body>
+</html>

@@ -1,11 +1,13 @@
 [versions]
-thymeleaf = "3.0.1"
-cache = "3.0.1"
-httpClient = "4.0.1"
-asset = "2.0.1"
+thymeleaf = "3.1.0"
+cache = "3.1.0"
+httpClient = "4.1.0"
+asset = "2.1.0"
+qrcode = "3.1.0"
 
 [libraries]
 lib-thymeleaf = { module = "com.enonic.lib:lib-thymeleaf", version.ref = "thymeleaf" }
 lib-cache = { module = "com.enonic.lib:lib-cache", version.ref = "cache" }
 lib-httpClient = { module = "com.enonic.lib:lib-http-client", version.ref = "httpClient" }
 lib-asset = { module = "com.enonic.lib:lib-asset", version.ref = "asset" }
+lib-qrcode = { module = "com.enonic.lib:lib-qrcode", version.ref = "qrcode" }

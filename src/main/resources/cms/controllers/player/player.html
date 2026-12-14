@@ -1,66 +1,169 @@
 <!doctype html>
-<html xmlns:th="http://www.w3.org/1999/xhtml">
+<html lang="en" data-th-lang="${lang}" data-th-data-colours="${colours}">
 <head>
     <meta charset="utf-8"/>
-    <title>XPHoot - Player</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <link rel="stylesheet" data-th-href="${portal.assetUrl({'_path=css/xphoot-player.css'})}" href="../../../assets/css/xphoot-player.css"
+    <meta name="robots" content="noindex, nofollow"/>
+    <title data-th-text="|${t.player.title} – xpHoot|">Join game – xpHoot</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+    <meta name="theme-color" media="(prefers-color-scheme: light)" data-th-content="${pwa.themeColor}" content="#51a8fa"/>
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#14202e"/>
+    <link rel="manifest" data-th-href="${pwa.manifestUrl}" href="/manifest.webmanifest"/>
+    <link rel="icon" type="image/svg+xml" data-th-href="${pwa.icon}" href="../../../assets/img/icon.svg"/>
+    <link rel="apple-touch-icon" data-th-href="${pwa.touchIcon}" href="../../../assets/img/apple-touch-icon.png"/>
+    <meta name="apple-mobile-web-app-title" content="xpHoot"/>
+    <!-- fetch the script's imports right away instead of after the script -->
+    <link rel="modulepreload" data-th-href="${assets.js}" href="../../../assets/js/xphoot-player.js"/>
+    <link rel="modulepreload" data-th-href="${assets.common}" href="../../../assets/js/xphoot-common.js"/>
+    <link rel="modulepreload" data-th-href="${assets.pwa}" href="../../../assets/js/xphoot-pwa.js"/>
+    <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/xphoot-player.css"
           type="text/css"/>
 </head>
-<body class="playerview">
+<body class="playerview" data-th-classappend="${christmas} ? 'christmas'" data-th-data-config="${config}" data-th-data-sw-url="${pwa.swUrl}" data-th-data-sw-scope="${pwa.swScope}">
 
+<!-- Shapes used on the answer buttons, so colour is never the only cue -->
+<svg xmlns="http://www.w3.org/2000/svg" class="shape-defs" aria-hidden="true">
+    <symbol id="shape-red" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42"/></symbol>
+    <symbol id="shape-blue" viewBox="0 0 100 100"><rect x="12" y="12" width="76" height="76"/></symbol>
+    <symbol id="shape-green" viewBox="0 0 100 100"><polygon points="50,8 94,88 6,88"/></symbol>
+    <symbol id="shape-yellow" viewBox="0 0 100 100"><polygon points="50,6 62,38 96,39 69,60 78,93 50,74 22,93 31,60 4,39 38,38"/></symbol>
+</svg>
 
-<div id="joinPanel" style="display: none;">
-    <img data-th-src="${portal.assetUrl({'_path=img/logo.png'})}"/>
+<p id="connection" class="connection" role="status" aria-live="polite"></p>
 
-    <fieldset class="joinPanelFields">
-        <div class="joinElement">
-            <input id="pin" type="text" value="" placeholder="PIN" maxlength="5" autocapitalize="off" autocorrect="off"/>
-        </div>
-        <div class="joinElement">
-            <input id="nick" type="text" value="" placeholder="Nick" maxlength="20" autocapitalize="off" autocorrect="off"/>
-        </div>
-        <div class="joinElement">
-            <button type="button" name="send" id="sendJoin">Join</button>
-        </div>
-        <div id="message"></div>
-    </fieldset>
-</div>
+<main>
+    <section id="joinPanel" class="panel join" aria-labelledby="joinTitle" hidden>
+        <!-- the colours, tap by tap: Auto (as the phone is), Light, Dark; Light and Dark are kept on the phone -->
+        <button type="button" id="colours" class="colours-button" data-colours="auto"
+                aria-label="Colours: Auto" data-th-aria-label="|${t.player.colours}: ${t.player.coloursAuto}|">
+            <svg class="colours-auto" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="filled"/></svg>
+            <svg class="colours-light" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+            <svg class="colours-dark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" class="filled"/></svg>
+        </button>
+        <img class="logo" alt="" data-th-src="${assets.logo}" width="487" height="242"/>
+        <h1 id="joinTitle" class="visually-hidden" tabindex="-1" data-th-text="${t.player.joinTitle}">Join an xpHoot game</h1>
 
-<div id="readyPanel" style="display: none;">
-    <h3>Get ready <span id="readyNick"></span>!</h3>
-</div>
-
-<div id="questStartPanel" style="display: none;">
-    <div class="answer-grid-wrapper">
-        <div id='answer-grid' class="answer-grid-4">
-            <div id="answerRed" class="answerRed"><img class="answerImage" th:src="${portal.assetUrl({'_path=img/circle.png'})}"/></div>
-            <div id="answerBlue" class="answerBlue"><img class="answerImage" th:src="${portal.assetUrl({'_path=img/square.png'})}"/></div>
-            <div id="answerGreen" class="answerGreen"><img class="answerImage" th:src="${portal.assetUrl({'_path=img/triangle.png'})}"/>
+        <form id="joinForm" class="join-form" novalidate="novalidate">
+            <div class="field" id="pinField">
+                <label for="pin" data-th-text="${t.player.pin}">Game PIN</label>
+                <input id="pin" name="pin" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5"
+                       autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next"
+                       aria-describedby="message" required="required"/>
             </div>
-            <div id="answerYellow" class="answerYellow"><img class="answerImage" th:src="${portal.assetUrl({'_path=img/cross.png'})}"/>
+            <div class="field">
+                <label for="nick" data-th-text="${t.player.nick}">Nickname</label>
+                <input id="nick" name="nick" type="text" maxlength="20" autocomplete="nickname"
+                       autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
+                       aria-describedby="message" required="required"/>
             </div>
+            <!-- an optional photo for the big screen: the phone makes it a small square JPEG -->
+            <div class="field photo-field">
+                <span id="photoLabel" class="label" data-th-text="${t.player.photo}">Profile picture (optional)</span>
+                <!-- the circle adds or changes the photo; beside it, Add a picture without one, Remove picture with one -->
+                <div class="photo-picker">
+                    <button type="button" id="avatarFace" class="avatar avatar-preview" aria-describedby="photoLabel"
+                            aria-label="Add a picture" data-th-aria-label="${t.player.addPhoto}">
+                        <img id="avatarPreview" alt="" width="192" height="192" hidden/>
+                        <svg class="avatar-blank" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="9" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+                        <!-- a camera: the circle takes a photo -->
+                        <svg class="photo-badge" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                    </button>
+                    <button type="button" id="avatarPick" class="secondary" aria-describedby="photoLabel"
+                            data-th-text="${t.player.addPhoto}">Add a picture</button>
+                    <button type="button" id="avatarRemove" class="text-button" hidden
+                            data-th-text="${t.player.removePhoto}">Remove picture</button>
+                    <input id="avatarInput" type="file" accept="image/*" tabindex="-1" aria-hidden="true" hidden/>
+                </div>
+            </div>
+            <!-- the nickname and photo of the last game, kept on the phone until the player forgets them -->
+            <p id="remembered" class="remembered" hidden>
+                <span id="rememberedText" data-th-text="${t.player.remembered}">Remembered on this phone.</span>
+                <button type="button" id="forgetMe" class="text-button" aria-describedby="rememberedText"
+                        data-th-text="${t.player.forgetMe}">Forget me</button>
+            </p>
+            <p id="message" class="message" role="alert"></p>
+            <button type="submit" id="sendJoin" class="primary" data-th-text="${t.player.join}">Join</button>
+        </form>
+
+    </section>
+
+    <section id="readyPanel" class="panel status" aria-labelledby="readyTitle" hidden>
+        <div class="avatar own-avatar" aria-hidden="true"><img alt="" width="192" height="192" hidden/></div>
+        <h1 id="readyTitle" tabindex="-1"></h1>
+        <p id="readyText"></p>
+    </section>
+
+    <section id="questStartPanel" class="panel question" aria-labelledby="questionText" hidden>
+        <header class="question-header">
+            <h1 id="questionText" tabindex="-1"></h1>
+            <!-- keeps its height whatever it shows, so the answers below never move under a finger -->
+            <div class="answer-bar">
+                <p id="answerStatus" class="answer-status" aria-live="polite"></p>
+                <button type="button" id="changeAnswer" class="change-answer" hidden data-th-text="${t.player.changeAnswer}">Change answer</button>
+            </div>
+        </header>
+        <!-- the time left to answer, as on the big screen -->
+        <div class="time-left" aria-hidden="true" hidden><div id="timeLeftBar" class="time-left-bar"></div></div>
+        <div id="answer-grid" class="answer-grid answer-grid-4" role="group" aria-labelledby="questionText">
+            <button type="button" id="answerRed" class="answer answerRed" data-color="red">
+                <svg class="shape" aria-hidden="true" focusable="false"><use href="#shape-red"/></svg>
+                <span class="visually-hidden" data-th-text="|${t.shape.red}:|">Circle:</span>
+                <span class="answerText"></span>
+            </button>
+            <button type="button" id="answerBlue" class="answer answerBlue" data-color="blue">
+                <svg class="shape" aria-hidden="true" focusable="false"><use href="#shape-blue"/></svg>
+                <span class="visually-hidden" data-th-text="|${t.shape.blue}:|">Square:</span>
+                <span class="answerText"></span>
+            </button>
+            <button type="button" id="answerGreen" class="answer answerGreen" data-color="green">
+                <svg class="shape" aria-hidden="true" focusable="false"><use href="#shape-green"/></svg>
+                <span class="visually-hidden" data-th-text="|${t.shape.green}:|">Triangle:</span>
+                <span class="answerText"></span>
+            </button>
+            <button type="button" id="answerYellow" class="answer answerYellow" data-color="yellow">
+                <svg class="shape" aria-hidden="true" focusable="false"><use href="#shape-yellow"/></svg>
+                <span class="visually-hidden" data-th-text="|${t.shape.yellow}:|">Star:</span>
+                <span class="answerText"></span>
+            </button>
         </div>
-    </div>
-</div>
+    </section>
 
-<div id="correctAnswerPanel" style="display: none;">
-    <h3>Correct!</h3>
-</div>
+    <section id="correctAnswerPanel" class="panel result correct" aria-labelledby="correctTitle" hidden>
+        <span class="result-icon" aria-hidden="true">✓</span>
+        <h1 id="correctTitle" tabindex="-1" data-th-text="${t.player.correct}">Correct!</h1>
+        <p class="result-detail"></p>
+        <p class="result-points"></p>
+    </section>
 
-<div id="wrongAnswerPanel" style="display: none;">
-    <h3>Wrong!</h3>
-</div>
+    <section id="wrongAnswerPanel" class="panel result wrong" aria-labelledby="wrongTitle" hidden>
+        <span class="result-icon" aria-hidden="true">✗</span>
+        <h1 id="wrongTitle" tabindex="-1" data-th-text="${t.player.wrong}">Wrong!</h1>
+        <p class="result-detail"></p>
+        <p class="result-points"></p>
+    </section>
 
+    <!-- While the big screen shows the scoreboard: where the player stands -->
+    <section id="standingPanel" class="panel status" aria-labelledby="standingTitle" hidden>
+        <h1 id="standingTitle" tabindex="-1" class="place"></h1>
+        <p id="standingScore"></p>
+        <ul id="standingStats" class="result-stats"></ul>
+        <ul id="standingBoard" class="mini-board" aria-label="Standings" data-th-aria-label="${t.player.standings}"></ul>
+    </section>
 
-<div id="quizEndPanel" style="display: none;">
-    <div id="quizResultText">Game Over!</div>
-    <div id="quizResultPlace"><span id="playerPos"></span></div>
-</div>
+    <section id="missedPanel" class="panel status" aria-labelledby="missedTitle" hidden>
+        <h1 id="missedTitle" tabindex="-1" data-th-text="${t.player.missedTitle}">You missed that question</h1>
+        <p data-th-text="${t.player.missedText}">The connection dropped. You're back for the next one.</p>
+    </section>
 
+    <section id="quizEndPanel" class="panel status" aria-labelledby="quizResultText" hidden>
+        <div class="avatar own-avatar" aria-hidden="true"><img alt="" width="192" height="192" hidden/></div>
+        <h1 id="quizResultText" tabindex="-1" data-th-text="${t.player.gameOver}">Game over!</h1>
+        <p id="playerPos" class="place"></p>
+        <p id="playerScore"></p>
+        <ul id="finalStats" class="result-stats"></ul>
+        <ul id="finalBoard" class="mini-board" aria-label="Standings" data-th-aria-label="${t.player.standings}"></ul>
+    </section>
+</main>
 
-<script data-th-src="${portal.serviceUrl({'_service=init', 'r=player'})}" src="#"></script>
-<script data-th-src="${portal.assetUrl({'_path=js/jquery-3.4.1.min.js'})}" src="../../../assets/js/jquery-3.4.1.min.js"></script>
-<script data-th-src="${portal.assetUrl({'_path=js/xphoot-player.js'})}" src="../../../assets/js/xphoot-player.js"></script>
+<script type="module" data-th-src="${assets.js}" src="../../../assets/js/xphoot-player.js"></script>
 </body>
 </html>

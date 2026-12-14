@@ -1,11 +1,11 @@
 
 # xpHoot App
 
-![xpHoot Logo](./src/main/resources/assets/img/logo.png)
+![xpHoot Logo](./src/main/resources/assets/img/logo.svg)
 
 ## The Quest
 
-Once upon a time, three backend-developers that were awed by the enjoyment of http://kahoot.it asked themselves how difficult it would be to create a (suspiciously) similar app using Enonic XP. They wondered if the powers of [lib/xp/websockets](http://repo.enonic.com/public/com/enonic/xp/docs/6.5.2/docs-6.5.2-libdoc.zip!/module-lib_xp_websocket.html), a single sprint, their bare hands and meagre front-end skills would be enough to conquer this quest?
+Once upon a time, three backend-developers that were awed by the enjoyment of http://kahoot.it asked themselves how difficult it would be to create a (suspiciously) similar app using Enonic XP. They wondered if the powers of [lib/xp/websocket](https://developer.enonic.com/docs/xp/stable/api/lib-websocket), a single sprint, their bare hands and meagre front-end skills would be enough to conquer this quest?
 
 ## The Journey
 
@@ -16,34 +16,39 @@ After only two days of travel, the beast of css stood before them, the last obst
 
 ## Features
 
-* Easily create and manage quizzes in the Content Studio
+* Easily create and manage quizzes in the Content Studio, where a quiz shows its questions, answers and pictures
 * Support for Images in questions
-* Support for Spotify-id's and uploaded mp3-files in questions
+* Support for Apple Music and Deezer songs and uploaded audio files in questions
 * Quiz background music
+* Players join by scanning the QR code on the shared screen, and may add a profile picture; the phone remembers both for the next game
+* The host runs the game from a remote control on a phone or laptop (`<site>/host`), and any number of shared screens can show it (`<site>/screen`)
+* A site may ask for a **Start PIN** before a new game can be started
 * Results are stored and will be used for statistics in future versions
+* English and Norwegian
+* Light and dark colours on the phones: as the phone is set, or picked by the player
+* Installs as an app: a scanned QR code goes to the open window, and on Android a picture can be shared to it as the profile picture
+* Christmas theme
 
-## Upcoming features
+## Music
 
-* ~~Client keep-alive handling~~
-* ~~End question-timer when all connected players have answered~~
-* Quiz statistics
-* Show score stats/changes on client on answer
+Songs in questions are picked from Apple Music or Deezer in Content Studio, and their 30 second preview is played.
+No account or key is needed. 
 
-## Spotify Integration
-
-Using Spotify music tracks in the questions requires access to their [API](https://developer.spotify.com/web-api/). 
-Previously Spotify API was open but [now the requests need to be authenticated](https://developer.spotify.com/news-stories/2017/01/27/removing-unauthenticated-calls-to-the-web-api/).
-
-To set up Spotify in xpHoot follow these steps:
-- Go to https://developer.spotify.com/my-applications/ 
-- Sign in or register as a new user.
-- Click on "Create an App" and enter a name and a description.
-- Copy the text from the generated **Client ID** and **Client Secret**.
+To choose the Apple Music store the songs come from:
 - Edit the xpHoot site in Enonic XP.
 - Click the pencil icon to edit the xpHoot App settings.
-- Enter the **Client ID** and **Client Secret**. Click Apply and then Save.
+- Enter the two-letter **Music country**, e.g. NO. Click Apply and then Save.
 
-Note that _not all_ the tracks available provide the 30 second preview that can be used in xpHoot questions. (See also [issue #592](https://github.com/spotify/web-api/issues/592) and [issue #516](https://github.com/spotify/web-api/issues/516)). 
+The US store is used when it is empty. The same settings have the **Theme** (Standard or Christmas) and the **Start PIN**: when it is set, the remote control asks for it to start a game. Ten wrong ones in a row stop new games for ten minutes.
 
-Tracks that support the preview will appear with a small music note icon :musical_note: in Content Studio editor. 
+The QR codes and the links between the pages use the site's own **Base URL** (the site's form in Content Studio) when it is set, e.g. `https://quiz.example.com`. Without one they use the address the page was opened on, which follows virtual hosts.
 
+## Building
+
+Requires Enonic XP 8.1 or later. Build with `./gradlew build` (JDK 25); Gradle downloads Node and pnpm.
+Browser tests: `pnpm build && pnpm test:browser`.
+
+## Credits
+
+Sounds from Wikimedia Commons: [Sleigh bells](https://commons.wikimedia.org/wiki/File:Sleigh_bells.wav) by The Midnite Wolf (CC0) and
+[Hurray](https://commons.wikimedia.org/wiki/File:Hurray.ogg) by starlite (public domain).

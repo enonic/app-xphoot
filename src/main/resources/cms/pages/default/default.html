@@ -1,28 +1,34 @@
 <!DOCTYPE html>
-<html>
+<html lang="en" data-th-lang="${lang}">
 <head>
-    <title>XpHoot</title>
+    <title>xpHoot</title>
     <meta charset="utf-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <link rel="stylesheet" data-th-href="${portal.assetUrl({'_path=css/main.css'})}" href="../../../assets/css/main.css"
+    <meta name="robots" content="noindex, nofollow"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+    <meta name="theme-color" data-th-content="${pwa.themeColor}" content="#51a8fa"/>
+    <link rel="manifest" data-th-href="${pwa.manifestUrl}" href="/manifest.webmanifest"/>
+    <link rel="icon" type="image/svg+xml" data-th-href="${pwa.icon}" href="../../../assets/img/icon.svg"/>
+    <link rel="apple-touch-icon" data-th-href="${pwa.touchIcon}" href="../../../assets/img/apple-touch-icon.png"/>
+    <meta name="apple-mobile-web-app-title" content="xpHoot"/>
+    <link rel="stylesheet" data-th-href="${assets.css}" href="../../../assets/css/main.css"
           type="text/css"/>
 </head>
-<body data-portal-component-type="page">
+<body data-th-classappend="${christmas} ? 'christmas'" data-portal-component-type="page" data-th-data-sw-url="${pwa.swUrl}" data-th-data-sw-scope="${pwa.swScope}">
 
 <main class="siteContent">
     <div data-portal-region="main" class="main-container">
-        <div class="logo-container">
-            <img data-th-src="${portal.assetUrl({'_path=img/logo.png'})}"/>
-            <div class="start-panel-element">
-                <a href="#" data-th-href="${playerUrl}">
-                    <button>Join</button>
-                </a>
-            </div>
-        </div>
+        <h1 class="logo-container">
+            <img alt="xpHoot" data-th-src="${assets.logo}" width="487" height="242"/>
+        </h1>
+        <a class="button" href="#" data-th-href="${playerUrl}" data-th-text="${t.front.join}">Join a game</a>
     </div>
 </main>
 
-<a class="start-master" href="#" data-th-href="${masterUrl}">Start a new game</a>
+<footer>
+    <a class="start-host" href="#" data-th-href="${hostUrl}" data-th-text="${t.front.host}">Host a game</a>
+    <a class="start-host" href="#" data-th-href="${screenUrl}" data-th-text="${t.front.show}">Show a game</a>
+</footer>
 
+<script type="module" data-th-src="${assets.pwa}" src="../../../assets/js/xphoot-pwa.js"></script>
 </body>
 </html>

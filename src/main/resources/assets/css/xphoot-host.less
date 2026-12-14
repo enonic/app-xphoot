@@ -1,0 +1,1170 @@
+@import "_palette";
+@import "_fields";
+
+// The host page is made for a big screen, so its sizes follow the screen width. On a phone that makes
+// them tiny: these keep a readable minimum.
+.fluid-text(@min; @size) {
+    font-size: ~"max(@{min}, @{size})";
+}
+@narrow: ~"(max-width: 40rem)";
+
+
+/* Elements are shown and hidden with the hidden attribute; no component style may override it */
+[hidden] {
+    display: none !important;
+}
+
+html {
+    height: 100%;
+    background-color: @white;
+}
+
+body {
+    min-height: 100%;
+    width: 100%;
+    font-family: Verdana, Geneva, sans-serif;
+    overflow: hidden;
+}
+
+body.hostview {
+    background-color: @brand;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    color: #333333;
+    isolation: isolate; // for the Christmas snow
+}
+
+@import "_snow";
+
+#selectPanel {
+    margin: 50px;
+    flex: 1;
+    border-radius: 25px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+#selectPanelLogo {
+    margin: 0;
+    font-size: inherit;
+    line-height: 0;
+}
+
+#selectPanelLogo > img {
+    height: auto;
+    width: 45vw;
+    max-width: 350px;
+    min-width: 250px;
+    padding-bottom: 35px;
+}
+
+// the code field, the button and the error message line up in one column
+#screenForm > div {
+    width: 45vw;
+    min-width: 250px;
+    max-width: 350px;
+}
+
+#codeError {
+    margin: 1em 0 0;
+    padding: 0.5em 0.75em;
+    border-radius: 6px;
+    background: @paper;
+    color: @red;
+    font-weight: bold;
+}
+
+#screenCodeField {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0 0 1em;
+    font-size: 20px;
+    font-weight: bold;
+    color: @ink;
+}
+
+#screenCodeHint {
+    font-size: 16px;
+    font-weight: normal;
+}
+
+#hostGame {
+    margin: 1.5em 0 0;
+    font-size: 18px;
+
+    a {
+        color: @ink;
+        font-weight: bold;
+    }
+
+    a:focus-visible {
+        outline: 3px solid @ink;
+        outline-offset: 2px;
+    }
+}
+
+#screenCode {
+    .text-field();
+    font-weight: normal;
+}
+
+#screenForm {
+    flex: 1;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+
+#showScreen {
+    display: block;
+    width: 100%;
+    height: 56px;
+    margin-top: 1em;
+    border: 0;
+    border-radius: 8px;
+    background: @ink;
+    color: @paper;
+    font: inherit;
+    font-size: 25px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#showScreen:focus-visible {
+    outline: 3px solid @ink;
+    outline-offset: 3px;
+}
+
+#joinPanel {
+    flex: 1;
+
+    // a short window, e.g. the preview in Content Studio, or more players than fit even in the smallest size:
+    // the lobby scrolls rather than cutting off the top or the last players (the page itself does not scroll)
+    height: 100vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: safe center;
+}
+
+// The band at the top: the address and the PIN on the left, the QR code as tall as the band on the right
+@join-gap: ~"clamp(1rem, 4vw, 50px)";
+@join-edge: ~"clamp(3px, 0.6vh, 8px)"; // the code has a white margin of its own
+
+#joinPin {
+    background-color: #6fc040;
+    width: 100%;
+    flex: 2;
+    min-height: 28vh; // its share of the screen, also when the players need more: the code is sized to the band
+    box-sizing: border-box;
+    padding: 0 @join-gap;
+    container-type: size;
+
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: @join-gap;
+
+    .fluid-text(1.25rem; 3vw);
+}
+
+#joinText {
+    flex: 0 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3em;
+}
+
+#joinPinPin {
+    flex: none;
+    margin: 0;
+    font: inherit;
+}
+
+#pin {
+    font-weight: bold;
+    font-family: "Courier New", Courier, monospace;
+    .fluid-text(1.75rem; 3.6vw);
+}
+
+// the address may be long, e.g. on a preview server: it wraps rather than pushing the code off the screen
+#joinPinUrl {
+    overflow-wrap: anywhere;
+}
+
+#joinPinUrl span {
+    .fluid-text(1rem; 2vw);
+}
+
+// "Scan to join" beside the code, not under it: the code gets the band's whole height
+#joinQr {
+    flex: none;
+    margin: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75em;
+    .fluid-text(1rem; 1.8vw);
+}
+
+#joinQr img {
+    height: ~"min(calc(100cqh - 2 * @{join-edge}), 45cqw)";
+    width: auto; // the attributes give the shape
+    aspect-ratio: 1;
+    background: white;
+    border-radius: 8px;
+    image-rendering: pixelated;
+}
+
+// laid out but not seen until the code has loaded
+#joinQr.loading {
+    visibility: hidden;
+}
+
+#joinQr figcaption {
+    order: -1;
+    max-width: 6em;
+    text-align: right;
+}
+
+#joinPlayers {
+    // the page shows through, and the Christmas snow with it
+    width: 100%;
+    overflow-x: clip; // players fly in from the right: no sideways scrolling meanwhile
+
+    flex: 5;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+#joinPlayersHeader {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+#joinStartContainer {
+    height: 24vh;
+}
+
+#joinStart {
+    display: inline-block;
+    font-family: inherit;
+    background: none;
+    border: 0;
+    margin-top: 40px;
+    margin-bottom: 40px;
+    padding-right: 10px;
+    padding-left: 10px;
+    .fluid-text(2rem; 5vw);
+    color: @ink;
+    border-radius: 10px;
+}
+
+#joinStart.start-ready {
+    background-color: @white;
+    color: @blue;
+    animation: start-pulse 2s ease-in-out infinite;
+}
+
+@keyframes start-pulse {
+    0% {
+        color: @blue;
+        .fluid-text(2.25rem; 6vw);
+    }
+    25% {
+        color: @red;
+    }
+    50% {
+        color: @blue;
+        .fluid-text(2.75rem; 8vw);
+    }
+    75% {
+        color: @red;
+    }
+    100% {
+        color: @blue;
+        .fluid-text(2.25rem; 6vw);
+    }
+}
+
+#joinPlayersTitle {
+    margin: 0;
+    .fluid-text(1.25rem; 3vw);
+    font-weight: normal;
+}
+
+/* ellipsis animation*/
+
+.one {
+    opacity: 0;
+    -webkit-animation: dot 1.3s infinite;
+    -webkit-animation-delay: 0.0s;
+    animation: dot 1.3s infinite;
+    animation-delay: 0.0s;
+}
+
+.two {
+    opacity: 0;
+    -webkit-animation: dot 1.3s infinite;
+    -webkit-animation-delay: 0.2s;
+    animation: dot 1.3s infinite;
+    animation-delay: 0.2s;
+}
+
+.three {
+    opacity: 0;
+    -webkit-animation: dot 1.3s infinite;
+    -webkit-animation-delay: 0.3s;
+    animation: dot 1.3s infinite;
+    animation-delay: 0.3s;
+}
+
+@-webkit-keyframes dot {
+    0% {
+        opacity: 0;
+    }
+    50% {
+        opacity: 0;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+@keyframes dot {
+    0% {
+        opacity: 0;
+    }
+    50% {
+        opacity: 0;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+// The fewer the players, the bigger their names: the script picks a size by how many there are, and a
+// smaller one while the list runs off the screen (see fitPlayers)
+#players {
+    .fluid-text(1.125rem; 2.8vw);
+    color: @ink;
+    list-style-type: none;
+    width: 100%;
+    margin: 0;
+    padding: 0 2vw 1rem;
+
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35em 1.4em;
+}
+
+#players.size-1 { .fluid-text(1.5rem; 5vw); }
+#players.size-2 { .fluid-text(1.375rem; 4vw); }
+#players.size-3 { .fluid-text(1.25rem; 3.2vw); }
+#players.size-4 { .fluid-text(1.125rem; 2.5vw); }
+#players.size-5 { .fluid-text(1rem; 1.9vw); }
+#players.size-6 { .fluid-text(0.875rem; 1.4vw); }
+#players.size-7 { .fluid-text(0.75rem; 1.1vw); }
+
+// each name as wide as it is, on one line; only a name wider than the screen is cut short
+#players li {
+    flex: 0 1 auto;
+    max-width: 100%;
+    min-width: 0;
+
+    // the photo beside the nick: a row stays short, so many players fit
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    white-space: nowrap;
+}
+
+#players li > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#players .avatar {
+    width: 1.8em;
+    height: 1.8em;
+    font-size: 0.9em;
+}
+
+/* Players' photos, or the first letter of the nick in a circle of an answer colour */
+.avatar {
+    flex: none;
+    width: 2.6em;
+    height: 2.6em;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 0.08em solid @white;
+    box-shadow: 0 0.05em 0.2em rgba(0, 0, 0, 0.25);
+}
+
+.avatar-initial {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    line-height: 1;
+    color: @white;
+}
+
+.avatar-initial::before {
+    content: attr(data-initial);
+    // the capital itself in the middle, not its line: fonts put their capitals at different heights in the line
+    text-box: trim-both cap alphabetic;
+}
+
+.avatar-red { background: @red; }
+.avatar-blue { background: @blue; }
+.avatar-green { background: @green; }
+.avatar-yellow { background: @yellow; color: @ink; }
+
+#scoresPlayers .avatar {
+    width: 1.6em;
+    height: 1.6em;
+    font-size: 0.9em;
+}
+
+#players li.fadeIn {
+    animation-duration: 0.5s;
+    animation-name: fadeAndScale;
+    animation-timing-function: cubic-bezier(.71, .55, .62, 1.57);
+}
+
+@keyframes fadeAndScale {
+    from {
+        opacity: 0;
+        transform: scale(.5, .5) translateX(100%);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1, 1) translateX(0%);
+    }
+}
+
+// The answers take half the screen, a third with an image: the image matters, it gets the rest
+@image-answers: 32vh;
+
+#questionPanel {
+    height: 100vh;
+    --answers: 50vh;
+    --answer-font: ~"max(1.25rem, min(3.2vw, 5vh))";
+    --answer-icon: ~"max(2rem, min(6vw, 10vh))";
+
+    background-color: lightgoldenrodyellow;
+    width: 100%;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+#questionPanel.with-image {
+    --answers: @image-answers;
+    --answer-font: ~"max(1.25rem, min(2.4vw, 3.8vh))"; // never below 20px, readable on a phone too
+    --answer-icon: ~"max(1.75rem, min(4vw, 6.5vh))";
+}
+
+#questionHeader {
+    flex: 1;
+    min-height: 0;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+}
+
+/* Panels stay direct flex items of the body */
+#panels {
+    display: contents;
+}
+
+#questionText,
+.scoresHeaderText {
+    margin: 0;
+    font-weight: inherit;
+}
+
+#questionText {
+    // by the height too: on a wide screen the width alone makes it too big
+    font-size: ~"max(1.375rem, min(3.4vw, 5.5vh))";
+    line-height: 1.2;
+    margin: 0.3em 2vw;
+    text-align: center;
+}
+
+/*
+ * All the room between the question and the answers, the whole width: a wide image grows until it is as
+ * tall as the room, under the countdown and the answer count, whose discs read the same over any image
+ */
+#questionImage {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 98vw;
+    margin: 0 0 1vh;
+    padding: 0;
+    object-fit: contain;
+    border: 0;
+}
+
+// on a screen taller than wide, the width holds a wide image down: at the bottom of its room it stays clear
+// of the discs, which are in the middle
+@media (max-aspect-ratio: 1/1) {
+    #questionImage {
+        object-position: center bottom;
+    }
+}
+
+/* answers */
+.answer-grid-wrapper {
+    flex: none;
+    width: 100%;
+    height: var(--answers);
+}
+
+.answer-grid-wrapper > div {
+    flex: 1;
+
+    display: flex;
+    flex-direction: row;
+    flex-flow: row wrap;
+    align-items: stretch;
+    width: 100%;
+    height: 100%;
+}
+
+.answer-grid-4 > div {
+    width: 50%;
+    height: 50%;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+.answer-grid-3 > div {
+    width: 33.33%;
+    width: calc(100% / 3);
+    height: 100%;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+.answer-grid-2 > div {
+    width: 50%;
+    height: 100%;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+#answer-grid > div > .answerImage {
+    margin-left: 1.5vw;
+}
+
+/* Same answer palette as the player view; all meet 4.5:1 with their text colour */
+.answerRed {
+    background: @red;
+}
+
+.answerBlue {
+    background: @blue;
+}
+
+.answerGreen {
+    background: @green;
+}
+
+.answerYellow {
+    background: @yellow;
+    color: @ink;
+}
+
+.answerYellow .answerText {
+    color: @ink;
+}
+
+.shape-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+.answerText {
+    color: @white;
+    font-size: var(--answer-font);
+    line-height: 1.15;
+    padding: 0 1vw 0 10px;
+    overflow-wrap: anywhere;
+}
+
+.answerImage {
+    width: var(--answer-icon);
+    height: var(--answer-icon);
+    flex: none;
+    fill: @white;
+}
+
+.answerYellow .answerImage {
+    fill: @ink;
+}
+
+/* Wrong answers once the question is over: a pale tint with dark text, still readable */
+#answer-grid > div {
+    transition: background-color 0.4s ease-in-out, color 0.4s ease-in-out;
+}
+
+#answer-grid > .dimmed {
+    color: @ink;
+}
+
+#answer-grid > .dimmed .answerText {
+    color: @ink;
+}
+
+#answer-grid > .dimmed .answerImage {
+    fill: @ink;
+    opacity: 0.5;
+}
+
+#answer-grid > .answerRed.dimmed { background: #e4b99d; }
+#answer-grid > .answerBlue.dimmed { background: #b8d0cc; }
+#answer-grid > .answerGreen.dimmed { background: #bdd5a2; }
+#answer-grid > .answerYellow.dimmed { background: #edef9d; }
+
+#scoresPanel {
+    height: 100vh;
+
+    color: #000;
+    width: 100%;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+#scoresHeader {
+    flex: 1;
+    width: 100%;
+    background-color: lightblue;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+// Sizes follow the screen width, but never below what reads well on a phone
+.scoresHeaderText {
+    .fluid-text(2rem; 5vw);
+    text-align: center;
+    padding: 0 1rem;
+}
+
+#scoresPlayers {
+    flex: 4;
+    width: 100%;
+    // the page shows through, and the Christmas snow with it
+
+    display: flex;
+    flex-direction: row;
+    flex-flow: row;
+    align-items: flex-start;
+    justify-content: center;
+    overflow-y: auto; // many players on a small screen
+}
+
+#scoresPlayers ul {
+    // 60% of a big screen, nearly all of a phone
+    width: ~"max(60%, min(100% - 2rem, 30rem))";
+    margin: 1rem 0;
+    padding: 0;
+}
+
+#scoresPlayers li {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    .fluid-text(1.25rem; 2.8vw);
+    color: @ink;
+    list-style-type: none;
+    padding: 0.1em 0.3em;
+}
+
+// a long nickname wraps rather than pushing the score off the screen
+#scoresPlayers .scoreName {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#scoresPlayers li.fadeIn {
+    animation-duration: 1s;
+    animation-name: scoreFadeAndScale;
+    animation-timing-function: cubic-bezier(.71, .55, .62, 1.57);
+}
+
+@keyframes scoreFadeAndScale {
+    from {
+        opacity: 0;
+        transform: scale(.3, .3) translateY(100%);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1, 1) translateY(0%);
+    }
+}
+
+#scoresPlayers li:nth-child(odd).fadeOut {
+    animation-duration: 2s;
+    animation-name: scoreFadeOutLeft;
+}
+
+#scoresPlayers li:nth-child(even).fadeOut {
+    animation-duration: 2s;
+    animation-name: scoreFadeOutRight;
+}
+
+@keyframes scoreFadeOutLeft {
+    from {
+        opacity: 1;
+        transform: translateX(0%);
+        visibility: visible;
+    }
+    to {
+        opacity: 0;
+        transform: translateX(100%);
+        visibility: hidden;
+    }
+}
+
+@keyframes scoreFadeOutRight {
+    from {
+        opacity: 1;
+        transform: translateX(0%);
+        visibility: visible;
+    }
+    to {
+        opacity: 0;
+        transform: translateX(-100%);
+        visibility: hidden;
+    }
+}
+
+// the points for the question, then the total
+.gained {
+    margin-left: auto;
+    font-size: 0.7em;
+    font-weight: 700;
+    color: @green;
+    padding: 0 0.4em;
+    border-radius: 1em;
+    background: @white;
+}
+
+.gained.none {
+    color: @ink; // nothing for the question: black, not the green of points won
+}
+
+.gained + .visually-hidden + .scoreValue {
+    margin-left: 0.5em;
+}
+
+.scoreValue {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums; // the total does not jitter while it counts up
+}
+
+// how many places a player went up (green) or down (red) the scoreboard; on white, as the colours are
+// too dark to read on the blue
+.rankChange {
+    display: inline-block;
+    flex: none;
+    padding: 0 0.45em;
+    border-radius: 1em;
+    background: @white;
+    font-size: 0.6em;
+    font-weight: 700;
+    vertical-align: middle;
+    animation: rank-change-in 0.4s ease-out;
+}
+
+.rankChange.up {
+    color: @green;
+}
+
+.rankChange.down {
+    color: @red;
+}
+
+@keyframes rank-change-in {
+    from {
+        opacity: 0;
+        transform: scale(0.3);
+    }
+}
+
+#scoresPlayers li.scoreWinner {
+    color: @blue;
+    background-color: whitesmoke;
+    border-radius: 0.35em;
+
+    animation: pulse 2s infinite;
+}
+
+// the final standings: gold, silver and bronze, each with its medal, so colour is not the only cue
+#scoresPlayers li.podium {
+    margin: 0.15em 0;
+    padding: 0.2em 0.4em;
+    border-radius: 0.35em;
+    font-weight: 700;
+    color: @ink;
+}
+
+#scoresPlayers li.place1 {
+    background-color: @gold;
+    padding-block: 0.4em;
+    box-shadow: 0 0 0 0.12em @white;
+}
+
+#scoresPlayers li.place2 {
+    background-color: @silver;
+}
+
+#scoresPlayers li.place3 {
+    background-color: @bronze;
+}
+
+.medal {
+    flex: none;
+}
+
+@keyframes pulse {
+    0% {
+        color: @blue;
+    }
+    50% {
+        color: @red;
+    }
+    100% {
+        color: @blue;
+    }
+}
+
+#progressbar {
+    background-color: lightgoldenrodyellow;
+    margin: 0;
+    width: 100%;
+    aspect-ratio: 100 / 1.5;
+}
+
+.progressbar-fill {
+    height: 100%;
+    width: 0;
+    background-color: @brand;
+}
+
+/* Countdown (left) and answer count (right): light on solid dark discs, readable over any image */
+
+#questionHeader {
+    position: relative;
+    --disc: ~"min(15vh, 24vw)"; // the countdown and answer count discs
+}
+
+#countdown,
+.answerCount {
+    position: absolute;
+    top: 50%;
+    width: var(--disc);
+    height: var(--disc);
+    transform: translateY(-50%);
+    border-radius: 50%;
+    background: @ink;
+    color: @white;
+    box-shadow: 0 0 0 0.6vh rgba(255, 255, 255, 0.85), 0 0.6vh 2vh rgba(0, 0, 0, 0.35);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+#countdown {
+    left: 2vw;
+}
+
+.answerCount {
+    right: 2vw;
+}
+
+#countdown > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg); /* the ring starts at the top */
+}
+
+#countdown circle {
+    fill: none;
+    stroke-width: 7;
+}
+
+.ringTrack {
+    stroke: rgba(255, 255, 255, 0.2);
+}
+
+.ring {
+    stroke: @brand;
+    stroke-linecap: round;
+    stroke-dasharray: 100;
+    transition: stroke 0.3s;
+}
+
+.countdownValue,
+.answerCountValue {
+    position: relative;
+    display: flex;
+    font-size: calc(var(--disc) / 2);
+    line-height: 1;
+}
+
+// seven-segment digits (see showDigits), slanted a little like a clock's
+.segments {
+    height: 0.9em;
+    width: auto;
+    transform: skewX(-6deg);
+    overflow: visible;
+
+    .lit {
+        fill: currentColor;
+    }
+
+    .unlit {
+        fill: currentColor;
+        opacity: 0.13;
+    }
+}
+
+// inside the ring: two digits keep clear of it
+#countdown .segments {
+    height: 0.72em;
+}
+
+.answerCountLabel {
+    font-size: ~"max(0.6875rem, calc(var(--disc) * 0.11))";
+    letter-spacing: 0.05em;
+}
+
+/* the last seconds */
+#countdown.ending .ring {
+    stroke: #ff6b6b;
+}
+
+#countdown.ending .countdownValue {
+    color: #ffb3b3;
+}
+
+/* Answers per colour, shown where the question image was */
+
+#answerChart {
+    margin: 1vh 0;
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+#answerChart ul {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 2vw;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#answerChart li {
+    width: ~"max(2.75rem, 9vw)";
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: stretch;
+    text-align: center;
+}
+
+.barCount {
+    font-size: 3.5vh;
+    font-weight: bold;
+}
+
+/*
+ * The bars share the room the chart has, whatever is left between the question and the answers: the
+ * biggest takes it all, the others their share, and an empty space above each takes the rest
+ */
+#answerChart li::before {
+    content: "";
+    flex: calc(1 - var(--share)) 1 0;
+}
+
+.bar {
+    flex: var(--share) 1 0;
+    min-height: 0.4vh; /* a sliver even for no answers, so every colour shows */
+    border-radius: 4px 4px 0 0;
+    transform-origin: bottom;
+}
+
+#answerChart.grown .bar {
+    animation: grow-bar 0.8s ease-out;
+}
+
+@keyframes grow-bar {
+    from {
+        transform: scaleY(0);
+    }
+}
+
+.barLabel {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 5vh;
+    color: @white;
+}
+
+.barLabel svg {
+    width: 3vh;
+    height: 3vh;
+    fill: currentColor;
+}
+
+.barTick {
+    margin-left: 0.6vh;
+    font-size: 3.5vh;
+    font-weight: bold;
+    line-height: 1;
+}
+
+.bar-red .bar, .bar-red .barLabel { background: @red; }
+.bar-blue .bar, .bar-blue .barLabel { background: @blue; }
+.bar-green .bar, .bar-green .barLabel { background: @green; }
+.bar-yellow .bar, .bar-yellow .barLabel { background: @yellow; color: @ink; }
+
+#answerChart li:not(.correct) .bar,
+#answerChart li:not(.correct) .barLabel {
+    opacity: 0.45;
+}
+
+#answerChart figcaption {
+    margin-top: 0.8vh;
+    font-size: 2.2vh;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+#pausedBanner {
+    position: fixed;
+    top: 40%;
+    left: 50%;
+    z-index: 4;
+    transform: translate(-50%, -50%);
+    margin: 0;
+    padding: 0.3em 1.2em;
+    border-radius: 12px;
+    background: rgba(26, 26, 26, 0.85);
+    color: @white;
+    .fluid-text(2rem; 6vw);
+    font-weight: bold;
+    letter-spacing: 0.1em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+// Phones: the start page fields use most of the width, and the lobby's join details stack
+@media @narrow {
+    #selectPanelLogo > img,
+    #screenForm > div {
+        width: calc(100vw - 2rem);
+        max-width: 24rem;
+    }
+
+    #joinPin {
+        flex: none;
+        min-height: 0;
+        container-type: normal;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding: 1rem;
+        text-align: center;
+    }
+
+    #joinQr {
+        flex-direction: column;
+        gap: 0.4em;
+    }
+
+    #joinQr img {
+        height: ~"min(70vw, 45vh)";
+    }
+
+    #joinQr figcaption {
+        order: 0;
+        max-width: none;
+        text-align: center;
+    }
+
+    #joinStartContainer {
+        height: auto;
+    }
+
+    #joinStart {
+        margin: 1rem 0;
+    }
+
+}

@@ -1,0 +1,375 @@
+// The remote control, on the host's phone: big buttons, readable from arm's length.
+// A plain tool rather than part of the show: small corners, quiet colours, light or dark as the phone is set.
+
+@import "_palette";
+
+@corner: 0.375rem;
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    color-scheme: light dark;
+}
+
+body.remoteview {
+    // light
+    --bg: #f3f5f7;
+    --text: @ink;
+    --muted: #4a5561;
+    --card: @white;
+    --line: #d3d9df;
+    --field: @white;
+    --field-border: #7d8894;
+    --chevron: url("../img/chevron-down.svg");
+    --accent: @blue;         // the game controls and the focus ring
+    --on-accent: @white;
+    --main: @ink;            // Start, Go!, Open the shared screen
+    --on-main: @white;
+    --pressed: #dce8f5;      // a control that is on: Pause, Mute
+    --error: #a11919;
+    --error-bg: #fdeeee;
+
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Geneva, Verdana, sans-serif;
+    font-size: 1.125rem;
+    line-height: 1.4;
+    -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+    body.remoteview {
+        --bg: #14202e;
+        --text: #e6ebf0;
+        --muted: #b4c0cc;
+        --card: #1f3247;
+        --line: #3a4d62;
+        --field: #0f1924;
+        --field-border: #6b7f94;
+        --chevron: url("../img/chevron-down-light.svg");
+        --accent: @brand;
+        --on-accent: @ink;
+        --main: #e6ebf0;
+        --on-main: @ink;
+        --pressed: #2c4a6b;
+        --error: #ffb3b3;
+        --error-bg: #3a1c22;
+    }
+}
+
+main {
+    max-width: 30rem;
+    margin: 0 auto;
+    padding: ~"max(1rem, env(safe-area-inset-top))" 1rem ~"max(1rem, env(safe-area-inset-bottom))";
+}
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+h1 {
+    margin: 0;
+    font-size: 1.75rem;
+    line-height: 1.2;
+}
+
+h2 {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+p {
+    margin: 0;
+}
+
+header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+#pin {
+    font-size: 1.5rem;
+    letter-spacing: 0.05em;
+}
+
+// a code to type in: some fonts draw the x of "3x9" as a times sign
+#screenCode {
+    font-size: 1.25rem;
+    letter-spacing: 0.05em;
+    font-variant-ligatures: none;
+    font-feature-settings: "calt" 0;
+}
+
+.status {
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--line);
+    border-left: 0.3rem solid var(--accent);
+    border-radius: @corner;
+    background: var(--card);
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+// nothing to say yet, e.g. before the shared screen is open: no empty box
+.status:empty {
+    display: none;
+}
+
+form,
+form .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+form .field[hidden] {
+    display: none;
+}
+
+label {
+    font-weight: 600;
+}
+
+.card {
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: @corner;
+    background: var(--card);
+}
+
+.hint,
+#screens {
+    color: var(--muted);
+    font-size: 1rem;
+}
+
+:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
+// a link to the form for taking over a running game
+#connectDetails > summary {
+    display: block;
+    width: fit-content;
+    margin: 0 auto;
+    padding: 0.75rem 0.5rem;
+    color: inherit;
+    font-weight: bold;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+        display: none;
+    }
+}
+
+#connectDetails[open] > summary {
+    margin-bottom: 0.5rem;
+}
+
+input,
+select {
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--field-border);
+    border-radius: @corner;
+    background-color: var(--field);
+    color: var(--text);
+    font: inherit;
+    font-size: 1.125rem; // >= 16px keeps iOS from zooming in on focus
+
+    &[aria-invalid="true"] {
+        border-color: var(--error);
+        box-shadow: 0 0 0 1px var(--error);
+    }
+}
+
+// our own arrow instead of the browser's
+select {
+    appearance: none;
+    padding-right: 2.75rem;
+    background-image: var(--chevron);
+    background-repeat: no-repeat;
+    background-position: right 0.85rem center;
+    background-size: 1.1rem;
+    cursor: pointer;
+    text-overflow: ellipsis;
+}
+
+// forced colours hide background images: the browser's arrow comes back
+@media (forced-colors: active) {
+    select {
+        appearance: auto;
+        padding-right: 0.75rem;
+    }
+}
+
+#screen {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+// a quick second tap, e.g. on Next, is a tap, not a zoom; pinch zoom still works
+a.button,
+button,
+#connectDetails > summary {
+    touch-action: manipulation;
+}
+
+a.button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: @corner;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.message:empty,
+.connection:empty {
+    display: none;
+}
+
+.message {
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--error);
+    border-radius: @corner;
+    background: var(--error-bg);
+    color: var(--error);
+    font-weight: 600;
+}
+
+.connection {
+    margin: 0;
+    padding: 0.5rem 1rem;
+    background: var(--main);
+    color: var(--on-main);
+    font-weight: 600;
+    text-align: center;
+}
+
+button {
+    min-height: 3.5rem;
+    padding: 0.5rem 1rem;
+    border: 0;
+    border-radius: @corner;
+    background: var(--accent);
+    color: var(--on-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:disabled {
+        opacity: 0.45;
+        cursor: default;
+    }
+
+    // a control that is on: Pause shows Resume, Mute stays pressed
+    &[aria-pressed="true"] {
+        background: var(--pressed);
+        color: var(--text);
+        box-shadow: inset 0 0 0 2px var(--accent);
+    }
+}
+
+.primary {
+    background: var(--main);
+    color: var(--on-main);
+}
+
+// not a game control: below them, and quieter until the game is over
+.leave:not(.primary) {
+    background: transparent;
+    color: var(--text);
+    text-decoration: underline;
+}
+
+.go {
+    min-height: 5rem;
+    font-size: 2rem;
+}
+
+.controls {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr); // Pause and Next, then Mute and the sound
+    gap: 0.75rem;
+
+    button {
+        min-height: 5rem;
+    }
+}
+
+#players {
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.25rem 0;
+        border-bottom: 1px solid var(--line);
+
+        span {
+            flex: 1;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+    }
+
+    // big enough to judge whether a photo belongs on the shared screen
+    .avatar {
+        flex: none;
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: 50%;
+        object-fit: cover;
+        background: var(--line);
+    }
+
+    .avatar-none {
+        visibility: hidden; // keeps the nicks in line
+    }
+}
+
+.remove {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--line);
+    color: var(--text);
+    font-size: 1.25rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    button {
+        transition: transform 0.1s;
+
+        &:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+    }
+}

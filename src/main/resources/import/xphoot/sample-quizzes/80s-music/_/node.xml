@@ -93,8 +93,9 @@
             <property-set name="questions">
                 <string name="answer">green</string>
                 <string name="question">Name the artist</string>
+                <reference name="image">8d540206-fe5d-435c-a263-9c7347d36b8b</reference>
                 <property-set name="audio">
-                    <string name="trackId">6Q38XO45oFOXXNkrCgFxgH</string>
+                    <string name="songId">1174246889</string>
                 </property-set>
                 <string name="red">Boy George</string>
                 <string name="blue">Samatha Fox</string>
@@ -104,7 +105,7 @@
             <property-set name="questions">
                 <string name="question">Name the artist</string>
                 <property-set name="audio">
-                    <string name="trackId">3GNwCZIv4xKUiyoaQfj9Ah</string>
+                    <string name="songId">1645129014</string>
                 </property-set>
                 <string name="red">John Farnam</string>
                 <string name="blue">Samantha Fox</string>
@@ -115,7 +116,7 @@
             <property-set name="questions">
                 <string name="question">Name the artist</string>
                 <property-set name="audio">
-                    <string name="trackId">3rOD3MfHaXawznE0vrjM5B</string>
+                    <string name="songId">1442866180</string>
                 </property-set>
                 <string name="red">Monroes</string>
                 <string name="blue">Madness</string>
@@ -126,7 +127,7 @@
             <property-set name="questions">
                 <string name="question">Name the artist</string>
                 <property-set name="audio">
-                    <string name="trackId">7KY40pRBPKQSaSe0j5nKUK</string>
+                    <string name="songId">1761230752</string>
                 </property-set>
                 <string name="red">Foreginer</string>
                 <string name="blue">Don Henley</string>
@@ -137,7 +138,7 @@
             <property-set name="questions">
                 <string name="question">Name the song</string>
                 <property-set name="audio">
-                    <string name="trackId">7o7E1nrHWncYY7PY94gCiX</string>
+                    <string name="songId">1444090128</string>
                 </property-set>
                 <string name="red">Idiot killed the radiant star</string>
                 <string name="blue">Idigbo spilled the radical starve</string>

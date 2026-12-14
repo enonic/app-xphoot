@@ -1,10 +1,32 @@
 kind: "Site"
 mappings:
-  - controller: "/cms/controllers/master/master.js"
+  - controller: "/cms/controllers/host/host.js"
     order: 50
-    pattern: "/master"
+    pattern: "/screen"
+  - controller: "/cms/controllers/host/host.js"
+    order: 50
+    pattern: "/screen/[A-Za-z0-9]{8}"
   - controller: "/cms/controllers/player/player.js"
     order: 50
     pattern: "/player"
+  - controller: "/cms/controllers/remote/remote.js"
+    order: 50
+    pattern: "/host"
+  - controller: "/cms/controllers/pwa/manifest.js"
+    order: 50
+    pattern: "/manifest.webmanifest"
+  - controller: "/cms/controllers/pwa/sw.js"
+    order: 50
+    pattern: "/sw.js"
+  - controller: "/cms/controllers/game/game.js"
+    order: 50
+    match: "type:'com.enonic.app.xphoot:game'"
+  - controller: "/cms/controllers/result/result.js"
+    order: 50
+    match: "type:'com.enonic.app.xphoot:gameResult'"
 apis:
   - "asset"
+  - "game-hub"
+  - "media"
+  - "song"
+  - "qrcode"

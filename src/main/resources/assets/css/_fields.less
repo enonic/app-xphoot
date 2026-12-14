@@ -1,0 +1,44 @@
+// The text fields and drop-downs of all pages: the phone, the big screen and the remote control look alike.
+// Needs _palette. Use .text-field() in a page's rule for its fields.
+
+@field-error: #7a0f0f;
+
+.text-field() {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.5rem 0.75rem;
+    border: 2px solid var(--field-border, @ink);
+    border-radius: 0.75rem;
+    background-color: var(--field, @paper);
+    color: var(--field-text, @ink);
+    font: inherit;
+    font-size: 1.25rem; // >= 16px keeps iOS from zooming in on focus
+
+    &:focus-visible {
+        outline: 3px solid var(--focus, @ink);
+        outline-offset: 2px;
+    }
+
+    &[aria-invalid="true"] {
+        border-color: var(--error, @field-error);
+        box-shadow: 0 0 0 2px var(--error, @field-error);
+
+        @media (prefers-reduced-motion: no-preference) {
+            animation: field-shake 0.6s both;
+        }
+    }
+}
+
+// a wrong value: the field shakes its head
+@keyframes field-shake {
+    0%, 100% {
+        transform: translateX(0);
+    }
+    20%, 60% {
+        transform: translateX(-8px);
+    }
+    40%, 80% {
+        transform: translateX(8px);
+    }
+}

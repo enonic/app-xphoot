@@ -1,0 +1,8 @@
+allowBuilds:
+  esbuild: true
+
+minimumReleaseAgeExclude:
+  - '@enonic-types/lib-asset@2.1.0'
+  - '@enonic-types/lib-cache@3.1.0'
+  - '@enonic-types/lib-http-client@4.1.0'
+  - '@enonic-types/lib-thymeleaf@3.1.0'

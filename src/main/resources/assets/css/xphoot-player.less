@@ -1,0 +1,879 @@
+/*
+ * Player view, designed for phones first.
+ * Sizes are in rem so they follow the user's text size settings, and all
+ * text/background pairs meet WCAG AA contrast (4.5:1).
+ */
+
+@import "_palette";
+@import "_fields";
+
+:root {
+    --brand: @brand;
+    --ink: @ink;
+    --paper: @paper;
+
+    /* answer colours, darkened from the originals for contrast */
+    --red: @red;
+    --blue: @blue;
+    --green: @green;
+    --yellow: @yellow;
+
+    --error: #7a0f0f;
+    --focus: @ink;
+    --radius: 0.75rem;
+
+    color-scheme: light;
+
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+}
+
+/* Dark mode: dark blue with light text. The cards and buttons swap ink and paper, the answer colours stay.
+   It follows the phone (Auto), unless the player picked Light or Dark: data-colours on the html element. */
+.dark-colours() {
+    color-scheme: dark;
+    --brand: #14202e;
+    --ink: @paper;
+    --paper: #1f3247;
+    --error: #ffb3b3;
+    --focus: @paper;
+    --field: #0f1924;
+    --field-text: @paper;
+    --field-border: #6b7f94;
+
+    // the top three's screens keep their gold, silver and bronze, with dark text on them
+    body.playerview.game-over.place1,
+    body.playerview.game-over.place2,
+    body.playerview.game-over.place3 {
+        --ink: @ink;
+        --paper: @paper;
+        --focus: @ink;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-colours="light"]) {
+        .dark-colours();
+    }
+}
+
+:root[data-colours="dark"] {
+    .dark-colours();
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+/* Elements are shown and hidden with the hidden attribute; no component style may override it */
+[hidden] {
+    display: none !important;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body.playerview {
+    isolation: isolate; // for the Christmas snow
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+
+    background-color: var(--brand);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Geneva, Verdana, sans-serif;
+    font-size: 1.125rem;
+    line-height: 1.4;
+
+    -webkit-tap-highlight-color: transparent;
+}
+
+@import "_snow";
+
+main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+h1 {
+    margin: 0;
+    font-size: clamp(1.5rem, 6vw, 2.25rem);
+    line-height: 1.2;
+}
+
+p {
+    margin: 0;
+}
+
+.visually-hidden {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.shape-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+/* Programmatic focus on headings (to announce screen changes) needs no ring */
+[tabindex="-1"]:focus {
+    outline: none;
+}
+
+:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+}
+
+/* Panels */
+
+.panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: calc(1.5rem + var(--safe-top)) calc(1.5rem + var(--safe-right))
+             calc(1.5rem + var(--safe-bottom)) calc(1.5rem + var(--safe-left));
+    text-align: center;
+}
+
+/* Status screens (You're in, missed, the final place): read at arm's length while watching the big screen */
+
+.panel.status {
+    gap: 1.25rem;
+    max-width: 36rem;
+    margin: 0 auto;
+}
+
+.panel.status h1 {
+    font-size: clamp(2rem, 9vw, 3rem);
+    overflow-wrap: anywhere; // a long nickname wraps instead of running off the screen
+}
+
+.panel.status p {
+    font-size: clamp(1.3rem, 5.6vw, 1.75rem);
+    line-height: 1.35;
+}
+
+.panel.status .place {
+    font-size: clamp(1.75rem, 8vw, 2.5rem);
+}
+
+/* The game is over: the screen changes colour, gold, silver or bronze for the top three */
+
+body.playerview.game-over {
+    background-color: var(--paper);
+    transition: background-color 0.8s ease;
+}
+
+body.playerview.game-over.place1 {
+    background-color: @gold;
+}
+
+body.playerview.game-over.place2 {
+    background-color: @silver;
+}
+
+body.playerview.game-over.place3 {
+    background-color: @bronze;
+}
+
+/* Connection status */
+
+.connection {
+    position: fixed;
+    inset: var(--safe-top) 0 auto;
+    z-index: 10;
+    margin: 0.5rem auto;
+    width: fit-content;
+    max-width: calc(100% - 2rem);
+    padding: 0.4rem 1rem;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 0.95rem;
+}
+
+.connection:empty {
+    display: none;
+}
+
+/* Join */
+
+.join .logo {
+    width: min(70vw, 18rem);
+    height: auto;
+}
+
+.join-form {
+    width: 100%;
+    max-width: 22rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    text-align: start;
+}
+
+label {
+    font-weight: 600;
+}
+
+input {
+    .text-field();
+}
+
+#pin {
+    letter-spacing: 0.3em;
+    font-variant-numeric: tabular-nums;
+}
+
+.remembered {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.25rem;
+    font-size: 0.95rem;
+}
+
+.remembered[hidden] {
+    display: none;
+}
+
+/* Colours: one round button in the corner of the join screen, its icon the colours now */
+.colours-button {
+    position: absolute;
+    top: calc(var(--safe-top) + 0.75rem);
+    right: calc(var(--safe-right) + 0.75rem);
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    background: var(--paper);
+    color: var(--ink);
+    touch-action: manipulation;
+
+    svg {
+        display: none;
+        width: 1.5rem;
+        height: 1.5rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .filled {
+        fill: currentColor;
+    }
+
+    &[data-colours="auto"] .colours-auto,
+    &[data-colours="light"] .colours-light,
+    &[data-colours="dark"] .colours-dark {
+        display: block;
+    }
+
+    &:focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
+    }
+}
+
+.remembered .text-button {
+    padding-inline: 0.25rem;
+    text-decoration: underline;
+}
+
+.message {
+    padding: 0.6rem 0.8rem;
+    border-left: 0.4rem solid var(--error);
+    border-radius: 0.4rem;
+    background: var(--paper);
+    color: var(--error);
+    font-weight: 600;
+    text-align: start;
+}
+
+.message::before {
+    content: "⚠ ";
+}
+
+.message:empty {
+    display: none;
+}
+
+button {
+    font: inherit;
+    cursor: pointer;
+}
+
+.primary {
+    min-height: 3.25rem;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.primary:active {
+    transform: translateY(1px);
+}
+
+.primary:disabled {
+    opacity: 0.6;
+    cursor: progress;
+}
+
+/* The optional photo: a round preview, and buttons to pick and remove it */
+
+.label {
+    font-weight: 600;
+}
+
+.photo-picker {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.photo-picker .text-button {
+    padding-inline: 0.25rem;
+}
+
+// the circle is the button that adds or changes the photo
+button.avatar-preview {
+    padding: 0;
+    touch-action: manipulation;
+
+    &:disabled {
+        cursor: progress;
+    }
+
+    &:focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 2px;
+    }
+}
+
+// a small camera at the circle's edge says it can be tapped
+.photo-badge {
+    position: absolute;
+    right: -0.2rem;
+    bottom: -0.2rem;
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0.25rem;
+    border: 2px solid var(--paper);
+    border-radius: 50%;
+    background: var(--ink);
+    fill: none;
+    stroke: var(--paper);
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.avatar {
+    flex: none;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--paper);
+}
+
+.avatar-preview {
+    position: relative;
+    width: 4rem;
+    height: 4rem;
+    border: 2px solid var(--ink);
+}
+
+// round itself: the circle does not clip, so the camera can sit on its edge
+.avatar-preview img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.avatar-blank[hidden] {
+    display: none;
+}
+
+/* a player without a photo: the first letter of the nick in a circle of an answer colour (see showInitial) */
+.avatar-initial {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    line-height: 1;
+    color: @white;
+}
+
+.avatar-initial::before {
+    content: attr(data-initial);
+    // the capital itself in the middle, not its line: fonts put their capitals at different heights in the line
+    text-box: trim-both cap alphabetic;
+}
+
+.avatar-preview.avatar-initial {
+    font-size: 1.9rem;
+}
+
+.avatar-red { background: var(--red); }
+.avatar-blue { background: var(--blue); }
+.avatar-green { background: var(--green); }
+.avatar-yellow { background: var(--yellow); color: @ink; }
+
+.avatar-blank {
+    width: 100%;
+    height: 100%;
+    padding: 0.6rem;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+}
+
+.secondary,
+.text-button {
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius);
+    color: var(--ink);
+    font-weight: 600;
+    touch-action: manipulation;
+}
+
+.secondary {
+    border: 2px solid var(--ink);
+    background: var(--paper);
+}
+
+.secondary:disabled {
+    opacity: 0.6;
+    cursor: progress;
+}
+
+.text-button {
+    border: 0;
+    background: none;
+    text-decoration: underline;
+}
+
+.secondary:focus-visible,
+.text-button:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+}
+
+/* the player's own photo, or initial, on You're in and the end screen */
+.own-avatar {
+    position: relative;
+    overflow: hidden;
+    width: clamp(6rem, 32vw, 9rem);
+    height: clamp(6rem, 32vw, 9rem);
+    border: 4px solid @white;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    font-size: clamp(3rem, 16vw, 4.5rem);
+}
+
+.own-avatar img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Question */
+
+.panel.question {
+    padding: 0;
+    gap: 0;
+    align-items: stretch;
+    justify-content: stretch;
+}
+
+.question-header {
+    padding: calc(0.75rem + var(--safe-top)) calc(1rem + var(--safe-right)) 0.75rem calc(1rem + var(--safe-left));
+    background: var(--paper);
+}
+
+.question-header h1 {
+    font-size: clamp(1.35rem, 6vw, 1.85rem);
+    overflow-wrap: anywhere;
+}
+
+.answer-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    margin-top: 0.5rem;
+}
+
+.answer-status {
+    flex: 1;
+    font-size: 1.0625rem;
+    line-height: 1.3;
+    /* two short lines at most, so the bar never grows */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+}
+
+/* A hidden "Change answer" only turns invisible: it keeps its place, so nothing below moves */
+.answer-bar > .change-answer[hidden] {
+    display: block !important;
+    visibility: hidden;
+}
+
+/* The time left to answer: a strip under the question that empties from the right */
+.time-left {
+    height: 0.625rem;
+    background: var(--paper);
+}
+
+.time-left[hidden] {
+    display: none;
+}
+
+.time-left-bar {
+    height: 100%;
+    background: var(--ink);
+    transform-origin: left center;
+}
+
+.answer-grid {
+    flex: 1;
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.5rem calc(0.5rem + var(--safe-right)) calc(0.5rem + var(--safe-bottom)) calc(0.5rem + var(--safe-left));
+    grid-auto-rows: 1fr;
+}
+
+/* Portrait phones: stack two or three answers, 2x2 for four */
+.answer-grid-2,
+.answer-grid-3 {
+    grid-template-columns: 1fr;
+}
+
+.answer-grid-4 {
+    grid-template-columns: 1fr 1fr;
+}
+
+@media (orientation: landscape) {
+    .answer-grid-2 {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .answer-grid-3 {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+.answer {
+    min-height: 4.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    border: 0;
+    border-radius: var(--radius);
+    color: @white;
+    font-size: clamp(1.25rem, 6vw, 1.75rem);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    touch-action: manipulation;
+    transition: opacity 0.2s, transform 0.1s;
+}
+
+.answer:active {
+    transform: scale(0.98);
+}
+
+.answer:focus-visible {
+    outline: 4px solid var(--ink);
+    outline-offset: -8px;
+    box-shadow: inset 0 0 0 10px @white;
+}
+
+.answer .shape {
+    width: clamp(2.5rem, 14vw, 4.5rem);
+    height: clamp(2.5rem, 14vw, 4.5rem);
+    fill: currentColor;
+    flex: none;
+}
+
+.answer-grid-4 .shape {
+    width: clamp(2rem, 11vw, 3.5rem);
+    height: clamp(2rem, 11vw, 3.5rem);
+}
+
+.answerRed {
+    background: var(--red);
+}
+
+.answerBlue {
+    background: var(--blue);
+}
+
+.answerGreen {
+    background: var(--green);
+}
+
+.answerYellow {
+    background: var(--yellow);
+    color: @ink;
+}
+
+/* After answering: dim the others, mark the chosen one */
+.answer-grid.answered .answer {
+    cursor: default;
+}
+
+.answer-grid.answered .answer:not([aria-pressed="true"]) {
+    opacity: 0.4;
+    filter: grayscale(1);
+}
+
+.answer[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 6px var(--ink);
+}
+
+/* Deliberately low-key, so an answer is not changed by accident */
+.change-answer {
+    flex: none;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.0625rem;
+    touch-action: manipulation;
+}
+
+.change-answer:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+}
+
+/* Results */
+
+.result {
+    color: @white;
+}
+
+.result.correct {
+    background: var(--green);
+}
+
+.result.wrong {
+    background: var(--red);
+}
+
+.result-icon {
+    font-size: 5rem;
+    line-height: 1;
+    font-weight: 700;
+}
+
+.result h1 {
+    font-size: clamp(2rem, 9vw, 3rem);
+}
+
+.result-detail {
+    font-size: clamp(1.2rem, 5.2vw, 1.5rem);
+    line-height: 1.35;
+}
+
+.result-detail:empty {
+    display: none;
+}
+
+.place {
+    font-size: clamp(1.5rem, 7vw, 2.5rem);
+    font-weight: 700;
+}
+
+/* Motion */
+
+// one screen into the next (see showPanel): a quick fade, up from a little below
+@keyframes panel-in {
+    from {
+        opacity: 0;
+        transform: translateY(0.75rem);
+    }
+}
+
+.panel.entering {
+    animation: panel-in 0.25s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* Windows high contrast / forced colours: keep answers distinguishable */
+@media (forced-colors: active) {
+    .answer {
+        border: 2px solid ButtonText;
+    }
+
+    .answer[aria-pressed="true"] {
+        outline: 4px solid Highlight;
+    }
+}
+
+.result-points {
+    margin: 0.5rem 0 0;
+    font-size: clamp(1.5rem, 7vw, 2.25rem);
+    font-weight: 700;
+}
+
+.result-points:empty {
+    display: none;
+}
+
+/* the player's own stats: how the place moved, the nearest rival, a streak */
+.result-stats {
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: clamp(1rem, 4.4vw, 1.25rem);
+    line-height: 1.3;
+}
+
+.result-stats:empty {
+    display: none;
+}
+
+.result-stats li {
+    padding: 0.2em 0.75em;
+    border-radius: 999px;
+    // an outline in the text's own colour: white on the answer colours, dark on the end screen; no fill to read through
+    box-shadow: inset 0 0 0 1.5px ~"color-mix(in srgb, currentColor 55%, transparent)";
+}
+
+// the place moved: an arrow, which the text says in words
+.result-stats .up::before,
+.result-stats .down::before {
+    margin-right: 0.35em;
+}
+
+.result-stats .up::before {
+    content: "▲" / "";
+}
+
+.result-stats .down::before {
+    content: "▼" / "";
+}
+
+/* The standings around the player: the leaders, a gap, and the player among the nearest rivals */
+.mini-board {
+    width: min(100%, 20rem);
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: clamp(1rem, 4.2vw, 1.15rem);
+    line-height: 1.25;
+    text-align: left;
+}
+
+.mini-board:empty {
+    display: none;
+}
+
+.mini-board li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6em;
+    padding: 0.3em 0.75em;
+    border-radius: 0.5em;
+}
+
+.mini-board .board-place {
+    flex: none;
+    min-width: 1.6em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.mini-board .board-nick {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mini-board .board-score {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}
+
+// the player: outlined in the text's own colour, as the stats are
+.mini-board .me {
+    font-weight: 700;
+    box-shadow: inset 0 0 0 2px currentColor;
+}
+
+// places left out between the leaders and the player
+.mini-board .board-gap {
+    justify-content: center;
+    padding-block: 0;
+    line-height: 1;
+    letter-spacing: 0.2em;
+}
+
+/* the host paused the question */
+.answer-grid.paused .answer {
+    opacity: 0.5;
+}

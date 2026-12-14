@@ -1,25 +1,31 @@
 kind: "CMS"
 form:
-  - type: "TextLine"
-    name: "playerUrl"
-    label: "Base public URL"
+  - type: "RadioButton"
+    name: "theme"
+    label: "Theme"
+    helpText: "Christmas: the logo with a Santa hat, snow on the front page, the shared screen and the phones, and sleigh bells for the remote control's Play sound (cheers otherwise)."
     occurrences:
       min: 0
       max: 1
-  - type: "FieldSet"
-    label: "Spotify Integration"
-    items:
-      - type: "TextLine"
-        name: "spotifyClientId"
-        label: "Spotify API Client ID"
-        helpText: "Register at https://developer.spotify.com to get access to Spotify\
-          \ API."
-        occurrences:
-          min: 0
-          max: 1
-      - type: "TextLine"
-        name: "spotifyClientSecret"
-        label: "Spotify API Client Secret"
-        occurrences:
-          min: 0
-          max: 1
+    options:
+      - value: "standard"
+        label: "Standard"
+      - value: "christmas"
+        label: "Christmas"
+    default: "standard"
+  - type: "TextLine"
+    name: "musicCountry"
+    label: "Music country"
+    helpText: "Two-letter country code of the Apple Music store that songs in questions come from, e.g. NO. US when empty."
+    occurrences:
+      min: 0
+      max: 1
+    regexp: "^[A-Za-z]{2}$"
+  - type: "TextLine"
+    name: "startPin"
+    label: "Start PIN"
+    helpText: "Needed to start a new game on the remote control (<site>/host): 4 to 32 letters and digits, upper and lower case the same. Anyone can start a game when empty. A game that runs is controlled with its own host PIN."
+    occurrences:
+      min: 0
+      max: 1
+    regexp: "^[A-Za-z0-9]{4,32}$"
