@@ -1,6 +1,5 @@
 kind: "Site"
 mappings:
-  # the big screen (controllers/host): asks for a screen code, or shows the game of the code in the link
   - controller: "/cms/controllers/host/host.js"
     order: 50
     pattern: "/screen"
@@ -10,7 +9,6 @@ mappings:
   - controller: "/cms/controllers/player/player.js"
     order: 50
     pattern: "/player"
-  # the remote control, where a game is hosted: started and run
   - controller: "/cms/controllers/remote/remote.js"
     order: 50
     pattern: "/host"
@@ -20,11 +18,9 @@ mappings:
   - controller: "/cms/controllers/pwa/sw.js"
     order: 50
     pattern: "/sw.js"
-  # Content Studio preview of a game: the host screen with that game picked
   - controller: "/cms/controllers/game/game.js"
     order: 50
     match: "type:'com.enonic.app.xphoot:game'"
-  # a saved game's results
   - controller: "/cms/controllers/result/result.js"
     order: 50
     match: "type:'com.enonic.app.xphoot:gameResult'"

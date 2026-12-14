@@ -1,8 +1,6 @@
-# esbuild's install script checks that its binary for this platform is there
 allowBuilds:
   esbuild: true
 
-# pnpm waits a day before it installs a new release; these came out the day they were taken in
 minimumReleaseAgeExclude:
   - '@enonic-types/lib-asset@2.1.0'
   - '@enonic-types/lib-cache@3.1.0'

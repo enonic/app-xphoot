@@ -25,7 +25,6 @@ dependencies {
     include(libs.lib.asset)
     include(libs.lib.qrcode)
 
-    // Java: SongArtworkPolicy lets Content Studio show the song covers (XP provides these at run time)
     compileOnly(xplibs.api.admin)
     compileOnly(xplibs.api.portal)
     compileOnly(xplibs.api.web)
@@ -45,8 +44,6 @@ repositories {
     xp.enonicRepo("dev")
 }
 
-// TypeScript and Less are compiled by pnpm (package.json) to build/compiled, which goes into the app as
-// resources. Gradle downloads Node and pnpm itself; -PnodeDownload=false uses the ones on the PATH.
 node {
     download = providers.gradleProperty("nodeDownload").map { it.toBoolean() }.orElse(true)
     version = "26.15.0"
@@ -72,7 +69,6 @@ tasks.test {
 }
 
 app {
-    // Becomes X-System-Version [8.1,9): GraalJS is available from XP 8.1. The XP libraries follow this version.
     systemVersion = xpVersion
     scriptEngine = "GraalJS"
 }

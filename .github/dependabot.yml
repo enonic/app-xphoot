@@ -10,7 +10,7 @@ updates:
     reviewers:
       - "rymsha"
   - package-ecosystem: "npm"
-    directory: "/" # package.json and pnpm-lock.yaml
+    directory: "/"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
