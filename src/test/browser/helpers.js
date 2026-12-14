@@ -6,7 +6,8 @@ const {expect} = require('@playwright/test');
  * Replaces the browser's WebSocket with a fake game server connection, run in the page before its scripts.
  * window.__sent holds what the page sent (pings left out); __ws is the latest socket, __sockets all of them.
  * __ws.receive(msg) delivers a message, __ws.drop() loses the connection, and a socket marked dead
- * swallows everything, like a connection that died silently while a phone slept.
+ * swallows everything, like a connection that died silently while a phone slept. It confirms a player's
+ * answers, as the server does, unless window.__noAnswerAck is set.
  */
 const fakeWebSocket = () => {
     window.__sent = [];
@@ -49,6 +50,10 @@ const fakeWebSocket = () => {
                 setTimeout(() => this.receive({action: 'pong'}), 5);
             } else {
                 window.__sent.push(message);
+                if (message.action === 'playerAnswer' && !window.__noAnswerAck) {
+                    // the server confirms an answer it took; not on the page clock, which a test may hold
+                    queueMicrotask(() => this.receive({action: 'answerAck', number: message.number, answer: message.answer}));
+                }
             }
         }
 
@@ -137,14 +142,14 @@ const createGame = (page, {quiz = GAME, nicks = []} = {}) => {
     const play = require('../../../build/compiled/lib/xphoot/play.js');
     let now = START;
     let current = {
-        ...play.newGame({gameId: quiz.id, name: quiz.name, questions: quiz.questions, hostPin: 'quiz42', screen: SCREEN, remote: null}, now),
+        ...play.newGame({gameId: quiz.id, repository: 'com.enonic.cms.xphoot', name: quiz.name, questions: quiz.questions, hostPin: 'quiz42', screen: SCREEN, remote: null}, now),
         nicks: [...nicks]
     };
     const change = (next) => {
         if (!next) {
             throw new Error('the rules refused the change');
         }
-        current = next;
+        current = {...next, revision: (current.revision ?? 0) + 1}; // as the server counts the changes
         return api.show();
     };
     const api = {

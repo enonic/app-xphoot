@@ -68,6 +68,8 @@ interface Result {
     points: number;
     total: number;
     place: number;
+    /** The answer the server has from the player, or null; missing from older servers. */
+    answer?: unknown;
     /** The place before the question; null after the first. */
     previousPlace?: number | null;
     /** Right answers so far, in a row now, and most in a row. */
@@ -115,6 +117,10 @@ interface StandingNews {
 interface PauseOrResume {
     number?: number | null;
 }
+interface AnswerAck {
+    number?: unknown;
+    answer?: unknown;
+}
 interface Deadline {
     number?: number | null;
     /** The question's milliseconds to answer now, from its start. */
@@ -122,6 +128,7 @@ interface Deadline {
 }
 interface PlayerMessages {
     joinAck: JoinAck;
+    answerAck: AnswerAck;
     questBegin: QuestBegin;
     questEnd: QuestEnd;
     standing: StandingNews;
@@ -172,7 +179,7 @@ let questionNumber: number | null = null, resultNumber: number | null = null, st
 let acceptingAnswers = false;
 let paused = false, pausedAt = 0; // the host paused the open question
 let timeBar: Animation | null = null; // the time left to answer
-let answerUnsent = false; // the answer was picked while the connection was down
+let answerPending = false; // the answer picked has not been confirmed by the server yet
 let currentPanel: HTMLElement | null = null;
 let wasDisconnected = false;
 let avatar: string | null = null; // the photo the player picked, as a JPEG data URL
@@ -219,6 +226,7 @@ const socket = createSocket<PlayerMessages>(data.wsUrl, {
     },
     handlers: {
         joinAck: handleJoined,
+        answerAck: handleAnswerAck,
         questBegin: handleQuestionBegin,
         questEnd: handleQuestionEnded,
         standing: handleStanding,
@@ -392,7 +400,7 @@ function handleJoined(msg: JoinAck) {
     saveProfile();
 
     if (isReconnect && currentPanel && currentPanel !== $('#joinPanel')) {
-        if (answerUnsent && questionNumber !== resultNumber) {
+        if (answerPending && questionNumber !== resultNumber) {
             sendPlayerAnswer(); // picked while offline and the question may still be open
         }
         return;
@@ -423,6 +431,9 @@ function showRemoved() {
 function handleQuestionBegin({question, number = null, time = 0, elapsed = 0, answer}: QuestBegin) {
     if (number !== null && number === questionNumber) {
         // still on screen, maybe already answered: only the clock and the pause come from the server
+        if (answerPending && isColor(answer) && answer === currentAnswer) {
+            answerPending = false; // the server has the answer
+        }
         if (currentPanel === $('#questStartPanel')) {
             catchUpQuestion(time, elapsed);
         }
@@ -430,7 +441,7 @@ function handleQuestionBegin({question, number = null, time = 0, elapsed = 0, an
     }
     questionNumber = number;
     currentAnswer = null;
-    answerUnsent = false;
+    answerPending = false;
     paused = false;
     currentQuestion = question;
 
@@ -601,14 +612,18 @@ function handleQuestionEnded({correctAnswer, number = null, results, answer}: Qu
     answerGrid.classList.remove('paused');
     changeButton.hidden = true;
 
-    // back after a reload or a lost connection: the answer the server has is the one that counts
-    const given = isColor(answer) ? answer : currentAnswer;
-    if (!isColor(answer) && ((number !== null && number !== questionNumber) || answerUnsent)) {
+    // the answer the server has is the one that counts: sent after a reconnect, and with the results
+    const result = ownResult(results);
+    const recorded = isColor(answer) ? answer : result && 'answer' in result ? (isColor(result.answer) ? result.answer : null) : undefined;
+    const missedQuestion = number !== null && number !== questionNumber;
+    const pending = answerPending;
+    answerPending = false;
+    if (recorded === undefined ? missedQuestion || pending : !recorded && (missedQuestion || currentAnswer)) {
         // the question went by while the phone was disconnected, or the answer never got through
         showPanel($('#missedPanel'));
         return;
     }
-    answerUnsent = false;
+    const given = recorded === undefined ? currentAnswer : recorded;
     const correct = given === correctAnswer;
     const panel = correct ? $('#correctAnswerPanel') : $('#wrongAnswerPanel');
 
@@ -619,7 +634,6 @@ function handleQuestionEnded({correctAnswer, number = null, results, answer}: Qu
             : format(t.player.timeUp, describeAnswer(correctAnswer));
     }
     $('.result-detail', panel).textContent = detail;
-    const result = ownResult(results);
     $('.result-points', panel).textContent = !result ? '' : result.points > 0 ? format(t.player.points, result.points) : t.player.noPoints;
     showPanel(panel);
     buzz(correct ? BUZZ.correct : BUZZ.wrong);
@@ -956,8 +970,16 @@ function showOwnAvatar() {
     }
 }
 
+/** Sends the answer picked. It stays pending until the server confirms it: then a reconnect sends it again. */
 function sendPlayerAnswer() {
-    answerUnsent = !send({action: 'playerAnswer', answer: currentAnswer, timeUsed: answerTime, number: questionNumber});
+    answerPending = true;
+    send({action: 'playerAnswer', answer: currentAnswer, timeUsed: answerTime, number: questionNumber});
+}
+
+function handleAnswerAck({number, answer}: AnswerAck) {
+    if (number === questionNumber && answer === currentAnswer) {
+        answerPending = false;
+    }
 }
 
 // DISPLAY

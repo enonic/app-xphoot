@@ -179,7 +179,7 @@ const startGame = (event: GameEvent, message: ClientMessage) => {
             : {action: 'joinAck', error: 'Wrong start PIN', errorType: 'wrongStartPin'});
         return;
     }
-    const pin = createGame(sessionId, {gameId: game.id, name: game.name, questions: game.questions, hostPin, screen});
+    const pin = createGame(sessionId, {gameId: game.id, repository: event.data.repository, name: game.name, questions: game.questions, hostPin, screen});
     if (!pin) {
         // another game has the screen code: very unlikely, as the code is random; starting again makes another
         reply(sessionId, {action: 'joinAck', error: 'Try again', errorType: 'notConnected'});
@@ -275,14 +275,26 @@ const joinPlayer = (event: GameEvent, message: ClientMessage) => {
     catchUp(player.game, pin, player.reconnect, Date.now(), player.nick).forEach((msg) => reply(sessionId, msg));
 };
 
-/** A player's answer to the open question. Who answered comes from the server, so a player can only answer for itself. */
+/**
+ * A player's answer to the open question. Who answered comes from the server, so a player can only answer
+ * for itself, and only from its current session: not from one that a reconnect replaced. The phone hears
+ * that the answer got through, also when it sent the same answer again.
+ */
 const playerAnswer = (event: GameEvent, message: ClientMessage) => {
-    const session = getSession(getId(event));
-    if (!session?.nick) {
+    const sessionId = getId(event);
+    const session = getSession(sessionId);
+    const nick = session?.nick;
+    if (!session || !nick) {
         return;
     }
-    const changed = change(session.pin, (game, now) => answerRule(game, session.nick!, message.answer, message.timeUsed, message.number, now));
+    const isCurrent = (game: Game) => Object.hasOwn(game.ids, nick) && game.ids[nick] === sessionId;
+    const changed = change(session.pin, (game, now) => (isCurrent(game) ? answerRule(game, nick, message.answer, message.timeUsed, message.number, now) : null));
     moveOn(event, session.pin, changed); // how many have answered; maybe everyone, and the question closes sooner
+    const game = changed?.after ?? getGame(session.pin);
+    const given = game && isCurrent(game) && Object.hasOwn(game.answers, nick) ? game.answers[nick] : null;
+    if (given && given.answer === message.answer && Number(message.number) === game!.number) {
+        reply(sessionId, {action: 'answerAck', pin: session.pin, number: game!.number, answer: given.answer});
+    }
 };
 
 /**
@@ -305,7 +317,9 @@ const command = (event: GameEvent, message: ClientMessage) => {
     if (name === 'remove') {
         const removed = removeGamePlayer(pin, String(message.nick));
         if (removed) {
+            // the nick is free again: whoever takes it next does not get this player's photo
             removeAvatar(pin, String(message.nick));
+            announceAvatar(pin, removed.game, String(message.nick), null);
         }
         if (removed?.sessionId) {
             sendToClient(removed.sessionId, {action: 'removed', pin});
@@ -354,7 +368,7 @@ const moveOn = (event: GameEvent, pin: string, changed: {before: Game; after: Ga
     playerNews(before, after, pin).forEach((msg) => toGroup(pin, JSON.stringify(msg)));
     publish(pin, after);
     if (after.ended && !before.ended) {
-        saveResults(event, after.gameId, finalScores(after));
+        saveResults(after.repository ?? event.data.repository, after.gameId, finalScores(after));
     }
 };
 
@@ -364,8 +378,8 @@ const publish = (pin: string, game: Game) => {
     toRemote(pin, game);
 };
 
-/** A player's photo, to the big screens and the remote control. */
-const announceAvatar = (pin: string, game: Game, nick: string, avatar: string) => {
+/** A player's photo, to the big screens and the remote control; null takes it away. */
+const announceAvatar = (pin: string, game: Game, nick: string, avatar: string | null) => {
     const news = {action: 'avatar', pin, nick, avatar};
     toGroup(screenGroup(pin), JSON.stringify(news));
     sendToClient(game.remote, news);
@@ -414,13 +428,16 @@ const finalScores = (game: Game): PlayerScore[] => game.nicks
     .map((nick) => ({nick, score: Object.hasOwn(game.totals, nick) ? game.totals[nick] : 0}))
     .sort((a, b) => b.score - a.score);
 
-/** Stores the results as a published gameResult in the results folder of the game's site. */
-const saveResults = (event: GameEvent, gameId: string, players: PlayerScore[]) => {
+/**
+ * Stores the results as a published gameResult in the results folder of the game's site, in the project
+ * the game was started in: the session that ends the game may have joined from another site.
+ */
+const saveResults = (repository: string, gameId: string, players: PlayerScore[]) => {
     if (!players.length) {
         return;
     }
     try {
-        runAsSystem(event, 'draft', () => {
+        runAsSystem(repository, 'draft', () => {
             const game = getContent<Content<GameData>>({key: gameId});
             const site = game && getSite({key: gameId});
             if (!site) {
@@ -452,25 +469,25 @@ const fetchGame = (event: GameEvent, gameId: string | null) => {
     if (!gameId) {
         return null;
     }
-    const content = runAsSystem(event, event.data.branch, () => getContent<Content<GameData>>({key: gameId}));
+    const {repository, branch} = event.data;
+    const content = runAsSystem(repository, branch, () => getContent<Content<GameData>>({key: gameId}));
     if (content?.type !== `${app.name}:game`) {
         return null;
     }
-    const config = runAsSystem(event, event.data.branch,
-        () => getContentSiteConfig<SiteConfig>({key: content._id, applicationKey: app.name}));
-    const site = runAsSystem(event, event.data.branch, () => getSite({key: content._id}));
+    const config = runAsSystem(repository, branch, () => getContentSiteConfig<SiteConfig>({key: content._id, applicationKey: app.name}));
+    const site = runAsSystem(repository, branch, () => getSite({key: content._id}));
     return {
         name: content.displayName,
         id: content._id,
         startPin: typeof config?.startPin === 'string' ? config.startPin.trim() : '',
         // the site's start PIN tries are counted together, whichever quiz is started
-        site: `${event.data.repository}:${site?._id ?? ''}`,
+        site: `${repository}:${site?._id ?? ''}`,
         questions: ([] as Question[]).concat(content.data.questions ?? [])
     };
 };
 
-const runAsSystem = <T>(event: GameEvent, branch: string, callback: () => T) => run({
-    repository: event.data.repository,
+const runAsSystem = <T>(repository: string, branch: string, callback: () => T) => run({
+    repository,
     branch,
     user: {
         login: 'su',

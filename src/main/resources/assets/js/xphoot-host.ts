@@ -48,6 +48,8 @@ interface HostPhrases {
  */
 interface ScreenState {
     pin: string;
+    /** Counts the game's changes: a state with a lower one came late. */
+    revision?: number;
     gameId: string;
     name: string;
     phase: 'lobby' | 'question' | 'answers' | 'points' | 'standings' | 'over';
@@ -151,7 +153,7 @@ const socket = createSocket<HostMessages>(data.wsUrl, {
     },
     handlers: {
         joinAck: handleJoinAck,
-        state: (msg) => msg.state && showState(msg.state),
+        state: (msg) => msg.state && isNewer(msg.state) && showState(msg.state),
         sound: playSound,
         avatar: handleAvatar
     }
@@ -199,7 +201,27 @@ document.addEventListener('dblclick', fullScreen);
 
 // HANDLERS
 
+// The game and revision of the state on screen
+let shownRevision = {pin: '', revision: -1};
+
+/**
+ * Whether a state is not older than the one on screen: the server sends each change as it is made, and
+ * two changes made at about the same time can arrive the other way round.
+ */
+function isNewer({pin, revision}: ScreenState) {
+    if (typeof revision !== 'number' || pin !== shownRevision.pin) {
+        shownRevision = {pin, revision: typeof revision === 'number' ? revision : -1};
+        return true;
+    }
+    if (revision < shownRevision.revision) {
+        return false;
+    }
+    shownRevision.revision = revision;
+    return true;
+}
+
 function handleJoinAck(msg: HostMessages['joinAck']) {
+    shownRevision = {pin: '', revision: -1};
     if (msg.error) {
         // the code leads to no game, or its game is over and gone
         joined = false;
@@ -349,11 +371,18 @@ function displayJoinQrCode(pin: string) {
 /** Players' photos, by nick, as JPEG data URLs: the server sends each once (see avatars.ts). */
 const avatars = new Map<string, string>();
 
+/** A player's photo; null when the player has left the game, so whoever takes the nick next does not get it. */
 function handleAvatar({nick, avatar}: HostMessages['avatar']) {
-    if (typeof nick !== 'string' || typeof avatar !== 'string' || !avatar.startsWith('data:image/jpeg;base64,')) {
+    if (typeof nick !== 'string') {
         return;
     }
-    avatars.set(nick, avatar);
+    if (avatar === null) {
+        avatars.delete(nick);
+    } else if (typeof avatar === 'string' && avatar.startsWith('data:image/jpeg;base64,')) {
+        avatars.set(nick, avatar);
+    } else {
+        return;
+    }
     // a photo may come after the player is on screen
     for (const element of $$('.avatar')) {
         if (element.dataset.nick === nick) {

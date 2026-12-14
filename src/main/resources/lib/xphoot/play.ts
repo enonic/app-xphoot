@@ -54,6 +54,8 @@ export interface QuestionResult {
     place: number;
     // before the question; null after the first
     previousPlace: number | null;
+    // the answer the server has from the player, or null
+    answer: Color | null;
     // right answers so far, in a row now, and most in a row
     right: number;
     streak: number;
@@ -75,6 +77,10 @@ export type Scores = Record<string, number>;
 
 export interface Game {
     gameId: string;
+    // the project of the site the game was started on: its results are saved there
+    repository: string;
+    // counts the changes, so clients can tell a state that comes late from a newer one
+    revision: number;
     name: string;
     questions: Question[];
     // the PIN the host picked, in lower case: the remote control needs it
@@ -132,8 +138,9 @@ const TICK_SLACK = 250;
 export const MAX_QUESTION_SCORE = 1000;
 
 /** A new game, in its lobby. */
-export const newGame = (fields: Pick<Game, 'gameId' | 'name' | 'questions' | 'hostPin' | 'screen' | 'remote'>, now: number): Game => ({
+export const newGame = (fields: Pick<Game, 'gameId' | 'repository' | 'name' | 'questions' | 'hostPin' | 'screen' | 'remote'>, now: number): Game => ({
     ...fields,
+    revision: 0,
     screens: 0,
     nicks: [],
     ids: {},
@@ -197,6 +204,9 @@ export const answer = (game: Game, nick: string, color: unknown, reported: unkno
         || !COLORS.includes(color as Color) || !question?.[color as Color]) {
         return null;
     }
+    if (Object.hasOwn(game.answers, nick) && game.answers[nick].answer === color) {
+        return null; // sent again, e.g. after a reconnect: the time of the first one counts
+    }
     const gone = elapsed(step, now);
     // the question's time as it is now, shorter once everyone has answered; also when no tick has closed it yet
     if (gone >= (step.duration ?? game.questionTime)) {
@@ -238,6 +248,7 @@ const closeQuestion = (game: Game, now: number): Game => {
         total: totals[nick],
         place: placeIn(totals, nick),
         previousPlace: game.number > 1 ? placeIn(before, nick) : null,
+        answer: Object.hasOwn(game.answers, nick) ? game.answers[nick].answer : null,
         ...records[nick],
         ...neighbours(totals, nick)
     }]));
@@ -352,6 +363,7 @@ export const screenState = (game: Game, pin: string, now: number) => {
     const asking = step.phase === 'question';
     return {
         pin,
+        revision: game.revision ?? 0,
         gameId: game.gameId,
         name: game.name,
         phase: step.phase,
@@ -382,6 +394,7 @@ export const remoteState = (game: Game, now: number) => {
     const phase = {lobby: 'lobby', question: 'question', answers: 'answers', points: 'scores', standings: 'scores', over: 'over'}[step.phase];
     return {
         phase,
+        revision: game.revision ?? 0,
         step: step.id,
         remaining: remaining(step, now),
         question: game.number,

@@ -31,6 +31,8 @@ interface Controlled {
 /** Where the game is, as the server sends it. From the network: checked before use. */
 interface RemoteState {
     phase?: unknown;
+    /** Counts the game's changes: a state with a lower one came late. */
+    revision?: unknown;
     step?: unknown;
     remaining?: unknown;
     screens?: unknown;
@@ -111,7 +113,7 @@ const socket = createSocket<RemoteMessages>(data.wsUrl, {
     },
     handlers: {
         joinAck: handleJoinAck,
-        remoteState: (msg) => showState(msg.state ?? {}),
+        remoteState: (msg) => isNewer(msg.state ?? {}) && showState(msg.state ?? {}),
         replaced: handleReplaced,
         avatar: handleAvatar
     }
@@ -247,7 +249,26 @@ function handleReplaced(msg: RemoteMessages['replaced']) {
     }
 }
 
+// The revision of the game's state shown
+let shownRevision = -1;
+
+/**
+ * Whether a state is not older than the one shown: the server sends each change as it is made, and two
+ * changes made at about the same time can arrive the other way round.
+ */
+function isNewer({revision}: RemoteState) {
+    if (typeof revision !== 'number') {
+        return true;
+    }
+    if (revision < shownRevision) {
+        return false;
+    }
+    shownRevision = revision;
+    return true;
+}
+
 function handleJoinAck(msg: RemoteMessages['joinAck']) {
+    shownRevision = -1; // another game, or the same one again
     const starting = pendingStart;
     setPendingStart(null);
     if (msg.error) {
@@ -306,11 +327,18 @@ function showError(text: string) {
 // Players' photos, by nick: the host sees them here and can remove a player whose photo does not belong
 const avatars = new Map<string, string>();
 
+/** A player's photo; null when the player has left the game, so whoever takes the nick next does not get it. */
 function handleAvatar({nick, avatar}: RemoteMessages['avatar']) {
-    if (typeof nick !== 'string' || typeof avatar !== 'string' || !avatar.startsWith('data:image/jpeg;base64,')) {
+    if (typeof nick !== 'string') {
         return;
     }
-    avatars.set(nick, avatar);
+    if (avatar === null) {
+        avatars.delete(nick);
+    } else if (typeof avatar === 'string' && avatar.startsWith('data:image/jpeg;base64,')) {
+        avatars.set(nick, avatar);
+    } else {
+        return;
+    }
     for (const element of $$('#players .avatar')) {
         if (element.dataset.nick === nick) {
             element.replaceWith(avatarOf(nick));

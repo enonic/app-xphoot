@@ -426,6 +426,9 @@ exports.testAvatars = () => {
 
     msg('a-remote2', {action: 'remote', pin, command: 'remove', nick: 'bob'});
     ok(!avatars.get(`${pin}/bob`), 'a removed player\'s photo is gone', avatars);
+    out = msg('a-remote2', {action: 'remote', pin, command: 'remove', nick: 'alice'});
+    ok(JSON.stringify(photos(out)) === JSON.stringify([{action: 'avatar', pin, nick: 'alice', avatar: null}])
+        && photos(out, 'a-remote2')[0]?.avatar === null, 'the big screens and the remote control drop the photo of a removed player', out);
     out = msg('a-bob2', {action: 'join', role: 'player', nick: 'bob', pin});
     ok(!avatars.get(`${pin}/bob`), 'someone else with the nick does not get it', avatars);
 };
@@ -480,6 +483,100 @@ exports.testReconnecting = () => {
         'a big screen joining mid-question shows it, with the time left', state);
 };
 
+exports.testAnswerAck = () => {
+    drain();
+    const pin = startGame('c-remote');
+    msg('c-alice', {action: 'join', role: 'player', nick: 'alice', pin});
+    msg('c-bob', {action: 'join', role: 'player', nick: 'bob', pin});
+    msg('c-remote', {action: 'remote', pin, command: 'go'});
+
+    let out = msg('c-alice', {action: 'playerAnswer', pin, number: 1, answer: 'red', timeUsed: 1000});
+    ok(JSON.stringify(sent(out, 'c-alice')) === JSON.stringify([{action: 'answerAck', pin, number: 1, answer: 'red'}]),
+        'the server confirms an answer to the player only', out);
+    const first = gamesMap().get(pin).answers.alice;
+    stepStartedAgo(pin, 3000);
+    out = msg('c-alice', {action: 'playerAnswer', pin, number: 1, answer: 'red', timeUsed: 4000});
+    ok(sent(out, 'c-alice')[0]?.action === 'answerAck' && grouped(out).length === 0,
+        'the same answer sent again, e.g. after a lost confirmation, is confirmed again', out);
+    ok(JSON.stringify(gamesMap().get(pin).answers.alice) === JSON.stringify(first), 'and keeps the time of the first', gamesMap().get(pin).answers);
+    out = msg('c-bob', {action: 'playerAnswer', pin, number: 1, answer: 'orange', timeUsed: 1000});
+    ok(out.length === 0, 'no confirmation for an answer the server did not take', out);
+
+    // a reconnect replaces the session: the one before cannot answer for the player any more
+    msg('c-alice2', {action: 'join', role: 'player', nick: 'alice', pin, reconnectId: 'c-alice'});
+    out = msg('c-alice', {action: 'playerAnswer', pin, number: 1, answer: 'blue', timeUsed: 1000});
+    ok(out.length === 0 && gamesMap().get(pin).answers.alice.answer === 'red', 'an answer from a replaced session does not count', out);
+    out = msg('c-alice2', {action: 'playerAnswer', pin, number: 1, answer: 'blue', timeUsed: 1000});
+    ok(sent(out, 'c-alice2')[0]?.answer === 'blue' && gamesMap().get(pin).answers.alice.answer === 'blue', 'the current one does', out);
+
+    out = msg('c-remote', {action: 'remote', pin, command: 'next'});
+    const {results} = grouped(out, pin)[0];
+    ok(results.alice.answer === 'blue' && results.bob.answer === null, 'the results say which answer the server has from each player', results);
+    out = msg('c-alice2', {action: 'playerAnswer', pin, number: 1, answer: 'blue', timeUsed: 1000});
+    ok(sent(out, 'c-alice2')[0]?.answer === 'blue' && grouped(out).length === 0, 'an answer the server has is confirmed also after the question closed', out);
+    out = msg('c-bob', {action: 'playerAnswer', pin, number: 1, answer: 'red', timeUsed: 1000});
+    ok(out.length === 0 && !gamesMap().get(pin).answers.bob, 'but a new one is too late', out);
+};
+
+exports.testRevisions = () => {
+    drain();
+    const pin = startGame('v-remote');
+    const code = gamesMap().get(pin).screen;
+    const joined = msg('v-screen', {action: 'join', role: 'screen', screen: code});
+    let revision = sent(joined, 'v-screen')[1].state.revision;
+    ok(Number.isInteger(revision) && revision > 0, 'a state has the revision of the game', sent(joined, 'v-screen'));
+    const steps = [
+        () => msg('v-alice', {action: 'join', role: 'player', nick: 'alice', pin}),
+        () => msg('v-remote', {action: 'remote', pin, command: 'go'}),
+        () => msg('v-alice', {action: 'playerAnswer', pin, number: 1, answer: 'red', timeUsed: 0}),
+        () => msg('v-remote', {action: 'remote', pin, command: 'pause'})
+    ];
+    for (const step of steps) {
+        const out = step();
+        const screen = screens(out, pin)[0];
+        const remote = remoteStates(out, 'v-remote')[0];
+        ok(screen.revision > revision && remote.revision === screen.revision,
+            'every change has a higher one, for the big screens and the remote control alike, so they can drop a state that comes late', [revision, out]);
+        revision = screen.revision;
+    }
+    const out = msg('v-screen', {action: 'tick', pin, step: gamesMap().get(pin).step.id});
+    ok(sent(out, 'v-screen')[0]?.state.revision === revision, 'a state sent again has the same one', out);
+};
+
+exports.testScreenCodeReserved = () => {
+    drain();
+    const screensMap = getMap('com.enonic.app.xphoot.screens');
+    // another remote control is making a game with the code right now
+    screensMap.set({key: 'held0001', value: '-', ttlSeconds: 60});
+    let out = msg('h-remote', {action: 'join', role: 'control', gameId: 'g1', hostPin: HOST_PIN, screen: 'held0001'});
+    ok(sent(out, 'h-remote')[0].errorType === 'notConnected', 'a code held for a game being made is not given to another', out);
+    out = msg('h-screen', {action: 'join', role: 'screen', screen: 'held0001'});
+    ok(sent(out, 'h-screen')[0].errorType === 'wrongScreen', 'and shows no game yet', out);
+    const pin = startGame('h-remote2');
+    ok(/^\d{5}$/.test(screensMap.get(gamesMap().get(pin).screen)), 'once made, the code leads to the game', screensMap.get(gamesMap().get(pin).screen));
+};
+
+exports.testResultsRepository = () => {
+    drain();
+    const pin = startGame('o-remote');
+    ok(gamesMap().get(pin).repository === 'com.enonic.cms.xphoot', 'a game keeps the project it was started in', gamesMap().get(pin));
+    const other = {repository: 'com.enonic.cms.other', branch: 'master'};
+    msg('o-screen', {action: 'join', role: 'screen', screen: gamesMap().get(pin).screen}, other);
+    msg('o-alice', {action: 'join', role: 'player', nick: 'alice', pin}, other);
+    msg('o-remote', {action: 'remote', pin, command: 'go'});
+    msg('o-alice', {action: 'playerAnswer', pin, number: 1, answer: 'red', timeUsed: 0}, other);
+    // the big screen from another project's site moves the game on to its end: each step's time is up
+    let out = [];
+    for (let i = 0; i < 20 && !gamesMap().get(pin).ended; i++) {
+        const {step} = gamesMap().get(pin);
+        stepStartedAgo(pin, step.duration);
+        out = out.concat(msg('o-screen', {action: 'tick', pin, step: step.id}, other));
+    }
+    ok(out.some((e) => e.content === 'create'), 'the big screen ends the game, and its results are saved', out);
+    const runs = out.filter((e) => e.context === 'run' && e.ctx.branch === 'draft');
+    ok(runs.length > 0 && runs.every((e) => e.ctx.repository === 'com.enonic.cms.xphoot'), 'in the project the game was started in', runs);
+};
+
 exports.testPause = () => {
     drain();
     const pin = startGame('z-remote');
@@ -529,6 +626,10 @@ exports.testUserInput = () => {
     ok(nick.normalize('Z̵̶̷̸o') === 'Z̵̶o', 'at most two combining marks on a letter');
     ok(nick.normalize('\u{1F469}‍\u{1F680}') === '\u{1F469}‍\u{1F680}', 'joiner inside emoji kept');
     ok(nick.normalize('‍x‍') === 'x', 'joiner at the ends dropped');
+    ok(nick.normalize('al\u200Dice') === 'alice', 'a joiner between letters dropped: alice and al\u200Dice look the same');
+    ok(nick.normalize('\u{1F469}\u200Dx\u200D\u{1F680}') === '\u{1F469}x\u{1F680}', 'and next to an emoji, but not between two');
+    ok(nick.normalize('\u{1F469}\u{1F3FD}\u200D\u{1F680}') === '\u{1F469}\u{1F3FD}\u200D\u{1F680}', 'kept after a skin tone');
+    ok(nick.normalize('\u2764\uFE0F\u200D\u{1F525}') === '\u2764\uFE0F\u200D\u{1F525}', 'and after an emoji style');
     ok(nick.normalize('\u{1F600}'.repeat(30)) === '\u{1F600}'.repeat(20), 'at most 20 characters, emoji count once');
     ok(nick.normalize('é') === 'é', 'composed form');
     ok(nick.normalize(null) === '' && nick.normalize({}) === '[object Object]', 'anything becomes text');

@@ -10,7 +10,7 @@ const ZWJ = '\u200D';
  * - one normalized form (NFC), so the same letters are the same nickname;
  * - no control or invisible formatting characters, e.g. right-to-left overrides that turn the
  *   scoreboard around, or zero-width spaces that make "alice" and "al​ice" look alike. Only the
- *   zero-width joiner stays, inside emoji such as 👩‍🚀;
+ *   zero-width joiner stays, between the emoji of one such as 👩‍🚀;
  * - at most two combining marks on a letter, so it cannot smear over the lines around it;
  * - spaces of any kind as single spaces, none at the ends;
  * - at most 20 characters.
@@ -24,8 +24,8 @@ const normalize = (raw: unknown): string => {
         .replace(/[\s\p{Zs}]+/gu, ' ')
         .trim();
     return Array.from(text).slice(0, MAX_LENGTH).join('').trim()
-        // a joiner left at either end joins nothing
-        .replace(/^\u200D+|\u200D+$/g, '');
+        // a joiner only between two emoji, as in 👩‍🚀 (the first may have a skin tone or emoji style); anywhere else it joins nothing
+        .replace(/(?<![\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D|\u200D(?!\p{Extended_Pictographic})/gu, '');
 };
 
 /** What makes two nicknames the same in a game: compatibility form, case ignored (Alice = alice = Ａｌｉｃｅ). */

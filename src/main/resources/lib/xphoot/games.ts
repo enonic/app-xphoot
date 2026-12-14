@@ -62,6 +62,9 @@ export const checkStartPin = (site: string, expected: string, given: string | nu
     return 'wrong';
 };
 
+// Holds a big screen code while its game is made: no PIN looks like it
+const RESERVED = '-';
+
 // Wrong host PINs a game takes from remote controls, so a short PIN cannot be guessed by trying them all
 const MAX_PIN_TRIES = 10;
 
@@ -69,13 +72,13 @@ const MAX_PIN_TRIES = 10;
  * Starts a game for the remote control that asked for it, on a new pin, with the given big screen code.
  * Returns the pin, or null if another game has the code.
  */
-export const create = (remoteId: string, fields: Pick<Game, 'gameId' | 'name' | 'questions' | 'hostPin' | 'screen'>) => {
+export const create = (remoteId: string, fields: Pick<Game, 'gameId' | 'repository' | 'name' | 'questions' | 'hostPin' | 'screen'>) => {
     let taken = false;
     screens.modify({
         key: fields.screen,
         func: (existing) => {
             taken = !!existing;
-            return existing || '';
+            return existing || RESERVED;
         },
         ttlSeconds: TTL_SECONDS
     });
@@ -107,15 +110,16 @@ export const getGame = (pin: string) => games.get(pin) ?? null;
 export const change = (pin: string, rule: (game: Game, now: number) => Game | null) => {
     let before = null as Game | null;
     let after = null as Game | null;
-    modifyGame(pin, (existing) => {
+    const stored = modifyGame(pin, (existing) => {
         before = existing;
         after = existing ? rule(existing, Date.now()) : null;
         return after ?? existing;
     });
-    if (!before || !after) {
+    if (!before || !after || !stored) {
         return null;
     }
-    const changed = {before: before as Game, after: after as Game};
+    // as stored: with its revision
+    const changed = {before: before as Game, after: stored};
     if (changed.after.ended && !changed.before.ended) {
         // the game is over: it stays a short while
         games.modify({key: pin, func: (existing) => existing, ttlSeconds: ENDED_TTL_SECONDS});
@@ -162,14 +166,14 @@ export const addRemote = (pin: string, remoteId: string, hostPin: string | null)
 /** The PIN of the game a big screen code shows, while the game is in its lobby; null otherwise. */
 export const lobbyPin = (code: string) => {
     const pin = screens.get(code);
-    const game = pin ? getGame(pin) : null;
+    const game = pin && pin !== RESERVED ? getGame(pin) : null;
     return game?.screen === code && !game.ended && game.step.phase === 'lobby' ? pin! : null;
 };
 
 /** Adds a big screen to the game of a screen code. Returns {pin, game}, or null if there is no such game. */
 export const addScreen = (code: string, screenId: string) => {
     const pin = screens.get(code);
-    if (!pin) {
+    if (!pin || pin === RESERVED) {
         return null;
     }
     const game = modifyGame(pin, (existing) => (existing?.screen === code ? {...existing, screens: existing.screens + 1} : existing));
@@ -299,11 +303,15 @@ const sameKey = (expected: string | null | undefined, given: string | null) => {
     return difference === 0;
 };
 
-// Shared values must not be changed in place: modifiers always return new objects.
+// Shared values must not be changed in place: modifiers always return new objects. Every change counts
+// up the game's revision, under the lock.
 // A game that is over keeps its short expiry when it is touched again.
 const modifyGame = (pin: string, func: (existing: Game | null) => Game | null) => games.modify({
     key: pin,
-    func,
+    func: (existing) => {
+        const result = func(existing);
+        return result && result !== existing ? {...result, revision: (existing?.revision ?? result.revision ?? 0) + 1} : result;
+    },
     ttlSeconds: games.get(pin)?.ended ? ENDED_TTL_SECONDS : TTL_SECONDS
 });
 
