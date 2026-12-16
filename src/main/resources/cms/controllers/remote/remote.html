@@ -59,9 +59,14 @@
 
     <section id="controlPanel" class="panel" hidden>
         <header>
-            <h1 id="gameName"></h1>
-            <p><span data-th-text="${t.host.gamePin}">Game PIN:</span> <strong id="pin"></strong></p>
+            <div>
+                <h1 id="gameName"></h1>
+                <p><span data-th-text="${t.host.gamePin}">Game PIN:</span> <strong id="pin"></strong></p>
+            </div>
+            <!-- away from the game controls, so it is not hit by mistake -->
+            <button type="button" id="leaveButton" class="leave" data-th-text="${t.remote.leave}">Leave this game</button>
         </header>
+
         <section id="screen" class="card" aria-labelledby="screenTitle">
             <h2 id="screenTitle" data-th-text="${t.remote.screenTitle}">Shared screen</h2>
             <a id="screenLink" class="button primary" target="_blank" rel="noopener" data-th-text="${t.remote.openScreen}">Open the shared screen</a>
@@ -71,30 +76,28 @@
             <p id="screens" class="hint" aria-live="polite"></p>
         </section>
 
-        <!-- where the game is; in the lobby, with the players who joined -->
-        <div class="status-box">
-            <p id="status" class="status" aria-live="polite"></p>
-            <section id="lobby" aria-labelledby="playersTitle" hidden>
-                <h2 id="playersTitle"></h2>
-                <ul id="players"></ul>
-            </section>
-        </div>
-
-        <button type="button" id="goButton" class="primary go" hidden data-th-text="${t.remote.go}">Go!</button>
-
-        <div class="controls" role="group" aria-label="Game controls" data-th-aria-label="${t.remote.controls}" hidden>
-            <button type="button" id="pauseButton" aria-pressed="false" data-th-text="${t.remote.pause}">Pause</button>
-            <button type="button" id="nextButton" data-th-text="${t.remote.next}">Next</button>
-            <button type="button" id="muteButton" aria-pressed="false" data-th-text="${t.remote.mute}">Mute</button>
-            <button type="button" id="soundButton" data-th-text="${t.remote.sound}">Play sound</button>
-        </div>
-
         <div id="handOver">
-            <button type="button" id="shareControl" data-th-text="${t.remote.shareControl}">Share the control link</button>
+            <button type="button" id="shareControl" class="secondary" data-th-text="${t.remote.shareControl}">Share the control link</button>
             <p id="controlCopied" class="hint" role="status"></p>
         </div>
 
-        <button type="button" id="leaveButton" class="leave" data-th-text="${t.remote.leave}">Leave this game</button>
+        <section id="lobby" class="card" aria-labelledby="playersTitle" hidden>
+            <h2 id="playersTitle"></h2>
+            <ul id="players"></ul>
+        </section>
+
+        <!-- pinned to the bottom of the screen: the controls stay put however many players join -->
+        <div class="action-bar">
+            <p id="status" class="status" aria-live="polite"></p>
+            <button type="button" id="goButton" class="primary go" hidden data-th-text="${t.remote.go}">Go!</button>
+            <div class="controls" role="group" aria-label="Game controls" data-th-aria-label="${t.remote.controls}" hidden>
+                <button type="button" id="pauseButton" class="big" aria-pressed="false" data-th-text="${t.remote.pause}">Pause</button>
+                <button type="button" id="nextButton" class="big" data-th-text="${t.remote.next}">Next</button>
+                <button type="button" id="muteButton" class="secondary" aria-pressed="false" data-th-text="${t.remote.mute}">Mute</button>
+                <button type="button" id="soundButton" class="secondary" data-th-text="${t.remote.sound}">Play sound</button>
+            </div>
+            <button type="button" id="newGameButton" class="primary" hidden data-th-text="${t.remote.newGame}">Host another game</button>
+        </div>
     </section>
 </main>
 

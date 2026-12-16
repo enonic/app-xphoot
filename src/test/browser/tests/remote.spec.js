@@ -107,7 +107,8 @@ test('a game starts on the remote control, which drives it to the end', async ({
     await update();
     await expect(phone.locator('#status')).toHaveText('The game is over');
     await expect(phone.locator('.controls')).toBeHidden();
-    await expect(phone.locator('#leaveButton')).toHaveText('Host another game');
+    await expect(phone.locator('#newGameButton')).toHaveText('Host another game');
+    await expect(phone.locator('#leaveButton')).toBeHidden();
     await expectAccessible(phone, 'the remote control when the game is over');
     expect(phone.errors).toEqual([]);
 });
