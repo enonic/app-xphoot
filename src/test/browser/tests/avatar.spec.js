@@ -197,7 +197,6 @@ test('the big screen shows the photos, and the first letter for players without 
 test('the remote control shows the photos in the lobby, so the host can remove a player for one', async ({browser}) => {
     const phone = await openPage(await browser.newContext({viewport: {width: 390, height: 760}}), '/remote.html');
     const remote = game(phone);
-    await phone.click('#controlTitle');
     await phone.fill('#gamePin', '12345');
     await phone.fill('#hostPin', 'Quiz42');
     await phone.click('#connectForm button[type=submit]');

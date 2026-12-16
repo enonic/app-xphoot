@@ -162,28 +162,6 @@ label {
     outline-offset: 2px;
 }
 
-// a link to the form for taking over a running game
-#connectDetails > summary {
-    display: block;
-    width: fit-content;
-    margin: 0 auto;
-    padding: 0.75rem 0.5rem;
-    color: inherit;
-    font-weight: bold;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-    cursor: pointer;
-    list-style: none;
-
-    &::-webkit-details-marker {
-        display: none;
-    }
-}
-
-#connectDetails[open] > summary {
-    margin-bottom: 0.5rem;
-}
-
 input,
 select {
     width: 100%;
@@ -231,8 +209,7 @@ select {
 
 // a quick second tap, e.g. on Next, is a tap, not a zoom; pinch zoom still works
 a.button,
-button,
-#connectDetails > summary {
+button {
     touch-action: manipulation;
 }
 

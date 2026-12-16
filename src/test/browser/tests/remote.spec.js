@@ -141,11 +141,10 @@ test('the remote control opens the big screen in a new tab, and a reload goes on
 test('the remote control takes a game over with the game PIN and the host PIN', async ({browser}) => {
     const phone = await openPage(await browser.newContext(devices['iPhone 13']), '/remote.html');
     const remote = game(phone);
-    // a link under the start form, as taking a game over is rare
-    await expect(phone.locator('#connectForm'), 'hidden behind the link').toBeHidden();
-    await expect(phone.locator('#controlTitle')).toHaveText('Control a running game');
-    await phone.click('#controlTitle');
-    await expect(phone.locator('#gamePin'), 'ready for the game PIN').toBeFocused();
+    // a form of its own under the start form, with its heading
+    await expect(phone.locator('#connectForm')).toBeVisible();
+    await expect(phone.getByRole('heading', {name: 'Control a running game'})).toBeVisible();
+    await expect(phone.locator('#connectForm')).toHaveAccessibleName('Control a running game');
     await phone.click('#connectForm button[type=submit]');
     await expect(phone.locator('#message')).toHaveText('Enter the 5-digit game PIN.');
     await expect(phone.locator('#gamePin')).toHaveAttribute('aria-invalid', 'true');
@@ -191,7 +190,6 @@ test('a link to the remote control shows the forms; Leave lets the game go', asy
     // the quiz picker draws its own arrow, not the browser's
     await expect(phone.locator('#quiz')).toHaveCSS('appearance', 'none');
     await expect(phone.locator('#quiz')).toHaveCSS('background-image', /chevron-down(-light)?\.svg/);
-    await phone.click('#controlTitle');
     await phone.fill('#gamePin', '12345');
     await phone.fill('#hostPin', 'Quiz42');
     await phone.click('#connectForm button[type=submit]');
@@ -206,7 +204,6 @@ test('a link to the remote control shows the forms; Leave lets the game go', asy
     await expect(phone.locator('#controlPanel')).toBeHidden();
     await expect.poll(() => remote.count()).toBe(0);
 
-    await phone.click('#controlTitle');
     await phone.fill('#gamePin', '12345');
     await phone.fill('#hostPin', 'Quiz42');
     await phone.click('#connectForm button[type=submit]');
