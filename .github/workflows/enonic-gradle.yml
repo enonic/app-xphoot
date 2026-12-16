@@ -14,8 +14,7 @@ jobs:
           repoUser: ci
           repoPassword: ${{ secrets.ARTIFACTORY_PASSWORD }}
           releaseBranch: |
-            master
-            2.x
+            4.x
 
   release:
     runs-on: ubuntu-latest
