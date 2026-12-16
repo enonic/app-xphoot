@@ -114,19 +114,34 @@ header {
     font-feature-settings: "calt" 0;
 }
 
-.status {
+.status-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
     padding: 0.75rem 1rem;
     border: 1px solid var(--line);
     border-left: 0.3rem solid var(--accent);
     border-radius: @corner;
     background: var(--card);
+}
+
+.status {
     font-size: 1.25rem;
     font-weight: 600;
 }
 
-// nothing to say yet, e.g. before the shared screen is open: no empty box
+// nothing to say yet: no empty box
 .status:empty {
     display: none;
+}
+
+.status-box:has(> .status:empty):has(> #lobby[hidden]) {
+    display: none;
+}
+
+#playersTitle {
+    font-size: 1rem;
+    color: var(--muted);
 }
 
 form,
@@ -303,7 +318,7 @@ button {
 }
 
 #players {
-    margin: 0.5rem 0 0;
+    margin: 0;
     padding: 0;
     list-style: none;
 
@@ -313,6 +328,10 @@ button {
         gap: 0.5rem;
         padding: 0.25rem 0;
         border-bottom: 1px solid var(--line);
+
+        &:last-child {
+            border-bottom: 0;
+        }
 
         span {
             flex: 1;
