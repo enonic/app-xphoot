@@ -20,7 +20,7 @@ test('a double tap on a control is no zoom', async ({browser}) => {
     const touchAction = (page, selector) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).touchAction);
 
     const remote = await openPage(context, '/remote.html');
-    for (const selector of ['button[type=submit]', '#nextButton', '#pauseButton', '#goButton', '#leaveButton', '#screenLink', '#controlTitle']) {
+    for (const selector of ['button[type=submit]', '#nextButton', '#pauseButton', '#goButton', '#leaveButton', '#screenLink']) {
         expect(await touchAction(remote, selector), `remote control: ${selector}`).toBe('manipulation');
     }
 

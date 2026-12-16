@@ -38,7 +38,6 @@ test('the big screen and the remote control drop the photo of a player who left'
 
     const phone = await openPage(await browser.newContext({viewport: {width: 390, height: 760}}), '/remote.html');
     const remote = game(phone);
-    await phone.click('#controlTitle');
     await phone.fill('#gamePin', '12345');
     await phone.fill('#hostPin', 'Quiz42');
     await phone.click('#connectForm button[type=submit]');
@@ -54,7 +53,6 @@ test('the big screen and the remote control drop the photo of a player who left'
 test('the remote control drops a state that comes after a newer one', async ({browser}) => {
     const phone = await openPage(await browser.newContext({viewport: {width: 390, height: 760}}), '/remote.html');
     const remote = game(phone);
-    await phone.click('#controlTitle');
     await phone.fill('#gamePin', '12345');
     await phone.fill('#hostPin', 'Quiz42');
     await phone.click('#connectForm button[type=submit]');
