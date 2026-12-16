@@ -22,6 +22,7 @@ After only two days of travel, the beast of css stood before them, the last obst
 * Quiz background music
 * Players join by scanning the QR code on the shared screen, and may add a profile picture; the phone remembers both for the next game
 * The host runs the game from a remote control on a phone or laptop (`<site>/host`), and any number of shared screens can show it (`<site>/screen`)
+* A control link hands the game to another device: only the host PIN is needed
 * A site may ask for a **Start PIN** before a new game can be started
 * Results are stored and will be used for statistics in future versions
 * English and Norwegian

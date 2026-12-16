@@ -1,6 +1,6 @@
 import type {Request, Response} from '@enonic-types/core';
 import {render as renderTemplate} from '/lib/thymeleaf';
-import {apiUrl, getSiteUrl} from '/lib/xphoot/urls';
+import {apiUrl, getRemoteUrl, getSiteUrl} from '/lib/xphoot/urls';
 import {getGames} from '/cms/controllers/host/host';
 import {assetUrls} from '/lib/xphoot/assets';
 import {PAGE} from '/lib/xphoot/http';
@@ -26,6 +26,8 @@ export const render = (gameId: string | string[] | undefined, req: Request): Res
     const config = {
         wsUrl: apiUrl('game-hub', {type: 'websocket'}),
         screenUrl: `${getSiteUrl()}/screen`,
+        // this page, for the link that hands the game over to another device
+        remoteUrl: getRemoteUrl(),
         games,
         selectedGame: games.some((g) => g.id === gameId) ? gameId : '',
         // whether starting a game takes the site's start PIN; the page never gets the PIN itself

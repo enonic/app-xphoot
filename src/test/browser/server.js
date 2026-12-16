@@ -130,6 +130,7 @@ const PAGES = {
         (url) => ({
             wsUrl: 'ws://localhost/ws',
             screenUrl: `http://localhost:${PORT}/host.html`,
+            remoteUrl: `http://localhost:${PORT}/remote.html`,
             games: [{id: 'g1', name: 'Nerd quiz'}, {id: 'g2', name: 'Music quiz'}],
             selectedGame: ['g1', 'g2'].includes(url.searchParams.get('game')) ? url.searchParams.get('game') : '',
             // ?startPin=1: as for a site whose config sets a start PIN

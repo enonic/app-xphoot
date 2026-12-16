@@ -1,7 +1,8 @@
 // What the installed app does besides: a link to the app goes to the open window, a photo shared to the app
-// becomes the player's photo, the phone vibrates for results, and the remote control shares the big screen link.
+// becomes the player's photo, the phone vibrates for results, and the remote control shares the big screen link
+// and its own.
 const {test, expect} = require('@playwright/test');
-const {openPage, game, createGame, openScreen, BASE, PIN, SCREEN} = require('../helpers');
+const {openPage, game, createGame, openScreen, expectAccessible, BASE, PIN, SCREEN} = require('../helpers');
 
 const QUESTION = {question: 'Q', red: 'A', blue: 'B'};
 
@@ -118,5 +119,45 @@ test('the remote control shares the big screen link, where the browser can share
     await expect(phone.locator('#shareScreen')).toHaveText('Share the screen link');
     await phone.click('#shareScreen');
     expect(await phone.evaluate(() => window.__shared)).toEqual({title: 'xpHoot: Nerd quiz', url: `${BASE}/host.html/${SCREEN}`});
+
+    // the game to another device, e.g. a co-host's phone: the link has the game PIN, so only the host PIN is left
+    await expect(phone.locator('#shareControl')).toHaveText('Share the control link');
+    await phone.click('#shareControl');
+    expect(await phone.evaluate(() => window.__shared)).toEqual({title: 'xpHoot: Nerd quiz', url: `${BASE}/remote.html#pin=${PIN}`});
     expect(phone.errors).toEqual([]);
+});
+
+test('the remote control copies the control link where the browser cannot share; it asks for the host PIN only', async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 1280, height: 800}});
+    await context.addInitScript(() => {
+        delete Navigator.prototype.canShare;
+        Object.defineProperty(navigator, 'clipboard', {value: {writeText: (text) => {
+            window.__copied = text;
+            return Promise.resolve();
+        }}});
+    });
+    const laptop = await openPage(context, '/remote.html');
+    const remote = game(laptop);
+    await laptop.selectOption('#quiz', 'g1');
+    await laptop.fill('#newHostPin', 'Quiz42');
+    await laptop.press('#newHostPin', 'Enter');
+    await remote.receive({action: 'joinAck', pin: PIN, name: 'Nerd quiz', gameId: 'g1', screen: SCREEN, created: true});
+    await remote.receive({action: 'remoteState', pin: PIN, state: createGame(laptop).remoteState()});
+    await expect(laptop.locator('#shareControl')).toHaveText('Copy the control link');
+    await laptop.click('#shareControl');
+    await expect(laptop.locator('#controlCopied')).toHaveText('Link copied.');
+    const link = await laptop.evaluate(() => window.__copied);
+    expect(link).toBe(`${BASE}/remote.html#pin=${PIN}`);
+    await expectAccessible(laptop, 'remote control with the control link');
+
+    // on the other device: the game PIN is filled in, the host PIN is asked for
+    const other = await openPage(await browser.newContext({viewport: {width: 390, height: 760}}), link.replace(BASE, ''));
+    await expect(other.locator('#gamePin')).toHaveValue(PIN);
+    await expect(other.locator('#hostPin')).toBeFocused();
+    await expect(other.locator('#startForm')).toBeHidden();
+    await other.fill('#hostPin', 'Quiz42');
+    await other.press('#hostPin', 'Enter');
+    expect(await game(other).last()).toEqual({action: 'join', role: 'remote', pin: PIN, hostPin: 'Quiz42'});
+    expect(laptop.errors).toEqual([]);
+    expect(other.errors).toEqual([]);
 });

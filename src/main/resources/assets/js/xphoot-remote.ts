@@ -7,6 +7,8 @@ interface RemoteConfig {
     wsUrl: string;
     /** The big screen page: it shows a game at screenUrl/<screen code>. */
     screenUrl: string;
+    /** The remote control page: with #pin=<game PIN>, it asks for the host PIN only. */
+    remoteUrl: string;
     games: {id: string; name: string}[];
     /** The quiz picked by the link, ?game=<id>, or ''. */
     selectedGame: string;
@@ -17,7 +19,8 @@ interface RemoteConfig {
         remote: Record<'connect' | 'noGame' | 'locked' | 'gamePinMissing' | 'hostPinMissing' | 'newHostPinMissing'
             | 'hostPinWrong' | 'notConnected' | 'quizMissing' | 'lobby' | 'question' | 'answers' | 'scores' | 'over'
             | 'resume' | 'pause' | 'mute' | 'remove' | 'connectionLost' | 'reconnected' | 'leave'
-            | 'newGame' | 'replaced' | 'startPinMissing' | 'startPinWrong' | 'startLocked', string> & {answered: string; screens: PluralPhrases};
+            | 'newGame' | 'replaced' | 'startPinMissing' | 'startPinWrong' | 'startLocked'
+            | 'shareControl' | 'copyControl' | 'controlCopied', string> & {answered: string; screens: PluralPhrases};
         host: {joined: PluralPhrases};
     };
 }
@@ -318,6 +321,34 @@ function handleJoinAck(msg: RemoteMessages['joinAck']) {
     };
     $('#screenCode').textContent = screen;
     $('#screen').hidden = !screen;
+    showHandOver(pin);
+}
+
+/**
+ * The link to this game's remote control, for another device, e.g. a co-host's phone: it has the game
+ * PIN, so only the host PIN is left to enter there. Shared where the browser can share, else copied.
+ */
+function showHandOver(pin: string) {
+    const link = {title: `xpHoot: ${$('#gameName').textContent}`, url: `${data.remoteUrl}#pin=${encodeURIComponent(pin)}`};
+    const canShare = !!navigator.canShare?.(link);
+    const button = $<HTMLButtonElement>('#shareControl');
+    const copied = $('#controlCopied');
+    button.textContent = canShare ? t.remote.shareControl : t.remote.copyControl;
+    copied.textContent = '';
+    button.onclick = () => {
+        if (canShare) {
+            navigator.share(link).catch(() => {}); // the host may close the share sheet
+            return;
+        }
+        navigator.clipboard.writeText(link.url).then(
+            () => {
+                copied.textContent = t.remote.controlCopied;
+            },
+            () => {
+                copied.textContent = link.url; // no clipboard, e.g. on plain http: the link to copy by hand
+            }
+        );
+    };
 }
 
 function showError(text: string) {
