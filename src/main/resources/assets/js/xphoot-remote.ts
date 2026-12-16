@@ -183,6 +183,7 @@ $('#muteButton').addEventListener('click', () => command('mute'));
 const soundButton = $<HTMLButtonElement>('#soundButton');
 soundButton.addEventListener('click', () => command('sound'));
 $('#leaveButton').addEventListener('click', leave);
+$('#newGameButton').addEventListener('click', leave);
 
 
 function join() {
@@ -389,13 +390,24 @@ function showState(state: RemoteState) {
 
     const status = {
         lobby: t.remote.lobby,
-        question: format(t.remote.question, count(state.question), count(state.questions))
-            + (count(state.answered) ? ` · ${format(t.remote.answered, count(state.answered), players.length)}` : ''),
+        question: format(t.remote.question, count(state.question), count(state.questions)),
         answers: t.remote.answers,
         scores: t.remote.scores,
         over: t.remote.over
     }[phase] ?? '';
-    $('#status').textContent = status;
+    $('#status').replaceChildren(status);
+    if (phase === 'question' && count(state.answered)) {
+        // on one line in the bar, under the question while the game is on
+        const separator = document.createElement('span');
+        separator.className = 'separator';
+        separator.textContent = ' · ';
+        const answered = document.createElement('span');
+        answered.className = 'answered';
+        answered.textContent = format(t.remote.answered, count(state.answered), players.length);
+        $('#status').append(separator, answered);
+    }
+    // the layout follows the game: set up in the lobby, playing after Go!
+    $('#controlPanel').dataset.phase = phase;
 
     const lobby = phase === 'lobby';
     const goButton = $<HTMLButtonElement>('#goButton');
@@ -415,9 +427,9 @@ function showState(state: RemoteState) {
     $('#muteButton').setAttribute('aria-pressed', String(state.muted === true));
     soundButton.disabled = state.muted === true; // the big screens would not play it
     $('.controls').hidden = phase === 'over';
-    const leaveButton = $('#leaveButton');
-    leaveButton.textContent = phase === 'over' ? t.remote.newGame : t.remote.leave;
-    leaveButton.classList.toggle('primary', phase === 'over');
+    // once the game is over, leaving is the next step: in the action bar
+    $('#leaveButton').hidden = phase === 'over';
+    $('#newGameButton').hidden = phase !== 'over';
 
     $('#lobby').hidden = !lobby;
     if (lobby) {
