@@ -71,7 +71,14 @@
             <p id="screens" class="hint" aria-live="polite"></p>
         </section>
 
-        <p id="status" class="status" aria-live="polite"></p>
+        <!-- where the game is; in the lobby, with the players who joined -->
+        <div class="status-box">
+            <p id="status" class="status" aria-live="polite"></p>
+            <section id="lobby" aria-labelledby="playersTitle" hidden>
+                <h2 id="playersTitle"></h2>
+                <ul id="players"></ul>
+            </section>
+        </div>
 
         <button type="button" id="goButton" class="primary go" hidden data-th-text="${t.remote.go}">Go!</button>
 
@@ -81,11 +88,6 @@
             <button type="button" id="muteButton" aria-pressed="false" data-th-text="${t.remote.mute}">Mute</button>
             <button type="button" id="soundButton" data-th-text="${t.remote.sound}">Play sound</button>
         </div>
-
-        <section id="lobby" aria-labelledby="playersTitle" hidden>
-            <h2 id="playersTitle"></h2>
-            <ul id="players"></ul>
-        </section>
 
         <div id="handOver">
             <button type="button" id="shareControl" data-th-text="${t.remote.shareControl}">Share the control link</button>
