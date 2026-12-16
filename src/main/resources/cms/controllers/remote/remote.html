@@ -91,6 +91,11 @@
             <ul id="players"></ul>
         </section>
 
+        <div id="handOver">
+            <button type="button" id="shareControl" data-th-text="${t.remote.shareControl}">Share the control link</button>
+            <p id="controlCopied" class="hint" role="status"></p>
+        </div>
+
         <button type="button" id="leaveButton" class="leave" data-th-text="${t.remote.leave}">Leave this game</button>
     </section>
 </main>

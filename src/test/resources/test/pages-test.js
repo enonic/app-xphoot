@@ -283,6 +283,7 @@ exports.testRemotePage = () => {
         'remote config: the websocket, and the remote and host text', config);
     ok(config.screenUrl === 'https://quiz.example.com/site/screen' && JSON.stringify(config.games) === '[{"id":"g1","name":"Nerd quiz"},{"id":"g2","name":"One question"}]',
         'and the big screen and the quizzes to start', config);
+    ok(config.remoteUrl === 'https://quiz.example.com/site/host', 'and this page, for the link that hands the game to another device', config);
     const site = require('/lib/xp/io').readText(require('/lib/xp/io').getResource('/cms/site.yaml').getStream());
     ok(site.includes('remote/remote.js"\n    order: 50\n    pattern: "/host"\n'), 'the site serves it at /host, where a game is hosted', site);
     ok(site.includes('host/host.js"\n    order: 50\n    pattern: "/screen/[A-Za-z0-9]{8}"'), 'and the big screen at /screen', site);
