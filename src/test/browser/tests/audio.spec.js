@@ -2,8 +2,16 @@
 const {test, expect} = require('@playwright/test');
 const {openScreen, createGame, game, expectAccessible, PIN} = require('../helpers');
 
-const startQuestion = async (browser, audio, previews, {blockAutoplay = false} = {}) => {
+const startQuestion = async (browser, audio, previews, {blockAutoplay = false, background = false} = {}) => {
     const context = await browser.newContext({viewport: {width: 1280, height: 800}});
+    if (background) {
+        // a tab behind another, e.g. the big screen's while the remote control's is in use: no animation frames
+        await context.addInitScript(() => {
+            Object.defineProperty(document, 'hidden', {get: () => true});
+            Object.defineProperty(document, 'visibilityState', {get: () => 'hidden'});
+            window.requestAnimationFrame = () => 0;
+        });
+    }
     if (blockAutoplay) {
         // as browsers do until the page has had a click
         await context.addInitScript(() => {
@@ -70,6 +78,12 @@ test('when the browser wants a click first, the first click on the big screen st
     await expect.poll(() => host.evaluate(() => window.__played), 'the click plays the question music').toContain('questionAudio');
     await expect(host.locator('#soundBlocked')).toBeHidden();
     expect(host.errors.filter((e) => !/song\.m4a|Failed to load|NotSupported/.test(e))).toEqual([]);
+});
+
+test('the music fades in on a big screen behind another tab', async ({browser}) => {
+    const {host} = await startQuestion(browser, {songId: '111'}, {songId: '/sample/song.m4a'}, {background: true});
+    await expect.poll(() => questionAudioSrc(host)).toContain('/sample/song.m4a');
+    await expect.poll(() => host.evaluate(() => document.querySelector('#questionAudio').volume), 'not stuck at 0').toBeGreaterThan(0.5);
 });
 
 test('a question\'s music comes before the remote control\'s sound', async ({browser}) => {
