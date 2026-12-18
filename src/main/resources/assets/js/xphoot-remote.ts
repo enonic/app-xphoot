@@ -91,11 +91,18 @@ addEventListener('applaunch', (event) => {
 let pendingStart: {hostPin: string; gameId: string} | null = null; // a game this page asked to start
 const startButton = $<HTMLButtonElement>('#startForm button[type="submit"]');
 let tickTimer: ReturnType<typeof setTimeout> | undefined;
+let reconnectedTimer: ReturnType<typeof setTimeout> | undefined;
 
 const socket = createSocket<RemoteMessages>(data.wsUrl, {
     onOpen() {
         if (wasConnected) {
             connection.textContent = t.remote.reconnected;
+            clearTimeout(reconnectedTimer);
+            reconnectedTimer = setTimeout(() => {
+                if (connection.textContent === t.remote.reconnected) {
+                    connection.textContent = '';
+                }
+            }, 2000);
         }
         wasConnected = true;
         if (joined) {

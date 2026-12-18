@@ -123,8 +123,7 @@ main:has(> #controlPanel:not([hidden])) {
     padding-bottom: 0;
 }
 
-// the panel fills what the connection banner leaves of the screen, so the action bar sits at its bottom from the
-// start, and the banner does not push it out of view
+// the panel fills the screen, so the action bar sits at its bottom from the start, not below the content
 #controlPanel {
     flex: 1;
 }
@@ -282,8 +281,15 @@ a.button {
 }
 
 .connection {
-    margin: 0;
-    padding: 0.5rem 1rem;
+    // over the page, not above it: it comes and goes without moving the buttons
+    position: fixed;
+    inset: ~"max(0.5rem, env(safe-area-inset-top))" 0 auto;
+    z-index: 2;
+    width: fit-content;
+    max-width: calc(100% - 2rem);
+    margin: 0 auto;
+    padding: 0.4rem 1rem;
+    border-radius: 999px;
     background: var(--main);
     color: var(--on-main);
     font-weight: 600;

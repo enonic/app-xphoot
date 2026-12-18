@@ -252,7 +252,7 @@ test('a site with a start PIN asks for it to start a game', async ({browser}) =>
     expect(phone.errors).toEqual([]);
 });
 
-test('the connection banner does not push the game controls over the buttons above them', async ({browser}) => {
+test('the connection banner floats over the remote control, and Reconnected goes away', async ({browser}) => {
     // tall enough for the lobby with one player: a longer list scrolls under the bar, as it should
     const context = await browser.newContext({viewport: {width: 777, height: 950}});
     const phone = await openPage(context, '/remote.html');
@@ -263,14 +263,13 @@ test('the connection banner does not push the game controls over the buttons abo
     const quiz = createGame(phone);
     await quiz.join('alice');
     await started(remote, quiz);
-    await phone.evaluate(() => (document.querySelector('#connection').textContent = 'Reconnected'));
-    for (const phase of ['lobby', 'scores']) {
-        await remote.receive({action: 'remoteState', pin: PIN, state: {...quiz.remoteState(), phase, canNext: true}});
-        await expect(phone.locator('.action-bar button:visible').first()).toBeVisible();
-        const fits = await phone.evaluate(() => document.documentElement.scrollHeight <= innerHeight);
-        expect(fits, `no scrolling in the ${phase}`).toBe(true);
-        const bar = await phone.locator('.action-bar').boundingBox();
-        const shareButton = await phone.locator('#shareControl').boundingBox();
-        expect(bar.y, `the bar below the control link in the ${phase}`).toBeGreaterThanOrEqual(shareButton.y + shareButton.height);
-    }
+    await remote.receive({action: 'remoteState', pin: PIN, state: {...quiz.remoteState(), phase: 'scores', canNext: true}});
+    const before = await phone.locator('#shareControl').boundingBox();
+
+    await remote.drop();
+    await expect(phone.locator('#connection')).toHaveText('Connection lost. Reconnecting…');
+    expect(await phone.locator('#shareControl').boundingBox(), 'nothing moves').toEqual(before);
+    await expect(phone.locator('#connection')).toHaveText('Reconnected', {timeout: 5000});
+    await expect(phone.locator('#connection'), 'then it goes').toBeHidden({timeout: 5000});
+    expect(await phone.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'no scrolling').toBe(true);
 });
