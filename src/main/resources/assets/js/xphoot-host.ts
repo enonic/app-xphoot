@@ -179,12 +179,18 @@ if (!screenCode) {
 // Browsers play sound only once the page has had a click or a key press: the first one, e.g. the double
 // click for full screen or entering the screen code, starts what the browser held back
 const startHeldSound = () => {
+    $('#soundBlocked').hidden = true; // the click lets the page play from now on
     for (const audio of [questionAudio, gameAudio]) {
         if (audio.src && audio.dataset.wanted === 'true' && audio.paused && !shown?.paused) {
-            audio.play().catch(() => undefined);
+            audio.play().catch(soundRefused);
         }
     }
 };
+for (const audio of [questionAudio, gameAudio, soundAudio]) {
+    audio.addEventListener('playing', () => {
+        $('#soundBlocked').hidden = true;
+    });
+}
 document.addEventListener('click', startHeldSound, true);
 document.addEventListener('keydown', startHeldSound, true);
 
@@ -947,7 +953,7 @@ function playSound() {
         soundAudio.src = data.soundUrl;
     }
     soundAudio.currentTime = 0;
-    soundAudio.play().catch(() => undefined);
+    soundAudio.play().catch(soundRefused);
 }
 
 /** Stops a sound from the remote control at once. */
@@ -1013,7 +1019,14 @@ function startAudio(audio: HTMLMediaElement, fadeTime: number) {
 
 /** Plays; if the browser wants a click first, the first click or key press on the page starts it. */
 function play(audio: HTMLMediaElement) {
-    audio.play().catch(() => undefined);
+    audio.play().catch(soundRefused);
+}
+
+/** Asks for the click the browser wants before it plays sound. */
+function soundRefused(error: unknown) {
+    if (error instanceof DOMException && error.name === 'NotAllowedError') {
+        $('#soundBlocked').hidden = false;
+    }
 }
 
 // UTILS

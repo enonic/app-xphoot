@@ -1,6 +1,6 @@
 // Question audio: the first source that has something to play.
 const {test, expect} = require('@playwright/test');
-const {openScreen, createGame, game, PIN} = require('../helpers');
+const {openScreen, createGame, game, expectAccessible, PIN} = require('../helpers');
 
 const startQuestion = async (browser, audio, previews, {blockAutoplay = false} = {}) => {
     const context = await browser.newContext({viewport: {width: 1280, height: 800}});
@@ -62,10 +62,13 @@ test('without song previews, the Deezer song and then the file are tried', async
 test('when the browser wants a click first, the first click on the big screen starts the sound', async ({browser}) => {
     const {host} = await startQuestion(browser, {songId: '111'}, {songId: '/sample/song.m4a'}, {blockAutoplay: true});
     await expect.poll(() => questionAudioSrc(host)).toContain('/sample/song.m4a');
-    await expect(host.locator('button:visible'), 'no button asks for it').toHaveCount(0);
+    // e.g. a tab opened from the remote control, behind the one in use: it asks for the click
+    await expect(host.locator('#soundBlocked')).toHaveText('Click for sound');
+    await expectAccessible(host, 'the screen asking for a click for sound');
     expect(await host.evaluate(() => window.__played)).toBeUndefined();
-    await host.mouse.dblclick(640, 400); // e.g. for full screen
+    await host.click('#soundBlocked');
     await expect.poll(() => host.evaluate(() => window.__played), 'the click plays the question music').toContain('questionAudio');
+    await expect(host.locator('#soundBlocked')).toBeHidden();
     expect(host.errors.filter((e) => !/song\.m4a|Failed to load|NotSupported/.test(e))).toEqual([]);
 });
 

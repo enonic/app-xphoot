@@ -130,6 +130,9 @@
     </div>
 </div>
 
+<!-- a tab that never had a click plays no sound, e.g. one opened from the remote control -->
+<button type="button" id="soundBlocked" hidden data-th-text="${t.host.soundBlocked}">Click for sound</button>
+
 <p id="pausedBanner" role="status" hidden data-th-text="${t.host.paused}">Paused</p>
 
 
