@@ -76,8 +76,12 @@ export const getJson = async <T = unknown>(url: string, params: Readonly<Record<
 };
 
 const volumeFades = new WeakMap<HTMLMediaElement, object>();
+const FADE_STEP = 50; // ms between volume steps: smooth to the ear
 
-/** Fades the volume of an audio element. Resolves when done, or never if superseded by another fade. */
+/**
+ * Fades the volume of an audio element. Resolves when done, or never if superseded by another fade. On timers,
+ * not animation frames: a tab behind another gets no frames, and its music would stay silent.
+ */
 export const fadeVolume = (audio: HTMLMediaElement, to: number, duration: number) => {
     const token = {};
     volumeFades.set(audio, token);
@@ -85,20 +89,19 @@ export const fadeVolume = (audio: HTMLMediaElement, to: number, duration: number
     const start = performance.now();
 
     return new Promise<void>((resolve) => {
-        const step = (now: number) => {
+        const step = () => {
             if (volumeFades.get(audio) !== token) {
                 return;
             }
-            // a frame's time is when the frame began, which may be a moment before the fade did: never below 0
-            const t = duration > 0 ? Math.min(Math.max((now - start) / duration, 0), 1) : 1;
+            const t = duration > 0 ? Math.min((performance.now() - start) / duration, 1) : 1;
             audio.volume = Math.min(Math.max(from + (to - from) * t, 0), 1);
             if (t < 1) {
-                requestAnimationFrame(step);
+                setTimeout(step, FADE_STEP);
             } else {
                 resolve();
             }
         };
-        requestAnimationFrame(step);
+        step();
     });
 };
 
