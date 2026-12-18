@@ -251,3 +251,26 @@ test('a site with a start PIN asks for it to start a game', async ({browser}) =>
     await expect(phone.locator('#message')).toHaveText('Too many wrong PINs. Try again later.');
     expect(phone.errors).toEqual([]);
 });
+
+test('the connection banner does not push the game controls over the buttons above them', async ({browser}) => {
+    // tall enough for the lobby with one player: a longer list scrolls under the bar, as it should
+    const context = await browser.newContext({viewport: {width: 777, height: 950}});
+    const phone = await openPage(context, '/remote.html');
+    const remote = game(phone);
+    await phone.selectOption('#quiz', 'g1');
+    await phone.fill('#newHostPin', 'Quiz42');
+    await phone.press('#newHostPin', 'Enter');
+    const quiz = createGame(phone);
+    await quiz.join('alice');
+    await started(remote, quiz);
+    await phone.evaluate(() => (document.querySelector('#connection').textContent = 'Reconnected'));
+    for (const phase of ['lobby', 'scores']) {
+        await remote.receive({action: 'remoteState', pin: PIN, state: {...quiz.remoteState(), phase, canNext: true}});
+        await expect(phone.locator('.action-bar button:visible').first()).toBeVisible();
+        const fits = await phone.evaluate(() => document.documentElement.scrollHeight <= innerHeight);
+        expect(fits, `no scrolling in the ${phase}`).toBe(true);
+        const bar = await phone.locator('.action-bar').boundingBox();
+        const shareButton = await phone.locator('#shareControl').boundingBox();
+        expect(bar.y, `the bar below the control link in the ${phase}`).toBeGreaterThanOrEqual(shareButton.y + shareButton.height);
+    }
+});
