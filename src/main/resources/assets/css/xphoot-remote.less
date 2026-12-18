@@ -68,7 +68,16 @@ body.remoteview {
     }
 }
 
+body.remoteview {
+    display: flex;
+    flex-direction: column;
+}
+
 main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
     max-width: 30rem;
     margin: 0 auto;
     padding: ~"max(1rem, env(safe-area-inset-top))" 1rem ~"max(1rem, env(safe-area-inset-bottom))";
@@ -114,9 +123,10 @@ main:has(> #controlPanel:not([hidden])) {
     padding-bottom: 0;
 }
 
-// the panel fills the screen, so the action bar sits at its bottom from the start, not below the content
+// the panel fills what the connection banner leaves of the screen, so the action bar sits at its bottom from the
+// start, and the banner does not push it out of view
 #controlPanel {
-    min-height: ~"calc(100dvh - max(1rem, env(safe-area-inset-top)))";
+    flex: 1;
 }
 
 .action-bar {
@@ -367,7 +377,8 @@ button {
         font-size: 1rem;
     }
 
-    #screenLink {
+    #screenLink,
+    #shareScreen {
         background: transparent;
         color: var(--text);
         box-shadow: inset 0 0 0 1px var(--field-border);
@@ -378,7 +389,9 @@ button {
     }
 
     // the bar fills the rest of the screen, with the status big in the middle
+    // not pinned: the content above is short now, and a pinned bar would cover it when scrolled
     .action-bar {
+        position: static;
         flex: 1;
         margin-top: 0;
         border-top: 0;
