@@ -46,8 +46,8 @@ repositories {
 
 node {
     download = providers.gradleProperty("nodeDownload").map { it.toBoolean() }.orElse(true)
-    version = "26.15.0"
-    pnpmVersion = "12.30.0"
+    version = "26.15.1"
+    pnpmVersion = "12.30.1"
 }
 
 val compileFrontend = tasks.register<com.github.gradle.node.pnpm.task.PnpmTask>("compileFrontend") {
