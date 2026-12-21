@@ -32,7 +32,7 @@
     "@enonic-types/lib-qrcode": "3.1.0",
     "@enonic-types/lib-thymeleaf": "3.1.0",
     "@enonic-types/lib-websocket": "8.1.4",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",
     "less": "^4.9.1",
